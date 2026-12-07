@@ -1,0 +1,1 @@
+{"description":"ブラウザで遊べるオンライン麻雀（3人・4人対応、依存パッケージなし）","engines":{"node":">=18"},"license":"MIT","main":"server.js","name":"web-mahjong","scripts":{"start":"node server.js"},"version":"1.0.0"}

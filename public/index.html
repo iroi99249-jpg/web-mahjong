@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web麻雀 - オンライン対戦</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background:#0d3b2e; color:#f2f2f2; }
+  header { padding:10px 16px; background:#082a20; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:20px; margin:0; }
+  main { max-width:980px; margin:0 auto; padding:16px; }
+  .card { background:#12503c; border-radius:10px; padding:16px; margin-bottom:16px; }
+  input, select, button { font-size:16px; padding:8px 10px; border-radius:6px; border:1px solid #999; }
+  button { background:#e8b93c; border:none; cursor:pointer; font-weight:bold; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.sub { background:#ddd; }
+  button.danger { background:#d9534f; color:#fff; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .tile { display:inline-flex; align-items:center; justify-content:center; width:38px; height:52px; background:#fdfdf5; color:#222; border-radius:5px; border:1px solid #bbb; font-size:17px; font-weight:bold; margin:1px; user-select:none; }
+  .tile.small { width:26px; height:36px; font-size:12px; }
+  .tile.back { background:#2a7d4f; color:#2a7d4f; }
+  .tile.red { color:#c0392b; }
+  .tile.honor { color:#14532d; }
+  .tile.man { color:#1d4ed8; } .tile.pin { color:#be185d; } .tile.sou { color:#15803d; }
+  button.tile { cursor:pointer; padding:0; }
+  button.tile:hover { transform:translateY(-6px); }
+  button.tile:disabled { cursor:default; } button.tile:disabled:hover { transform:none; }
+  .playerBox { background:#0e4632; border-radius:8px; padding:10px; margin-bottom:10px; }
+  .playerBox.current { outline:3px solid #e8b93c; }
+  .playerBox.me { background:#17573f; }
+  .discards { min-height:40px; }
+  .muted { color:#bcd; font-size:13px; }
+  .big { font-size:22px; font-weight:bold; letter-spacing:3px; }
+  #log { font-size:13px; color:#cfe; white-space:pre-line; }
+  .meld { display:inline-block; margin-right:8px; background:#0003; border-radius:4px; padding:2px; }
+</style>
+</head>
+<body>
+<header><h1>🀄 Web麻雀</h1><span id="roomInfo"></span></header>
+<main>
+  <!-- ホーム -->
+  <section id="homeView">
+    <div class="card">
+      <h2>部屋を作る</h2>
+      <div class="row"><label>名前 <input id="createName" placeholder="あなたの名前"></label></div>
+      <div class="row">
+        <label>人数
+          <select id="createPlayers"><option value="4">4人麻雀</option><option value="3">3人麻雀（三麻）</option></select>
+        </label>
+        <label>長さ
+          <select id="createLength"><option value="east">東風戦</option><option value="east-south">東南戦</option></select>
+        </label>
+        <button id="createBtn">部屋を作る</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>部屋に入る</h2>
+      <div class="row">
+        <label>名前 <input id="joinName" placeholder="あなたの名前"></label>
+        <label>部屋コード <input id="joinCode" placeholder="6文字" maxlength="6" style="text-transform:uppercase"></label>
+        <button id="joinBtn">参加する</button>
+      </div>
+      <p class="muted">友達から教えてもらった部屋コードを入力してください。空き席はCPUが埋めます。</p>
+    </div>
+    <p id="homeError" style="color:#ffb3b3"></p>
+  </section>
+
+  <!-- ロビー -->
+  <section id="lobbyView" style="display:none">
+    <div class="card">
+      <h2>ロビー</h2>
+      <p>部屋コード：<span class="big" id="lobbyCode"></span></p>
+      <p class="muted">このコードを友達に伝えてください。ホストが「対局開始」を押すと始まります（空き席はCPU）。</p>
+      <div id="lobbyMembers"></div>
+      <div class="row"><button id="startBtn">対局開始</button></div>
+      <p id="lobbyError" style="color:#ffb3b3"></p>
+    </div>
+  </section>
+
+  <!-- 対局 -->
+  <section id="gameView" style="display:none">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <span id="roundInfo" class="big" style="letter-spacing:0"></span>
+        <span id="wallInfo"></span>
+        <span>ドラ表示：<span id="doraInfo"></span></span>
+      </div>
+      <div id="resultBox"></div>
+      <div class="row" id="actionBar"></div>
+      <div class="row" id="callBar"></div>
+    </div>
+    <div id="playersArea"></div>
+    <div class="card"><h3>進行ログ</h3><div id="log"></div></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let code = null, playerId = null, state = null, riichiArmed = false, timer = null;
+
+const TILE_NAMES = [];
+for (let i=1;i<=9;i++) TILE_NAMES.push(i+'萬');
+for (let i=1;i<=9;i++) TILE_NAMES.push(i+'筒');
+for (let i=1;i<=9;i++) TILE_NAMES.push(i+'索');
+TILE_NAMES.push('東','南','西','北','白','発','中');
+function tileLabel(t){ return TILE_NAMES[t]; }
+function tileClass(t){ if(t<9) return 'man'; if(t<18) return 'pin'; if(t<27) return 'sou'; return 'honor'; }
+function tileHTML(tile, small){
+  const cls = ['tile', tileClass(tile.t)]; if (small) cls.push('small'); if (tile.red) cls.push('red');
+  return `<span class="${cls.join(' ')}">${tileLabel(tile.t)}</span>`;
+}
+async function api(path, body){
+  const opt = body ? { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) } : {};
+  const r = await fetch(path, opt);
+  const data = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(data.error || 'エラーが発生しました');
+  return data;
+}
+$('createBtn').onclick = async () => {
+  try {
+    const data = await api('/api/create', { name: $('createName').value || 'プレイヤー', numPlayers: Number($('createPlayers').value), length: $('createLength').value });
+    code = data.code; playerId = data.playerId; enterLobby();
+  } catch(e){ $('homeError').textContent = e.message; }
+};
+$('joinBtn').onclick = async () => {
+  try {
+    const data = await api('/api/join', { name: $('joinName').value || 'プレイヤー', code: $('joinCode').value.trim() });
+    code = data.code; playerId = data.playerId; enterLobby();
+  } catch(e){ $('homeError').textContent = e.message; }
+};
+$('startBtn').onclick = async () => {
+  try { await api('/api/start', { code, playerId }); poll(); }
+  catch(e){ $('lobbyError').textContent = e.message; }
+};
+function enterLobby(){
+  $('homeView').style.display = 'none';
+  $('lobbyView').style.display = '';
+  $('lobbyCode').textContent = code;
+  $('roomInfo').textContent = '部屋：' + code;
+  if (timer) clearInterval(timer);
+  timer = setInterval(poll, 1000);
+  poll();
+}
+async function poll(){
+  if (!code) return;
+  try {
+    state = await api(`/api/state?code=${encodeURIComponent(code)}&playerId=${encodeURIComponent(playerId)}`);
+    render();
+  } catch(e) { /* 一時的な失敗は無視 */ }
+}
+function render(){
+  if (!state) return;
+  if (state.phase === 'lobby'){
+    $('lobbyView').style.display = '';
+    $('gameView').style.display = 'none';
+    $('lobbyMembers').innerHTML = state.members.map((m,i)=>`<div>${i===0?'👑 ':''}${escapeHtml(m.name)}${m.isHost?'（ホスト）':''}</div>`).join('')
+      + `<div class="muted">参加者 ${state.members.length} / ${state.numPlayers} 人（残りはCPU）</div>`;
+    $('startBtn').style.display = state.mySeat === 0 ? '' : 'none';
+    return;
+  }
+  $('lobbyView').style.display = 'none';
+  $('gameView').style.display = '';
+  const g = state.game;
+  $('roundInfo').textContent = `${g.roundWind}${['一','二','三','四','五','六','七','八'][g.handNumber-1] || g.handNumber}局 ${g.honba}本場`;
+  $('wallInfo').textContent = `山：残り${g.wallCount}枚 / リーチ棒 ${g.riichiSticks}`;
+  $('doraInfo').innerHTML = g.doraIndicators.map(t=>tileHTML(t,true)).join('');
+  // 結果
+  if (g.phase === 'handEnd' && g.result){
+    const r = g.result;
+    let html = `<div class="big">${escapeHtml(r.message||'')}</div>`;
+    if (r.han) html += `<div>${r.han.map(h=>`${escapeHtml(h.name)} ${h.han}翻`).join(' / ')} ＝ ${r.hanTotal}翻${r.fu}符</div>`;
+    html += `<div class="row"><button onclick="nextHand()">次の局へ</button></div>`;
+    $('resultBox').innerHTML = html;
+  } else if (g.phase === 'finished'){
+    const order = g.scores.map((s,i)=>[s, state.game.players[i].name]).sort((a,b)=>b[0]-a[0]);
+    $('resultBox').innerHTML = `<div class="big">対局終了</div>` + order.map((o,i)=>`<div>${i+1}位：${escapeHtml(o[1])} ${o[0]}点</div>`).join('');
+  } else $('resultBox').innerHTML = '';
+  // アクションバー（自分の番）
+  const bar = [];
+  if (g.myTurn){
+    if (g.canTsumo) bar.push(`<button class="danger" onclick="doAction('tsumo')">ツモ</button>`);
+    if (g.canKan) bar.push(`<button onclick="doAction('kan')">カン</button>`);
+    if (g.canRiichi) bar.push(`<button onclick="armRiichi()" ${riichiArmed?'disabled':''}>${riichiArmed?'リーチ宣言中：切る牌を選んでください':'リーチ'}</button>`);
+    if (!g.canRiichi) riichiArmed = false;
+  }
+  $('actionBar').innerHTML = bar.join('') + (g.myTurn ? '<span class="muted">あなたの番です。手牌をタップして切ってください。</span>' : '');
+  // 鳴き確認バー
+  const cb = [];
+  if (g.pendingForMe){
+    cb.push(`<span>${tileHTML(g.pendingForMe.tile,true)} に対して：</span>`);
+    const names = { ron:'ロン', pon:'ポン', chi:'チー', kan:'カン' };
+    for (const opt of g.pendingForMe.options) cb.push(`<button class="${opt==='ron'?'danger':''}" onclick="doAction('${opt}')">${names[opt]}</button>`);
+    cb.push(`<button class="sub" onclick="doAction('pass')">パス</button>`);
+  }
+  $('callBar').innerHTML = cb.join('');
+  // プレイヤー表示（自分を下に、その他は席順）
+  const order = [];
+  for (let k=0;k<g.players.length;k++) order.push(g.players[(state.mySeat + k) % g.players.length]);
+  $('playersArea').innerHTML = order.map(p => {
+    const isMe = p.seat === state.mySeat;
+    let handHtml = '';
+    if (isMe && p.hand){
+      handHtml = p.hand.map(t => `<button class="tile ${tileClass(t.t)} ${t.red?'red':''}" ${g.myTurn?`onclick="discard(${t.id})"`:''} ${g.myTurn?'':'disabled'}>${tileLabel(t.t)}</button>`).join('');
+    } else {
+      handHtml = Array.from({length:p.handCount}, ()=>'<span class="tile back small">🀄</span>').join('');
+    }
+    const melds = p.melds.map(m=>`<span class="meld">${m.tiles.map(t=>tileHTML(t,true)).join('')}</span>`).join('');
+    const disc = p.discards.map(t=>tileHTML(t,true)).join('');
+    return `<div class="playerBox ${p.isCurrent?'current':''} ${isMe?'me':''}">
+      <div><b>${p.wind}家 ${escapeHtml(p.name)}</b>${p.isCPU?'（CPU）':''}${p.isDealer?' 親':''} ／ ${g.scores[p.seat]}点 ${p.riichi?'<b style="color:#e8b93c">リーチ</b>':''}</div>
+      <div class="discards">${disc || '<span class="muted">捨て牌なし</span>'}</div>
+      <div>${handHtml}</div>
+      <div>${melds}</div>
+    </div>`;
+  }).join('');
+  $('log').textContent = (g.log||[]).join('\n');
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function discard(tileId){
+  try { await api('/api/action', { code, playerId, action:'discard', tileId, riichi: riichiArmed }); riichiArmed = false; poll(); }
+  catch(e){ alert(e.message); riichiArmed = false; }
+}
+function armRiichi(){ riichiArmed = true; render(); }
+async function doAction(action){
+  try { await api('/api/action', { code, playerId, action }); poll(); }
+  catch(e){ alert(e.message); }
+}
+async function nextHand(){
+  try { await api('/api/next', { code, playerId }); poll(); }
+  catch(e){ alert(e.message); }
+}
+</script>
+</body>
+</html>

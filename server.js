@@ -1,0 +1,775 @@
+'use strict';
+/*
+ * Web Mahjong - online multiplayer mahjong server
+ * Pure Node.js, zero external dependencies (built-in http only).
+ * State is kept in memory; clients poll /api/state about once per second.
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 3000;
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+// ---------------------------------------------------------------- tiles
+// Tile type: 0-8 manzu(1-9), 9-17 pinzu(1-9), 18-26 souzu(1-9),
+//            27-33 honors (East,South,West,North,White,Green,Red)
+function buildWall(numPlayers) {
+  const types = [];
+  for (let t = 0; t < 34; t++) {
+    if (numPlayers === 3 && t >= 1 && t <= 7) continue; // sanma: manzu only 1 and 9
+    types.push(t);
+  }
+  const wall = [];
+  let id = 0;
+  for (const t of types) {
+    for (let i = 0; i < 4; i++) {
+      // one red five per suit (manzu 5 does not exist in sanma)
+      const red = (t === 4 || t === 13 || t === 22) && i === 0 && !(numPlayers === 3 && t === 4);
+      wall.push({ id: id++, t, red });
+    }
+  }
+  // shuffle
+  for (let i = wall.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [wall[i], wall[j]] = [wall[j], wall[i]];
+  }
+  return wall;
+}
+function isSuit(t) { return t < 27; }
+function suitOf(t) { return Math.floor(t / 9); } // 0 man,1 pin,2 sou,3 honor
+function rankOf(t) { return (t % 9) + 1; }
+function isTerminalOrHonor(t) { return t >= 27 || rankOf(t) === 1 || rankOf(t) === 9; }
+function countsOf(tiles) {
+  const c = new Array(34).fill(0);
+  for (const tile of tiles) c[tile.t]++;
+  return c;
+}
+function sortHand(p) { p.hand.sort((a, b) => a.t - b.t || (a.red ? -1 : 0) - (b.red ? -1 : 0)); }
+function doraFromIndicator(ind) {
+  if (ind.t >= 31) return 27 + ((ind.t - 31 + 1) % 3); // dragons cycle
+  if (ind.t >= 27) return 27 + ((ind.t - 27 + 1) % 4); // winds cycle
+  const s = suitOf(ind.t), r = rankOf(ind.t);
+  return s * 9 + (r % 9); // rank 9 -> 1
+}
+function countDora(room, p, extraIndicators) {
+  const inds = extraIndicators || room.game.doraIndicators;
+  let n = 0;
+  const all = p.hand.concat(p.melds.flatMap(m => m.tiles));
+  for (const tile of all) {
+    if (tile.red) n++;
+    for (const ind of inds) if (tile.t === doraFromIndicator(ind)) n++;
+  }
+  return n;
+}
+
+// ---------------------------------------------------------------- win check
+// counts: array(34). meldCount: number of open melds already formed.
+// Returns true if the closed part forms (4 - meldCount) sets + 1 pair,
+// or a special hand (chiitoitsu / kokushi) when meldCount === 0.
+function isWinningCounts(counts, meldCount) {
+  if (meldCount === 0) {
+    // chiitoitsu: 7 pairs
+    let pairs = 0, kinds = 0;
+    for (let t = 0; t < 34; t++) { if (counts[t] === 2) pairs++; if (counts[t] > 0) kinds++; }
+    if (pairs === 7 && kinds === 7) return true;
+    // kokushi musou: all terminals/honors, one duplicated
+    const th = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
+    if (th.every(t => counts[t] >= 1) && th.reduce((a, t) => a + counts[t], 0) === 14) return true;
+  }
+  const needSets = 4 - meldCount;
+  const c = counts.slice();
+  for (let pair = 0; pair < 34; pair++) {
+    if (c[pair] < 2) continue;
+    c[pair] -= 2;
+    if (canFormSets(c, needSets)) { c[pair] += 2; return true; }
+    c[pair] += 2;
+  }
+  return false;
+}
+function canFormSets(c, setsLeft) {
+  let first = -1;
+  for (let t = 0; t < 34; t++) if (c[t] > 0) { first = t; break; }
+  if (first === -1) return setsLeft === 0;
+  if (setsLeft === 0) return false;
+  // triplet
+  if (c[first] >= 3) {
+    c[first] -= 3;
+    if (canFormSets(c, setsLeft - 1)) { c[first] += 3; return true; }
+    c[first] += 3;
+  }
+  // sequence
+  if (isSuit(first) && rankOf(first) <= 7 && c[first + 1] > 0 && c[first + 2] > 0) {
+    c[first]--; c[first + 1]--; c[first + 2]--;
+    if (canFormSets(c, setsLeft - 1)) { c[first]++; c[first + 1]++; c[first + 2]++; return true; }
+    c[first]++; c[first + 1]++; c[first + 2]++;
+  }
+  return false;
+}
+function isTenpai(p) {
+  const c = countsOf(p.hand);
+  for (let t = 0; t < 34; t++) {
+    if (c[t] >= 4) continue;
+    c[t]++;
+    if (isWinningCounts(c, p.melds.length)) { c[t]--; return true; }
+    c[t]--;
+  }
+  return false;
+}
+function canWinWith(p, tileType) {
+  const c = countsOf(p.hand);
+  c[tileType]++;
+  return isWinningCounts(c, p.melds.length);
+}
+
+// ---------------------------------------------------------------- scoring (simplified)
+function evaluateHand(room, seat, winTile, isTsumo) {
+  const g = room.game;
+  const p = g.players[seat];
+  const counts = countsOf(p.hand);
+  if (winTile != null && !isTsumo) counts[winTile]++;
+  const closed = p.melds.every(m => !m.open);
+  const allTiles = p.hand.concat(winTile != null && !isTsumo ? [{ t: winTile, red: false }] : []);
+  const han = [];
+  const add = (name, n) => han.push({ name, han: n });
+
+  // special hands
+  let pairs = 0;
+  for (let t = 0; t < 34; t++) if (counts[t] === 2) pairs++;
+  const isChiitoi = p.melds.length === 0 && pairs === 7;
+  const th = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
+  const isKokushi = p.melds.length === 0 && th.every(t => counts[t] >= 1);
+
+  if (isKokushi) add('国士無双', 13);
+  if (p.riichi) add('リーチ', 1);
+  if (p.riichi && p.ippatsu) add('一発', 1);
+  if (isTsumo && closed) add('門前清自摸和', 1);
+  if (isChiitoi) add('七対子', 2);
+  // tanyao
+  if (allTiles.every(x => !isTerminalOrHonor(x.t)) && p.melds.every(m => m.tiles.every(x => !isTerminalOrHonor(x.t)))) add('断ヤオ九', 1);
+  // yakuhai: triplets of dragons / round wind / seat wind
+  const roundWind = g.handNumber <= room.numPlayers ? 27 : 28;
+  const seatWind = 27 + ((seat - g.dealer + room.numPlayers) % room.numPlayers);
+  const tripletTypes = [];
+  for (let t = 0; t < 34; t++) if (counts[t] >= 3) tripletTypes.push(t);
+  for (const m of p.melds) if (m.tiles.length >= 3 && m.tiles[0].t === m.tiles[1].t) tripletTypes.push(m.tiles[0].t);
+  for (const t of tripletTypes) {
+    if (t >= 31) add('役牌（ドラゴン）', 1);
+    else if (t === roundWind) add('役牌（場風）', 1);
+    else if (t === seatWind) add('役牌（自風）', 1);
+  }
+  // toitoi
+  const totalSetsTiles = counts.reduce((a, b) => a + b, 0);
+  if (!isChiitoi && tripletTypes.length + 0 >= 0) {
+    let seqPossible = false;
+    const c2 = counts.slice();
+    // crude: if no sequence can be formed at all and hand wins, it is toitoi
+    seqPossible = hasAnySequence(counts);
+    if (!seqPossible && p.melds.every(m => m.type !== 'chi')) add('対々和', 2);
+  }
+  // honitsu / chinitsu
+  const suits = new Set();
+  let hasHonor = false;
+  for (let t = 0; t < 34; t++) if (counts[t] > 0) { if (t >= 27) hasHonor = true; else suits.add(suitOf(t)); }
+  for (const m of p.melds) for (const x of m.tiles) { if (x.t >= 27) hasHonor = true; else suits.add(suitOf(x.t)); }
+  if (suits.size === 1) {
+    if (hasHonor) add('混一色', closed ? 3 : 2);
+    else add('清一色', closed ? 6 : 5);
+  }
+  // pinfu (very simplified: closed, no yakuhai pair, has sequence) - only when no other triplet yaku confusion
+  if (closed && isTsumo === false && hasAnySequence(counts) && tripletTypes.length === 0 && !isChiitoi) {
+    // pair must not be yakuhai; we cannot easily know the pair, keep it simple and skip pinfu in ambiguous cases
+  }
+  let hanCount = han.reduce((a, h) => a + h.han, 0);
+  // dora (counted after yaku confirmed)
+  let dora = 0;
+  if (hanCount > 0) {
+    dora = countDora(room, p);
+    if (p.riichi && isWinningCounts(counts, p.melds.length)) {
+      // ura-dora: use one extra indicator per dora indicator (simplified)
+      const ura = g.doraIndicators.map((_, i) => g.uraIndicators[i]).filter(Boolean);
+      if (ura.length) dora += countDoraWith(room, p, ura);
+    }
+    if (dora > 0) add('ドラ', dora);
+    hanCount += dora;
+  }
+  if (hanCount === 0) return null;
+  const fu = isChiitoi ? 25 : 30;
+  return { hanList: han, han: hanCount, fu, isDealer: seat === g.dealer };
+}
+function countDoraWith(room, p, inds) {
+  let n = 0;
+  const all = p.hand.concat(p.melds.flatMap(m => m.tiles));
+  for (const tile of all) for (const ind of inds) if (tile.t === doraFromIndicator(ind)) n++;
+  return n;
+}
+function hasAnySequence(counts) {
+  for (let t = 0; t < 27; t++) {
+    if (rankOf(t) <= 7 && counts[t] > 0 && counts[t + 1] > 0 && counts[t + 2] > 0) return true;
+  }
+  return false;
+}
+function ceil100(n) { return Math.ceil(n / 100) * 100; }
+function scorePoints(han, fu, isDealer, isTsumo) {
+  let base;
+  if (han >= 13) base = 8000;
+  else if (han >= 11) base = 6000;
+  else if (han >= 8) base = 4000;
+  else if (han >= 6) base = 3000;
+  else if (han >= 5) base = 2000;
+  else base = Math.min(fu * Math.pow(2, 2 + han), 2000);
+  if (isTsumo) {
+    if (isDealer) return { all: ceil100(base * 2), total: ceil100(base * 2) * 3, label: `${ceil100(base * 2)}オール` };
+    return { ko: ceil100(base), oya: ceil100(base * 2), total: ceil100(base) * 2 + ceil100(base * 2), label: `${ceil100(base)}・${ceil100(base * 2)}` };
+  }
+  const total = ceil100(base * (isDealer ? 6 : 4));
+  return { total, label: `${total}` };
+}
+
+// ---------------------------------------------------------------- rooms / game flow
+const rooms = new Map();
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newCode() {
+  let code;
+  do { code = Array.from({ length: 6 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join(''); } while (rooms.has(code));
+  return code;
+}
+function newPlayer(name, isCPU) {
+  return { id: crypto.randomUUID(), name, isCPU: !!isCPU };
+}
+
+function createRoom(hostName, numPlayers, length) {
+  const code = newCode();
+  const room = {
+    code, numPlayers, length, // length: 'east' | 'east-south'
+    phase: 'lobby', // lobby | playing | finished
+    members: [newPlayer(hostName, false)], // lobby members (humans), seat order = join order then CPUs
+    game: null,
+    createdAt: Date.now(),
+  };
+  rooms.set(code, room);
+  return room;
+}
+
+function totalHands(room) { return room.numPlayers * (room.length === 'east' ? 1 : 2); }
+
+function startGame(room) {
+  // fill empty seats with CPU
+  const seats = room.members.slice(0, room.numPlayers);
+  let cpuN = 1;
+  while (seats.length < room.numPlayers) seats.push(newPlayer(`CPU${cpuN++}`, true));
+  room.phase = 'playing';
+  const startScore = room.numPlayers === 3 ? 35000 : 25000;
+  room.game = {
+    phase: 'playing',
+    handNumber: 1, dealer: 0, honba: 0, riichiSticks: 0,
+    scores: seats.map(() => startScore),
+    seats, // player objects in seat order
+    wall: [], doraIndicators: [], uraIndicators: [],
+    players: [], current: 0, pending: null, lastDiscard: null,
+    result: null, log: [],
+  };
+  startHand(room);
+}
+
+function startHand(room) {
+  const g = room.game;
+  g.wall = buildWall(room.numPlayers);
+  g.doraIndicators = [g.wall.pop()];
+  g.uraIndicators = [g.wall.pop(), g.wall.pop(), g.wall.pop(), g.wall.pop(), g.wall.pop()];
+  g.players = g.seats.map((s, i) => ({
+    seat: i, name: s.name, isCPU: s.isCPU, hand: [], melds: [], discards: [],
+    riichi: false, ippatsu: false, furiten: false, drawn: null,
+  }));
+  for (let r = 0; r < 13; r++) for (let i = 0; i < room.numPlayers; i++) g.players[i].hand.push(g.wall.pop());
+  for (const p of g.players) sortHand(p);
+  g.current = g.dealer;
+  g.pending = null; g.result = null; g.lastDiscard = null;
+  g.log.push(`${g.handNumber}局開始（親：${g.players[g.dealer].name}）`);
+  drawForCurrent(room, true);
+  runCPULoop(room);
+}
+
+function drawForCurrent(room, isFirst) {
+  const g = room.game;
+  if (g.wall.length === 0) { exhaustHand(room); return false; }
+  const p = g.players[g.current];
+  const tile = g.wall.pop();
+  p.hand.push(tile); p.drawn = tile;
+  sortHand(p);
+  return true;
+}
+
+function nextSeat(room, seat) { return (seat + 1) % room.numPlayers; }
+
+function doDiscard(room, seat, tileId, declareRiichi) {
+  const g = room.game;
+  const p = g.players[seat];
+  const idx = p.hand.findIndex(t => t.id === tileId);
+  if (idx === -1) return { error: 'その牌は手牌にありません' };
+  if (declareRiichi && !p.riichi) {
+    if (g.scores[seat] < 1000) return { error: '1000点未満ではリーチできません' };
+    if (p.melds.some(m => m.open)) return { error: '鳴いているとリーチできません' };
+    if (!isTenpaiAfterDiscard(p)) return { error: 'テンパイしていないとリーチできません' };
+    p.riichi = true; p.ippatsu = true;
+    g.scores[seat] -= 1000; g.riichiSticks++;
+    g.log.push(`${p.name} がリーチ`);
+  } else if (p.ippatsu && seat !== g.current) { /* keep */ }
+  const [tile] = p.hand.splice(idx, 1);
+  p.drawn = null;
+  p.discards.push(tile);
+  sortHand(p);
+  g.lastDiscard = { tile, fromSeat: seat };
+  // build call window
+  const candidates = {};
+  for (let i = 0; i < room.numPlayers; i++) {
+    if (i === seat) continue;
+    const q = g.players[i];
+    const opts = [];
+    const furiten = q.discards.some(d => d.t === tile.t);
+    if (!furiten && canWinWith(q, tile.t)) opts.push('ron');
+    const same = q.hand.filter(t => t.t === tile.t).length;
+    if (same >= 3) opts.push('kan');
+    if (same >= 2) opts.push('pon');
+    if (i === nextSeat(room, seat) && room.numPlayers === 4) {
+      if (chiOptions(q, tile.t).length) opts.push('chi');
+    }
+    if (opts.length) candidates[i] = opts;
+  }
+  if (Object.keys(candidates).length === 0) {
+    advanceTurn(room);
+  } else {
+    g.pending = { tile, fromSeat: seat, candidates, responses: {} };
+    // CPUs decide immediately
+    for (const s of Object.keys(candidates)) {
+      const si = Number(s);
+      if (g.players[si].isCPU) g.pending.responses[si] = cpuCallDecision(room, si, candidates[s], tile);
+    }
+    maybeResolvePending(room);
+  }
+  return { ok: true };
+}
+function isTenpaiAfterDiscard(p) {
+  for (let i = 0; i < p.hand.length; i++) {
+    const removed = p.hand.splice(i, 1)[0];
+    const tp = isTenpai(p);
+    p.hand.splice(i, 0, removed);
+    if (tp) return true;
+  }
+  return false;
+}
+function chiOptions(p, tileType) {
+  const opts = [];
+  if (!isSuit(tileType)) return opts;
+  const r = rankOf(tileType), s = suitOf(tileType);
+  const have = t => p.hand.some(x => x.t === t);
+  const patterns = [[-2, -1], [-1, 1], [1, 2]];
+  for (const [a, b] of patterns) {
+    const ra = r + a, rb = r + b;
+    if (ra < 1 || ra > 9 || rb < 1 || rb > 9) continue;
+    const ta = s * 9 + (ra - 1), tb = s * 9 + (rb - 1);
+    if (have(ta) && have(tb)) opts.push([ta, tb]);
+  }
+  return opts;
+}
+
+function maybeResolvePending(room) {
+  const g = room.game;
+  const pend = g.pending;
+  if (!pend) return;
+  const candSeats = Object.keys(pend.candidates).map(Number);
+  // wait until every human candidate has responded
+  for (const s of candSeats) {
+    if (!g.players[s].isCPU && !(s in pend.responses)) return;
+  }
+  // ron has top priority (first ron in turn order from discarder)
+  let ronSeat = -1;
+  for (let k = 1; k < room.numPlayers; k++) {
+    const s = (pend.fromSeat + k) % room.numPlayers;
+    if (pend.responses[s] === 'ron') { ronSeat = s; break; }
+  }
+  if (ronSeat !== -1) { g.pending = null; doRon(room, ronSeat, pend.tile, pend.fromSeat); return; }
+  // pon / kan next
+  for (let k = 1; k < room.numPlayers; k++) {
+    const s = (pend.fromSeat + k) % room.numPlayers;
+    const resp = pend.responses[s];
+    if (resp === 'pon' || resp === 'kan') {
+      g.pending = null;
+      doCall(room, s, resp, pend);
+      return;
+    }
+  }
+  // chi (only next seat can)
+  const ns = nextSeat(room, pend.fromSeat);
+  if (pend.responses[ns] === 'chi') { g.pending = null; doCall(room, ns, 'chi', pend); return; }
+  // everyone passed
+  g.pending = null;
+  // ippatsu expires after one full round; simplify: clear discarder-side flags on advance
+  advanceTurn(room);
+}
+
+function removeFromDiscards(g, pend) {
+  const from = g.players[pend.fromSeat];
+  const idx = from.discards.findIndex(t => t.id === pend.tile.id);
+  if (idx !== -1) from.discards.splice(idx, 1);
+}
+function doCall(room, seat, kind, pend) {
+  const g = room.game;
+  const p = g.players[seat];
+  removeFromDiscards(g, pend);
+  if (kind === 'pon') {
+    const taken = [];
+    for (let i = 0; i < 2; i++) { const idx = p.hand.findIndex(t => t.t === pend.tile.t); taken.push(p.hand.splice(idx, 1)[0]); }
+    p.melds.push({ type: 'pon', tiles: [...taken, pend.tile], open: true, from: pend.fromSeat });
+  } else if (kind === 'kan') {
+    const taken = [];
+    for (let i = 0; i < 3; i++) { const idx = p.hand.findIndex(t => t.t === pend.tile.t); taken.push(p.hand.splice(idx, 1)[0]); }
+    p.melds.push({ type: 'kan', tiles: [...taken, pend.tile], open: true, from: pend.fromSeat });
+  } else if (kind === 'chi') {
+    const opts = chiOptions(p, pend.tile.t);
+    const use = opts[0];
+    const taken = use.map(tt => { const idx = p.hand.findIndex(t => t.t === tt); return p.hand.splice(idx, 1)[0]; });
+    p.melds.push({ type: 'chi', tiles: [...taken, pend.tile].sort((a, b) => a.t - b.t), open: true, from: pend.fromSeat });
+  }
+  sortHand(p);
+  g.log.push(`${p.name} が ${kind === 'pon' ? 'ポン' : kind === 'kan' ? 'カン' : 'チー'}`);
+  g.current = seat;
+  if (kind === 'kan') {
+    g.doraIndicators.push(g.wall.pop());
+    if (!drawForCurrent(room, false)) return;
+  }
+  runCPULoop(room);
+}
+
+function advanceTurn(room) {
+  const g = room.game;
+  g.current = nextSeat(room, g.current);
+  if (!drawForCurrent(room, false)) return;
+  runCPULoop(room);
+}
+
+function doRon(room, seat, tile, fromSeat) {
+  const g = room.game;
+  const ev = evaluateHand(room, seat, tile.t, false);
+  const p = g.players[seat];
+  p.hand.push(tile); sortHand(p);
+  if (!ev) { // should not happen (ron was offered), fall back to advance
+    p.hand = p.hand.filter(t => t.id !== tile.id);
+    advanceTurn(room); return;
+  }
+  const pts = scorePoints(ev.han, ev.fu, ev.isDealer, false);
+  let total = pts.total + g.honba * 300;
+  g.scores[seat] += total + g.riichiSticks * 1000;
+  g.scores[fromSeat] -= total;
+  g.riichiSticks = 0;
+  endHand(room, {
+    type: 'ron', winner: seat, loser: fromSeat, han: ev.hanList, hanTotal: ev.han, fu: ev.fu,
+    points: pts.label, total, hand: p.hand, message: `${p.name} のロン ${ev.han}翻${ev.fu}符 ${total}点`,
+  });
+}
+function doTsumo(room, seat) {
+  const g = room.game;
+  const p = g.players[seat];
+  const ev = evaluateHand(room, seat, null, true);
+  if (!ev) return { error: 'アガリ形ではありません' };
+  const pts = scorePoints(ev.han, ev.fu, ev.isDealer, true);
+  let total = pts.total + g.honba * 100; // honba: 100 per player on tsumo (simplified total adds honba*numPlayers below)
+  total = pts.total + g.honba * 100 * room.numPlayers;
+  for (let i = 0; i < room.numPlayers; i++) {
+    if (i === seat) continue;
+    let pay;
+    if (ev.isDealer) pay = pts.all;
+    else pay = (i === g.dealer) ? pts.oya : pts.ko;
+    pay += g.honba * 100;
+    g.scores[i] -= pay;
+    g.scores[seat] += pay;
+  }
+  g.scores[seat] += g.riichiSticks * 1000;
+  g.riichiSticks = 0;
+  endHand(room, {
+    type: 'tsumo', winner: seat, han: ev.hanList, hanTotal: ev.han, fu: ev.fu,
+    points: pts.label, total, hand: p.hand, message: `${p.name} のツモ ${ev.han}翻${ev.fu}符 ${pts.label}`,
+  });
+  return { ok: true };
+}
+function exhaustHand(room) {
+  const g = room.game;
+  const tenpaiSeats = g.players.map((p, i) => isTenpai(p) ? i : -1).filter(i => i >= 0);
+  // 3000 points split (simplified, also used for 3 players)
+  if (tenpaiSeats.length > 0 && tenpaiSeats.length < room.numPlayers) {
+    const gain = Math.floor(3000 / tenpaiSeats.length);
+    const loss = Math.floor(3000 / (room.numPlayers - tenpaiSeats.length));
+    for (let i = 0; i < room.numPlayers; i++) g.scores[i] += tenpaiSeats.includes(i) ? gain : -loss;
+  }
+  const dealerTenpai = tenpaiSeats.includes(g.dealer);
+  endHand(room, {
+    type: 'ryuukyoku', winner: null, tenpaiSeats,
+    message: `流局（テンパイ：${tenpaiSeats.map(i => g.players[i].name).join('、') || 'なし'}）`,
+  }, dealerTenpai);
+}
+function endHand(room, result, dealerTenpai) {
+  const g = room.game;
+  g.result = result;
+  g.phase = 'handEnd';
+  g.log.push(result.message);
+  const dealerWon = result.winner === g.dealer;
+  result.dealerRepeat = dealerWon || dealerTenpai === true;
+}
+function nextHand(room) {
+  const g = room.game;
+  if (!g.result) return;
+  if (!g.result.dealerRepeat) { g.dealer = nextSeat(room, g.dealer); g.handNumber++; g.honba = 0; }
+  else g.honba++;
+  g.result = null;
+  if (g.handNumber > totalHands(room)) {
+    room.phase = 'finished'; g.phase = 'finished';
+    g.log.push('対局終了');
+    return;
+  }
+  g.phase = 'playing';
+  startHand(room);
+}
+
+// ---------------------------------------------------------------- CPU
+function cpuCallDecision(room, seat, opts, tile) {
+  const p = room.game.players[seat];
+  if (opts.includes('ron')) return 'ron';
+  if (opts.includes('kan')) return 'kan';
+  if (opts.includes('pon')) {
+    // pon value tiles / pairs that look useful, about half the time
+    if (tile.t >= 27 || crypto.randomInt(2) === 0) return 'pon';
+  }
+  if (opts.includes('chi') && crypto.randomInt(3) === 0) return 'chi';
+  return 'pass';
+}
+function tileUsefulness(p, tile) {
+  const c = countsOf(p.hand);
+  let score = 0;
+  if (c[tile.t] >= 2) score += 6 * c[tile.t];
+  if (isSuit(tile.t)) {
+    const r = rankOf(tile.t);
+    for (const d of [-2, -1, 1, 2]) {
+      const rr = r + d;
+      if (rr >= 1 && rr <= 9 && c[suitOf(tile.t) * 9 + (rr - 1)] > 0) score += (Math.abs(d) === 1 ? 4 : 2);
+    }
+    if (r === 1 || r === 9) score -= 1;
+  } else {
+    if (tile.t >= 31) score += 2; // dragons are yakuhai candidates
+  }
+  if (tile.red) score += 3;
+  return score;
+}
+function cpuTakeTurn(room) {
+  const g = room.game;
+  const seat = g.current;
+  const p = g.players[seat];
+  // tsumo?
+  if (isWinningCounts(countsOf(p.hand), p.melds.length)) {
+    const ev = evaluateHand(room, seat, null, true);
+    if (ev) { doTsumo(room, seat); return; }
+  }
+  // ankan (closed kan) if four of a kind
+  const c = countsOf(p.hand);
+  for (let t = 0; t < 34; t++) {
+    if (c[t] === 4) {
+      const taken = [];
+      for (let i = 0; i < 4; i++) { const idx = p.hand.findIndex(x => x.t === t); taken.push(p.hand.splice(idx, 1)[0]); }
+      p.melds.push({ type: 'kan', tiles: taken, open: false, from: seat });
+      g.doraIndicators.push(g.wall.pop());
+      if (!drawForCurrent(room, false)) return;
+      break;
+    }
+  }
+  // choose discard: if riichi, tsumogiri
+  let discardTile;
+  let declareRiichi = false;
+  if (p.riichi) {
+    discardTile = p.drawn || p.hand[p.hand.length - 1];
+  } else {
+    let best = null;
+    for (const tile of p.hand) {
+      // try this discard: does it make tenpai with riichi possible?
+      const idx = p.hand.findIndex(x => x.id === tile.id);
+      const removed = p.hand.splice(idx, 1)[0];
+      const tp = isTenpai(p);
+      p.hand.splice(idx, 0, removed);
+      const use = tileUsefulness(p, tile);
+      const score = (tp ? -100 : 0) + use;
+      if (!best || score < best.score) best = { tile, score, tenpaiAfter: tp };
+    }
+    discardTile = best.tile;
+    if (best.tenpaiAfter && !p.melds.some(m => m.open) && g.scores[seat] >= 1000 && g.wall.length > 4) declareRiichi = true;
+  }
+  doDiscard(room, seat, discardTile.id, declareRiichi);
+}
+function runCPULoop(room) {
+  const g = room.game;
+  if (!g) return;
+  let guard = 0;
+  while (room.phase === 'playing' && g.phase === 'playing' && !g.pending && g.players[g.current] && g.players[g.current].isCPU && guard++ < 500) {
+    cpuTakeTurn(room);
+  }
+}
+
+// ---------------------------------------------------------------- API
+function publicState(room, playerId) {
+  const g = room.game;
+  const mySeat = g ? g.seats.findIndex(s => s.id === playerId) : room.members.findIndex(m => m.id === playerId);
+  const base = {
+    code: room.code, phase: room.phase, numPlayers: room.numPlayers, length: room.length,
+    members: room.members.map(m => ({ name: m.name, isHost: m === room.members[0] })),
+    mySeat,
+  };
+  if (!g) return base;
+  const winds = ['東', '南', '西', '北'];
+  base.game = {
+    phase: g.phase, handNumber: g.handNumber, totalHands: totalHands(room),
+    roundWind: g.handNumber <= room.numPlayers ? '東' : '南',
+    dealer: g.dealer, honba: g.honba, riichiSticks: g.riichiSticks,
+    wallCount: g.wall.length, scores: g.scores,
+    doraIndicators: g.doraIndicators,
+    current: g.current, result: g.result, log: g.log.slice(-8),
+    players: g.players.map((p, i) => ({
+      seat: i, name: p.name, isCPU: p.isCPU,
+      wind: winds[(i - g.dealer + room.numPlayers) % room.numPlayers],
+      handCount: p.hand.length,
+      hand: i === mySeat ? p.hand : null, // only own hand is visible
+      melds: p.melds, discards: p.discards, riichi: p.riichi,
+      isDealer: i === g.dealer, isCurrent: i === g.current,
+    })),
+    pendingForMe: null, myTurn: false, canTsumo: false, canRiichi: false, canKan: false,
+  };
+  const me = g.players[mySeat];
+  if (me && g.phase === 'playing') {
+    base.game.myTurn = !g.pending && g.current === mySeat;
+    if (base.game.myTurn) {
+      base.game.canTsumo = isWinningCounts(countsOf(me.hand), me.melds.length) && !!evaluateHand(room, mySeat, null, true);
+      base.game.canRiichi = !me.riichi && !me.melds.some(m => m.open) && g.scores[mySeat] >= 1000 && isTenpaiAfterDiscard(me);
+      const c = countsOf(me.hand);
+      base.game.canKan = c.some(n => n === 4);
+    }
+    if (g.pending && g.pending.candidates[mySeat] && !(mySeat in g.pending.responses)) {
+      base.game.pendingForMe = { tile: g.pending.tile, fromSeat: g.pending.fromSeat, options: g.pending.candidates[mySeat] };
+    }
+  }
+  return base;
+}
+
+function readBody(req) {
+  return new Promise(resolve => {
+    let data = '';
+    req.on('data', ch => { data += ch; if (data.length > 1e6) req.destroy(); });
+    req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); } });
+  });
+}
+function sendJSON(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(body);
+}
+function findRoom(reqBody) { return rooms.get((reqBody.code || '').toUpperCase()); }
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  try {
+    if (url.pathname === '/api/create' && req.method === 'POST') {
+      const b = await readBody(req);
+      const numPlayers = b.numPlayers === 3 ? 3 : 4;
+      const length = b.length === 'east-south' ? 'east-south' : 'east';
+      const room = createRoom(String(b.name || 'プレイヤー').slice(0, 16), numPlayers, length);
+      return sendJSON(res, 200, { code: room.code, playerId: room.members[0].id });
+    }
+    if (url.pathname === '/api/join' && req.method === 'POST') {
+      const b = await readBody(req);
+      const room = findRoom(b);
+      if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      if (room.phase !== 'lobby') return sendJSON(res, 400, { error: 'すでに対局が始まっています' });
+      if (room.members.length >= room.numPlayers) return sendJSON(res, 400, { error: '満員です' });
+      const p = newPlayer(String(b.name || 'プレイヤー').slice(0, 16), false);
+      room.members.push(p);
+      return sendJSON(res, 200, { code: room.code, playerId: p.id });
+    }
+    if (url.pathname === '/api/start' && req.method === 'POST') {
+      const b = await readBody(req);
+      const room = findRoom(b);
+      if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      if (room.members[0].id !== b.playerId) return sendJSON(res, 403, { error: 'ホストだけが開始できます' });
+      if (room.phase !== 'lobby') return sendJSON(res, 400, { error: '開始済みです' });
+      startGame(room);
+      return sendJSON(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/next' && req.method === 'POST') {
+      const b = await readBody(req);
+      const room = findRoom(b);
+      if (!room || !room.game) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      if (room.game.phase !== 'handEnd') return sendJSON(res, 400, { error: '局が終わっていません' });
+      nextHand(room);
+      return sendJSON(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/action' && req.method === 'POST') {
+      const b = await readBody(req);
+      const room = findRoom(b);
+      if (!room || !room.game) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      const g = room.game;
+      const seat = g.seats.findIndex(s => s.id === b.playerId);
+      if (seat === -1) return sendJSON(res, 403, { error: 'この部屋のプレイヤーではありません' });
+      if (g.phase !== 'playing') return sendJSON(res, 400, { error: '対局中ではありません' });
+      let out = { ok: true };
+      if (b.action === 'discard') {
+        if (g.pending) return sendJSON(res, 400, { error: '鳴き確認中です' });
+        if (g.current !== seat) return sendJSON(res, 400, { error: 'あなたの番ではありません' });
+        out = doDiscard(room, seat, b.tileId, !!b.riichi);
+        if (out.error) return sendJSON(res, 400, out);
+      } else if (b.action === 'tsumo') {
+        if (g.current !== seat || g.pending) return sendJSON(res, 400, { error: 'ツモできません' });
+        out = doTsumo(room, seat);
+        if (out.error) return sendJSON(res, 400, out);
+      } else if (b.action === 'kan') {
+        if (g.current !== seat || g.pending) return sendJSON(res, 400, { error: 'カンできません' });
+        const p = g.players[seat];
+        const c = countsOf(p.hand);
+        const t = c.findIndex(n => n === 4);
+        if (t === -1) return sendJSON(res, 400, { error: 'カンできる牌がありません' });
+        const taken = [];
+        for (let i = 0; i < 4; i++) { const idx = p.hand.findIndex(x => x.t === t); taken.push(p.hand.splice(idx, 1)[0]); }
+        p.melds.push({ type: 'kan', tiles: taken, open: false, from: seat });
+        g.doraIndicators.push(g.wall.pop());
+        if (!drawForCurrent(room, false)) return sendJSON(res, 200, { ok: true });
+        runCPULoop(room);
+      } else if (['ron', 'pon', 'chi', 'kan', 'pass'].includes(b.action)) {
+        const pend = g.pending;
+        if (!pend || !pend.candidates[seat]) return sendJSON(res, 400, { error: 'そのアクションはできません' });
+        if (!pend.candidates[seat].includes(b.action) && b.action !== 'pass') return sendJSON(res, 400, { error: 'そのアクションはできません' });
+        pend.responses[seat] = b.action === 'pass' ? 'pass' : b.action;
+        maybeResolvePending(room);
+      } else {
+        return sendJSON(res, 400, { error: '不明なアクションです' });
+      }
+      return sendJSON(res, 200, out);
+    }
+    if (url.pathname === '/api/state' && req.method === 'GET') {
+      const room = rooms.get((url.searchParams.get('code') || '').toUpperCase());
+      if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      return sendJSON(res, 200, publicState(room, url.searchParams.get('playerId') || ''));
+    }
+    // static files
+    let filePath = url.pathname === '/' ? '/index.html' : url.pathname;
+    filePath = path.normalize(path.join(PUBLIC_DIR, filePath));
+    if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end('Forbidden'); }
+    fs.readFile(filePath, (err, data) => {
+      if (err) { res.writeHead(404); return res.end('Not Found'); }
+      const ext = path.extname(filePath);
+      const type = ext === '.html' ? 'text/html; charset=utf-8' : ext === '.js' ? 'text/javascript' : ext === '.css' ? 'text/css' : 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': type });
+      res.end(data);
+    });
+  } catch (e) {
+    console.error(e);
+    sendJSON(res, 500, { error: 'サーバーエラー' });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`Web Mahjong server listening on http://localhost:${PORT}`);
+});
