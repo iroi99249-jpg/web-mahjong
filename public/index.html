@@ -183,7 +183,8 @@ function render(){
     if (g.canRiichi) bar.push(`<button onclick="armRiichi()" ${riichiArmed?'disabled':''}>${riichiArmed?'リーチ宣言中：切る牌を選んでください':'リーチ'}</button>`);
     if (!g.canRiichi) riichiArmed = false;
   }
-  $('actionBar').innerHTML = bar.join('') + (g.myTurn ? '<span class="muted">あなたの番です。手牌をタップして切ってください。</span>' : '');
+  $('actionBar').innerHTML = bar.join('') + (g.myTurn ? '<span class="muted">あなたの番です。手牌をタップして切ってください。</span>' : '')
+    + (g.myTurn && g.turnSecondsRemaining != null ? `<span class="muted">あと${g.turnSecondsRemaining}秒で自動で切ります</span>` : '');
   // 鳴き確認バー
   const cb = [];
   if (g.pendingForMe){
@@ -191,6 +192,7 @@ function render(){
     const names = { ron:'ロン', pon:'ポン', chi:'チー', kan:'カン' };
     for (const opt of g.pendingForMe.options) cb.push(`<button class="${opt==='ron'?'danger':''}" onclick="doAction('${opt}')">${names[opt]}</button>`);
     cb.push(`<button class="sub" onclick="doAction('pass')">パス</button>`);
+    if (g.pendingSecondsRemaining != null) cb.push(`<span class="muted">あと${g.pendingSecondsRemaining}秒で自動で見送ります</span>`);
   }
   $('callBar').innerHTML = cb.join('');
   // プレイヤー表示（自分を下に、その他は席順）

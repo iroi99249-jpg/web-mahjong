@@ -11,6 +11,14 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
+// Anti-stall timeouts (milliseconds). Overridable via environment variables.
+function timeoutFromEnv(name, fallback) {
+  const v = Number(process.env[name]);
+  return Number.isFinite(v) && v > 0 ? Math.floor(v) : fallback;
+}
+const PENDING_TIMEOUT_MS = timeoutFromEnv('PENDING_TIMEOUT_MS', 15000); // call window (pon/chi/ron/pass)
+const TURN_TIMEOUT_MS = timeoutFromEnv('TURN_TIMEOUT_MS', 60000); // one human turn to discard
+const TIMEOUT_SWEEP_MS = 1000; // periodic server-side sweep interval
 
 // ---------------------------------------------------------------- tiles
 // Tile type: 0-8 manzu(1-9), 9-17 pinzu(1-9), 18-26 souzu(1-9),
@@ -254,6 +262,89 @@ function createRoom(hostName, numPlayers, length) {
 
 function totalHands(room) { return room.numPlayers * (room.length === 'east' ? 1 : 2); }
 
+// ------------------------------------------------------------ anti-stall timers
+// (Re)arm the turn timer for the player who must now discard. Only human
+// players get a deadline; CPU seats act instantly and never need one.
+function armTurnTimer(room) {
+  const g = room.game;
+  if (!g) return;
+  g.turnStartedAt = null; g.turnDeadline = null;
+  if (room.phase !== 'playing' || g.phase !== 'playing' || g.pending) return;
+  const p = g.players[g.current];
+  if (p && !p.isCPU) {
+    g.turnStartedAt = Date.now();
+    g.turnDeadline = g.turnStartedAt + TURN_TIMEOUT_MS;
+  }
+}
+function armPendingTimer(room) {
+  const g = room.game;
+  if (!g || !g.pending) return;
+  const now = Date.now();
+  g.pending.createdAt = now;
+  g.pending.deadline = now + PENDING_TIMEOUT_MS;
+  // the discarder's turn is over; no turn timer runs during a call window
+  g.turnStartedAt = null; g.turnDeadline = null;
+}
+// Pick the tile an idle human would auto-discard: tsumogiri (the drawn tile)
+// when identifiable, otherwise the least useful tile in hand (same heuristic
+// the CPU uses). Riichi is never declared automatically.
+function chooseAutoDiscardTile(p) {
+  if (p.drawn && p.hand.some(t => t.id === p.drawn.id)) return p.drawn;
+  let best = null;
+  for (const tile of p.hand) {
+    const use = tileUsefulness(p, tile);
+    if (!best || use < best.use) best = { tile, use };
+  }
+  return best ? best.tile : p.hand[p.hand.length - 1];
+}
+function expirePending(room) {
+  const g = room.game;
+  const pend = g.pending;
+  if (!pend || !pend.deadline || Date.now() < pend.deadline) return false;
+  let timedOut = false;
+  for (const s of Object.keys(pend.candidates).map(Number)) {
+    if (!g.players[s].isCPU && !(s in pend.responses)) {
+      pend.responses[s] = 'pass'; // treated as 見送り (pass)
+      timedOut = true;
+    }
+  }
+  if (timedOut) g.log.push('鳴き確認の制限時間切れ（自動で見送り）');
+  maybeResolvePending(room);
+  return true;
+}
+function autoDiscardForCurrent(room) {
+  const g = room.game;
+  const p = g.players[g.current];
+  if (!p || p.isCPU || !p.hand.length) return false;
+  const tile = chooseAutoDiscardTile(p);
+  if (!tile) return false;
+  g.turnStartedAt = null; g.turnDeadline = null; // disarm before acting to avoid re-entry
+  g.log.push(`${p.name} の制限時間切れ（自動で切りました）`);
+  const out = doDiscard(room, g.current, tile.id, false);
+  if (out && out.error) {
+    g.log.push(`自動打牌に失敗しました: ${out.error}`);
+    armTurnTimer(room);
+    return false;
+  }
+  return true;
+}
+// Apply any due timeouts for one room. Safe to call at any time.
+function enforceTimeouts(room) {
+  const g = room && room.game;
+  if (!g || room.phase !== 'playing' || g.phase !== 'playing') return;
+  const now = Date.now();
+  if (g.pending) {
+    if (g.pending.deadline && now >= g.pending.deadline) expirePending(room);
+    return;
+  }
+  if (g.turnDeadline && now >= g.turnDeadline) autoDiscardForCurrent(room);
+}
+function sweepTimeouts() {
+  for (const room of rooms.values()) {
+    try { enforceTimeouts(room); } catch (e) { console.error('timeout sweep error', e); }
+  }
+}
+
 function startGame(room) {
   // fill empty seats with CPU
   const seats = room.members.slice(0, room.numPlayers);
@@ -269,6 +360,7 @@ function startGame(room) {
     wall: [], doraIndicators: [], uraIndicators: [],
     players: [], current: 0, pending: null, lastDiscard: null,
     result: null, log: [],
+    turnStartedAt: null, turnDeadline: null,
   };
   startHand(room);
 }
@@ -286,8 +378,10 @@ function startHand(room) {
   for (const p of g.players) sortHand(p);
   g.current = g.dealer;
   g.pending = null; g.result = null; g.lastDiscard = null;
+  g.turnStartedAt = null; g.turnDeadline = null;
   g.log.push(`${g.handNumber}局開始（親：${g.players[g.dealer].name}）`);
   drawForCurrent(room, true);
+  armTurnTimer(room);
   runCPULoop(room);
 }
 
@@ -341,6 +435,7 @@ function doDiscard(room, seat, tileId, declareRiichi) {
     advanceTurn(room);
   } else {
     g.pending = { tile, fromSeat: seat, candidates, responses: {} };
+    armPendingTimer(room);
     // CPUs decide immediately
     for (const s of Object.keys(candidates)) {
       const si = Number(s);
@@ -439,6 +534,7 @@ function doCall(room, seat, kind, pend) {
     g.doraIndicators.push(g.wall.pop());
     if (!drawForCurrent(room, false)) return;
   }
+  armTurnTimer(room);
   runCPULoop(room);
 }
 
@@ -446,6 +542,7 @@ function advanceTurn(room) {
   const g = room.game;
   g.current = nextSeat(room, g.current);
   if (!drawForCurrent(room, false)) return;
+  armTurnTimer(room);
   runCPULoop(room);
 }
 
@@ -512,6 +609,7 @@ function endHand(room, result, dealerTenpai) {
   const g = room.game;
   g.result = result;
   g.phase = 'handEnd';
+  g.turnStartedAt = null; g.turnDeadline = null;
   g.log.push(result.message);
   const dealerWon = result.winner === g.dealer;
   result.dealerRepeat = dealerWon || dealerTenpai === true;
@@ -630,6 +728,10 @@ function publicState(room, playerId) {
     wallCount: g.wall.length, scores: g.scores,
     doraIndicators: g.doraIndicators,
     current: g.current, result: g.result, log: g.log.slice(-8),
+    turnDeadline: g.turnDeadline || null,
+    turnSecondsRemaining: g.turnDeadline ? Math.max(0, Math.ceil((g.turnDeadline - Date.now()) / 1000)) : null,
+    pendingDeadline: g.pending && g.pending.deadline ? g.pending.deadline : null,
+    pendingSecondsRemaining: g.pending && g.pending.deadline ? Math.max(0, Math.ceil((g.pending.deadline - Date.now()) / 1000)) : null,
     players: g.players.map((p, i) => ({
       seat: i, name: p.name, isCPU: p.isCPU,
       wind: winds[(i - g.dealer + room.numPlayers) % room.numPlayers],
@@ -672,6 +774,9 @@ function findRoom(reqBody) { return rooms.get((reqBody.code || '').toUpperCase()
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
+  // check timeouts on every request too, so progression never depends on
+  // one particular client polling
+  sweepTimeouts();
   try {
     if (url.pathname === '/api/create' && req.method === 'POST') {
       const b = await readBody(req);
@@ -736,6 +841,7 @@ const server = http.createServer(async (req, res) => {
         p.melds.push({ type: 'kan', tiles: taken, open: false, from: seat });
         g.doraIndicators.push(g.wall.pop());
         if (!drawForCurrent(room, false)) return sendJSON(res, 200, { ok: true });
+        armTurnTimer(room);
         runCPULoop(room);
       } else if (['ron', 'pon', 'chi', 'kan', 'pass'].includes(b.action)) {
         const pend = g.pending;
@@ -770,6 +876,11 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// Periodic sweep: games progress even if nobody is polling right now.
+const timeoutSweep = setInterval(sweepTimeouts, TIMEOUT_SWEEP_MS);
+if (timeoutSweep.unref) timeoutSweep.unref();
+
 server.listen(PORT, () => {
   console.log(`Web Mahjong server listening on http://localhost:${PORT}`);
+  console.log(`Timeouts: pending=${PENDING_TIMEOUT_MS}ms, turn=${TURN_TIMEOUT_MS}ms`);
 });
