@@ -58,9 +58,11 @@
   .discGrid { display:flex; flex-wrap:wrap; gap:1px; }
   .discGrid .tile { width:27px; height:38px; font-size:14px; margin:0; border-radius:3px; }
   .discGrid .tile.lastDisc { outline:2px solid #55D6F5; outline-offset:-1px; }
+  .discGrid.side .tile { width:20px; height:28px; font-size:10px; }
+  .meldRow.side .tile { width:20px; height:28px; font-size:10px; }
   .handBacks { display:flex; flex-wrap:wrap; gap:1px; max-height:47px; overflow:hidden; margin-bottom:4px; }
   .handBacks .tile { width:16px; height:22px; font-size:9px; margin:0; border-radius:2px; }
-  .midRow { display:flex; gap:6px; align-items:stretch; }
+  .midRow { display:flex; gap:6px; align-items:flex-start; }
   .midRow .seatBox { flex:1 1 0; min-width:0; }
   .centerBox { flex:0 0 118px; background:#07402d; border:1px solid rgba(199,208,214,.4); border-radius:8px; padding:8px 6px; text-align:center; font-size:12px; color:#cfe6da; display:flex; flex-direction:column; justify-content:center; gap:4px; }
   .centerBox .wind { font-size:30px; font-weight:bold; color:#55D6F5; line-height:1; }
@@ -255,11 +257,11 @@ function renderTable2D(g){
   const rel = k => g.players[(state.mySeat + k) % n];
   const lastDiscarder = g.phase === 'playing' ? (g.current - 1 + n) % n : -1;
   const head = p => `<div class="seatHead"><span class="nm">${p.wind}家 ${escapeHtml(p.name)}${p.isCPU ? '（CPU）' : ''}</span><span class="sc">${g.scores[p.seat]}点</span>${p.isDealer ? '<span class="bdg">親</span>' : ''}${p.riichi ? '<span class="bdg riichi">リーチ</span>' : ''}</div>`;
-  const discs = p => `<div class="discGrid">${p.discards.map((t, i) => tileHTML(t, true, p.seat === lastDiscarder && i === p.discards.length - 1 ? 'lastDisc' : '')).join('') || '<span class="muted">捨て牌なし</span>'}</div>`;
-  const melds = p => p.melds.length ? `<div class="meldRow">${p.melds.map(m => `<span class="meld">${m.tiles.map(t => tileHTML(t, true)).join('')}</span>`).join('')}</div>` : '';
+  const discs = (p, side) => `<div class="discGrid${side ? ' side' : ''}">${p.discards.map((t, i) => tileHTML(t, true, p.seat === lastDiscarder && i === p.discards.length - 1 ? 'lastDisc' : '')).join('') || '<span class="muted">捨て牌なし</span>'}</div>`;
+  const melds = (p, side) => p.melds.length ? `<div class="meldRow${side ? ' side' : ''}">${p.melds.map(m => `<span class="meld">${m.tiles.map(t => tileHTML(t, true)).join('')}</span>`).join('')}</div>` : '';
   const backs = p => `<div class="handBacks">${Array.from({ length: p.handCount }, () => '<span class="tile back">🀄</span>').join('')}</div>`;
   const cur = p => p.isCurrent && g.phase === 'playing' ? 'current' : '';
-  const otherBox = p => `<div class="seatBox ${cur(p)}">${head(p)}${backs(p)}${discs(p)}${melds(p)}</div>`;
+  const otherBox = (p, side) => `<div class="seatBox ${cur(p)}">${head(p)}${backs(p)}${discs(p, side)}${melds(p, side)}</div>`;
   const me = rel(0);
   const handBtns = me.hand ? me.hand.map((t, i) => `<button class="tile ${tileClass(t.t)} ${t.red ? 'red' : ''} ${me.hand.length % 3 === 2 && i === me.hand.length - 1 ? 'drawn' : ''}" ${g.myTurn ? `onclick="discard(${t.id})"` : ''} ${g.myTurn ? '' : 'disabled'}>${tileLabel(t.t)}</button>`).join('') : '';
   const myBox = `<div class="seatBox me ${cur(me)}">${head(me)}${discs(me)}${melds(me)}<div class="myHand ${riichiArmed ? 'armed' : ''}">${handBtns}</div></div>`;
@@ -267,9 +269,9 @@ function renderTable2D(g){
   let html = '<div class="table2d">';
   if (n === 4){
     html += otherBox(rel(2));
-    html += `<div class="midRow">${otherBox(rel(3))}${center}${otherBox(rel(1))}</div>`;
+    html += `<div class="midRow">${otherBox(rel(3), true)}${center}${otherBox(rel(1), true)}</div>`;
   } else {
-    html += `<div class="midRow">${otherBox(rel(2))}${center}${otherBox(rel(1))}</div>`;
+    html += `<div class="midRow">${otherBox(rel(2), true)}${center}${otherBox(rel(1), true)}</div>`;
   }
   html += myBox + '</div>';
   $('playersArea').innerHTML = html;
