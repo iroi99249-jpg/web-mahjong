@@ -672,7 +672,7 @@ function doRon(room, seat, tile, fromSeat) {
   g.scores[fromSeat] -= total;
   g.riichiSticks = 0;
   endHand(room, {
-    type: 'ron', winner: seat, loser: fromSeat, han: ev.hanList, hanTotal: ev.han, fu: ev.fu,
+    type: 'ron', winner: seat, loser: fromSeat, winTile: tile, han: ev.hanList, hanTotal: ev.han, fu: ev.fu,
     points: pts.label, total, hand: p.hand, message: `${p.name} のロン ${ev.han}翻${ev.fu}符 ${total}点`,
   });
 }
@@ -696,7 +696,7 @@ function doTsumo(room, seat) {
   g.scores[seat] += g.riichiSticks * 1000;
   g.riichiSticks = 0;
   endHand(room, {
-    type: 'tsumo', winner: seat, han: ev.hanList, hanTotal: ev.han, fu: ev.fu,
+    type: 'tsumo', winner: seat, winTile: p.drawn || null, han: ev.hanList, hanTotal: ev.han, fu: ev.fu,
     points: pts.label, total, hand: p.hand, message: `${p.name} のツモ ${ev.han}翻${ev.fu}符 ${pts.label}`,
   });
   return { ok: true };
