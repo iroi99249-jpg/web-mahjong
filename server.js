@@ -131,79 +131,186 @@ function canWinWith(p, tileType) {
   return isWinningCounts(c, p.melds.length);
 }
 
-// ---------------------------------------------------------------- scoring (simplified)
+// ---------------------------------------------------------------- scoring
+// Hand decomposition: enumerate every (pair + sets) reading of the closed
+// part of the hand so yaku that depend on the reading (pinfu, iipeikou,
+// sanshoku, ikkitsuukan, chanta, ...) are judged correctly. When several
+// readings are possible the one with the most han wins.
+function decomposeClosed(counts, needSets) {
+  const results = [];
+  let currentPair = -1;
+  function rec(c, setsLeft, sets) {
+    let first = -1;
+    for (let t = 0; t < 34; t++) if (c[t] > 0) { first = t; break; }
+    if (first === -1) {
+      if (setsLeft === 0) results.push({ pair: currentPair, sets: sets.slice() });
+      return;
+    }
+    if (setsLeft === 0) return;
+    if (c[first] >= 3) {
+      c[first] -= 3; sets.push({ kind: 'trip', t: first });
+      rec(c, setsLeft - 1, sets);
+      sets.pop(); c[first] += 3;
+    }
+    if (isSuit(first) && rankOf(first) <= 7 && c[first + 1] > 0 && c[first + 2] > 0) {
+      c[first]--; c[first + 1]--; c[first + 2]--;
+      sets.push({ kind: 'seq', t: first });
+      rec(c, setsLeft - 1, sets);
+      sets.pop(); c[first]++; c[first + 1]++; c[first + 2]++;
+    }
+  }
+  const base = counts.slice();
+  for (let pair = 0; pair < 34; pair++) {
+    if (base[pair] < 2) continue;
+    base[pair] -= 2;
+    currentPair = pair;
+    rec(base, needSets, []);
+    base[pair] += 2;
+  }
+  return results;
+}
+
 function evaluateHand(room, seat, winTile, isTsumo) {
   const g = room.game;
   const p = g.players[seat];
   const counts = countsOf(p.hand);
   if (winTile != null && !isTsumo) counts[winTile]++;
   const closed = p.melds.every(m => !m.open);
-  const allTiles = p.hand.concat(winTile != null && !isTsumo ? [{ t: winTile, red: false }] : []);
-  const han = [];
-  const add = (name, n) => han.push({ name, han: n });
-
-  // special hands
-  let pairs = 0;
-  for (let t = 0; t < 34; t++) if (counts[t] === 2) pairs++;
-  const isChiitoi = p.melds.length === 0 && pairs === 7;
-  const th = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
-  const isKokushi = p.melds.length === 0 && th.every(t => counts[t] >= 1);
-
-  if (isKokushi) add('国士無双', 13);
-  if (p.riichi) add('リーチ', 1);
-  if (p.riichi && p.ippatsu) add('一発', 1);
-  if (isTsumo && closed) add('門前清自摸和', 1);
-  if (isChiitoi) add('七対子', 2);
-  // tanyao
-  if (allTiles.every(x => !isTerminalOrHonor(x.t)) && p.melds.every(m => m.tiles.every(x => !isTerminalOrHonor(x.t)))) add('断ヤオ九', 1);
-  // yakuhai: triplets of dragons / round wind / seat wind
+  const allTiles = p.hand.concat(p.melds.flatMap(m => m.tiles),
+    winTile != null && !isTsumo ? [{ t: winTile, red: false }] : []);
   const roundWind = g.handNumber <= room.numPlayers ? 27 : 28;
   const seatWind = 27 + ((seat - g.dealer + room.numPlayers) % room.numPlayers);
-  const tripletTypes = [];
-  for (let t = 0; t < 34; t++) if (counts[t] >= 3) tripletTypes.push(t);
-  for (const m of p.melds) if (m.tiles.length >= 3 && m.tiles[0].t === m.tiles[1].t) tripletTypes.push(m.tiles[0].t);
-  for (const t of tripletTypes) {
-    if (t >= 31) add('役牌（ドラゴン）', 1);
-    else if (t === roundWind) add('役牌（場風）', 1);
-    else if (t === seatWind) add('役牌（自風）', 1);
-  }
-  // toitoi
-  const totalSetsTiles = counts.reduce((a, b) => a + b, 0);
-  if (!isChiitoi && tripletTypes.length + 0 >= 0) {
-    let seqPossible = false;
-    const c2 = counts.slice();
-    // crude: if no sequence can be formed at all and hand wins, it is toitoi
-    seqPossible = hasAnySequence(counts);
-    if (!seqPossible && p.melds.every(m => m.type !== 'chi')) add('対々和', 2);
-  }
-  // honitsu / chinitsu
+  const isYakuhaiType = t => t >= 31 || t === roundWind || t === seatWind;
+  const meldSets = p.melds.map(m => m.type === 'chi'
+    ? { kind: 'seq', t: Math.min(...m.tiles.map(x => x.t)) }
+    : { kind: 'trip', t: m.tiles[0].t });
+
+  // decomposition-independent facts
+  const isTanyao = allTiles.every(x => !isTerminalOrHonor(x.t));
   const suits = new Set();
   let hasHonor = false;
-  for (let t = 0; t < 34; t++) if (counts[t] > 0) { if (t >= 27) hasHonor = true; else suits.add(suitOf(t)); }
-  for (const m of p.melds) for (const x of m.tiles) { if (x.t >= 27) hasHonor = true; else suits.add(suitOf(x.t)); }
+  for (const x of allTiles) { if (x.t >= 27) hasHonor = true; else suits.add(suitOf(x.t)); }
+  let suitHan = null;
   if (suits.size === 1) {
-    if (hasHonor) add('混一色', closed ? 3 : 2);
-    else add('清一色', closed ? 6 : 5);
+    suitHan = hasHonor ? { name: '混一色', han: closed ? 3 : 2 } : { name: '清一色', han: closed ? 6 : 5 };
   }
-  // pinfu (very simplified: closed, no yakuhai pair, has sequence) - only when no other triplet yaku confusion
-  if (closed && isTsumo === false && hasAnySequence(counts) && tripletTypes.length === 0 && !isChiitoi) {
-    // pair must not be yakuhai; we cannot easily know the pair, keep it simple and skip pinfu in ambiguous cases
+  const common = [];
+  if (p.riichi) common.push({ name: 'リーチ', han: 1 });
+  if (p.riichi && p.ippatsu) common.push({ name: '一発', han: 1 });
+  if (isTsumo && closed) common.push({ name: '門前清自摸和', han: 1 });
+
+  // candidates: { hanList, isChiitoi }
+  const candidates = [];
+  const totalTiles = counts.reduce((a, b) => a + b, 0) + p.melds.length * 3;
+
+  // special hands (closed, no melds)
+  let pairs = 0;
+  for (let t = 0; t < 34; t++) if (counts[t] === 2) pairs++;
+  const isChiitoi = p.melds.length === 0 && pairs === 7 && totalTiles === 14;
+  const th = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
+  const isKokushi = p.melds.length === 0 && totalTiles === 14 && th.every(t => counts[t] >= 1);
+
+  if (isKokushi) {
+    candidates.push({ hanList: [...common, { name: '国士無双', han: 13 }], isChiitoi: false });
   }
-  let hanCount = han.reduce((a, h) => a + h.han, 0);
-  // dora (counted after yaku confirmed)
-  let dora = 0;
-  if (hanCount > 0) {
-    dora = countDora(room, p);
-    if (p.riichi && isWinningCounts(counts, p.melds.length)) {
-      // ura-dora: use one extra indicator per dora indicator (simplified)
-      const ura = g.doraIndicators.map((_, i) => g.uraIndicators[i]).filter(Boolean);
-      if (ura.length) dora += countDoraWith(room, p, ura);
+  if (isChiitoi) {
+    const list = [...common, { name: '七対子', han: 2 }];
+    if (isTanyao) list.push({ name: '断ヤオ九', han: 1 });
+    // chanta / junchan on seven pairs: every pair is terminal or honor
+    const present = [];
+    for (let t = 0; t < 34; t++) if (counts[t] > 0) present.push(t);
+    if (present.every(t => isTerminalOrHonor(t))) {
+      if (present.some(t => t >= 27)) list.push({ name: '混全帯ヤオ九', han: 2 });
+      else list.push({ name: '純全帯ヤオ九', han: 3 });
     }
-    if (dora > 0) add('ドラ', dora);
-    hanCount += dora;
+    if (suitHan) list.push(suitHan);
+    candidates.push({ hanList: list, isChiitoi: true });
   }
+
+  // standard hands: try every decomposition, keep the best below
+  const decomps = isWinningCounts(counts, p.melds.length) && !isKokushi
+    ? decomposeClosed(counts, 4 - p.melds.length) : [];
+  const setHasTerminalOrHonor = s => s.kind === 'trip'
+    ? isTerminalOrHonor(s.t)
+    : (rankOf(s.t) === 1 || rankOf(s.t) === 7);
+  const setHasHonor = s => s.kind === 'trip' && s.t >= 27;
+  for (const dec of decomps) {
+    const list = [...common];
+    const allSets = dec.sets.concat(meldSets);
+    // yakuhai triplets (closed sets + melds)
+    for (const s of allSets) {
+      if (s.kind !== 'trip') continue;
+      if (s.t >= 31) list.push({ name: '役牌（ドラゴン）', han: 1 });
+      else if (s.t === roundWind) list.push({ name: '役牌（場風）', han: 1 });
+      else if (s.t === seatWind) list.push({ name: '役牌（自風）', han: 1 });
+    }
+    // toitoi
+    if (allSets.length === 4 && allSets.every(s => s.kind === 'trip')) list.push({ name: '対々和', han: 2 });
+    // pinfu: closed, all sequences, pair is not a yakuhai pair.
+    // (Wait shape / fu details stay simplified: fu is fixed at 30.)
+    if (closed && allSets.every(s => s.kind === 'seq') && !isYakuhaiType(dec.pair)) {
+      list.push({ name: 'ピンフ', han: 1 });
+    }
+    // iipeikou / ryanpeikou: identical sequences inside the closed hand, menzen only
+    if (closed) {
+      const seqCount = {};
+      for (const s of dec.sets) if (s.kind === 'seq') seqCount[s.t] = (seqCount[s.t] || 0) + 1;
+      let seqPairs = 0;
+      for (const t of Object.keys(seqCount)) seqPairs += Math.floor(seqCount[t] / 2);
+      if (seqPairs >= 2) list.push({ name: '二盃口', han: 3 });
+      else if (seqPairs === 1) list.push({ name: '一盃口', han: 1 });
+    }
+    // sanshoku doujun (same sequence in all three suits)
+    const seqStarts = new Set(allSets.filter(s => s.kind === 'seq').map(s => s.t));
+    for (let r = 0; r < 7; r++) {
+      if (seqStarts.has(r) && seqStarts.has(9 + r) && seqStarts.has(18 + r)) {
+        list.push({ name: '三色同順', han: closed ? 2 : 1 });
+        break;
+      }
+    }
+    // sanshoku doukou (same-rank triplets in all three suits)
+    const tripTypes = new Set(allSets.filter(s => s.kind === 'trip').map(s => s.t));
+    for (let r = 0; r < 9; r++) {
+      if (tripTypes.has(r) && tripTypes.has(9 + r) && tripTypes.has(18 + r)) {
+        list.push({ name: '三色同刻', han: 2 });
+        break;
+      }
+    }
+    // ikkitsuukan (123/456/789 sequences in one suit)
+    for (let s = 0; s < 3; s++) {
+      if (seqStarts.has(s * 9) && seqStarts.has(s * 9 + 3) && seqStarts.has(s * 9 + 6)) {
+        list.push({ name: '一気通貫', han: closed ? 2 : 1 });
+        break;
+      }
+    }
+    // chanta / junchan: every set and the pair touches a terminal or honor
+    if (allSets.length === 4 && allSets.every(setHasTerminalOrHonor) && isTerminalOrHonor(dec.pair)) {
+      const anyHonor = allSets.some(setHasHonor) || dec.pair >= 27;
+      if (anyHonor) list.push({ name: '混全帯ヤオ九', han: closed ? 2 : 1 });
+      else list.push({ name: '純全帯ヤオ九', han: closed ? 3 : 2 });
+    }
+    if (isTanyao) list.push({ name: '断ヤオ九', han: 1 });
+    if (suitHan) list.push(suitHan);
+    candidates.push({ hanList: list, isChiitoi: false });
+  }
+
+  if (!candidates.length) return null;
+  let best = null;
+  for (const cand of candidates) {
+    const n = cand.hanList.reduce((a, h) => a + h.han, 0);
+    if (!best || n > best.hanCount) best = { hanList: cand.hanList, hanCount: n, isChiitoi: cand.isChiitoi };
+  }
+  const han = best.hanList.slice();
+  let hanCount = best.hanCount;
   if (hanCount === 0) return null;
-  const fu = isChiitoi ? 25 : 30;
+  // dora (counted after yaku confirmed)
+  let dora = countDora(room, p);
+  if (p.riichi && isWinningCounts(counts, p.melds.length)) {
+    const ura = g.doraIndicators.map((_, i) => g.uraIndicators[i]).filter(Boolean);
+    if (ura.length) dora += countDoraWith(room, p, ura);
+  }
+  if (dora > 0) { han.push({ name: 'ドラ', han: dora }); hanCount += dora; }
+  const fu = best.isChiitoi ? 25 : 30;
   return { hanList: han, han: hanCount, fu, isDealer: seat === g.dealer };
 }
 function countDoraWith(room, p, inds) {
@@ -422,7 +529,10 @@ function doDiscard(room, seat, tileId, declareRiichi) {
     const q = g.players[i];
     const opts = [];
     const furiten = q.discards.some(d => d.t === tile.t);
-    if (!furiten && canWinWith(q, tile.t)) opts.push('ron');
+    // Offer ron only when the hand actually wins: winning shape AND at
+    // least one yaku. Use the exact same evaluation as doRon so the ron
+    // button never appears for a yaku-less hand and a real ron never fails.
+    if (!furiten && evaluateHand(room, i, tile.t, false)) opts.push('ron');
     const same = q.hand.filter(t => t.t === tile.t).length;
     if (same >= 3) opts.push('kan');
     if (same >= 2) opts.push('pon');
@@ -551,7 +661,8 @@ function doRon(room, seat, tile, fromSeat) {
   const ev = evaluateHand(room, seat, tile.t, false);
   const p = g.players[seat];
   p.hand.push(tile); sortHand(p);
-  if (!ev) { // should not happen (ron was offered), fall back to advance
+  if (!ev) { // should be unreachable now that ron is offered via evaluateHand
+    console.error(`[ron] evaluation failed for seat ${seat} in room ${room.code} (tile t=${tile.t}, from seat ${fromSeat}); advancing turn to avoid a stuck game`);
     p.hand = p.hand.filter(t => t.id !== tile.id);
     advanceTurn(room); return;
   }
@@ -880,7 +991,15 @@ const server = http.createServer(async (req, res) => {
 const timeoutSweep = setInterval(sweepTimeouts, TIMEOUT_SWEEP_MS);
 if (timeoutSweep.unref) timeoutSweep.unref();
 
-server.listen(PORT, () => {
-  console.log(`Web Mahjong server listening on http://localhost:${PORT}`);
-  console.log(`Timeouts: pending=${PENDING_TIMEOUT_MS}ms, turn=${TURN_TIMEOUT_MS}ms`);
-});
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`Web Mahjong server listening on http://localhost:${PORT}`);
+    console.log(`Timeouts: pending=${PENDING_TIMEOUT_MS}ms, turn=${TURN_TIMEOUT_MS}ms`);
+  });
+}
+
+// Testability only: lets unit tests require() the scoring logic without
+// starting the HTTP server. No runtime behavior changes.
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { evaluateHand, isWinningCounts, canWinWith, countsOf, decomposeClosed, rooms, createRoom, startGame };
+}
