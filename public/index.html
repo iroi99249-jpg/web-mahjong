@@ -3,48 +3,53 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Web麻雀 - オンライン対戦</title>
+<title>NEXUS MAHJONG - オンライン対戦</title>
 <style>
+  /* ---- NEXUSテーマ：ダークグリーン × 水色(#55D6F5) × ブルー × シルバー ---- */
   * { box-sizing: border-box; }
-  body { margin:0; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background:#0d3b2e; color:#f2f2f2; }
-  header { padding:10px 16px; background:#082a20; display:flex; justify-content:space-between; align-items:center; }
-  header h1 { font-size:20px; margin:0; }
+  body { margin:0; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background:#04120d; color:#eaf6f8; }
+  header { padding:10px 16px; background:#061a13; border-bottom:1px solid rgba(85,214,245,.45); display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:20px; margin:0; letter-spacing:2px; color:#dfe9ec; }
+  header h1 .accent { color:#55D6F5; }
+  header #roomInfo { color:#9fdcef; font-size:14px; }
   main { max-width:980px; margin:0 auto; padding:16px; }
-  .card { background:#12503c; border-radius:10px; padding:16px; margin-bottom:16px; }
-  input, select, button { font-size:16px; padding:8px 10px; border-radius:6px; border:1px solid #999; }
-  button { background:#e8b93c; border:none; cursor:pointer; font-weight:bold; }
+  .card { background:#0a2018; border:1px solid rgba(199,208,214,.35); border-radius:10px; padding:16px; margin-bottom:16px; box-shadow:0 2px 10px rgba(0,0,0,.35); }
+  .card h2, .card h3 { color:#d7f3fb; }
+  input, select, button { font-size:16px; padding:8px 10px; border-radius:6px; border:1px solid rgba(199,208,214,.55); }
+  input, select { background:#0d2a20; color:#eaf6f8; }
+  button { background:#55D6F5; color:#04202b; border:none; cursor:pointer; font-weight:bold; }
   button:disabled { opacity:.45; cursor:default; }
-  button.sub { background:#ddd; }
+  button.sub { background:#1c2f2a; color:#d7e6ea; border:1px solid rgba(199,208,214,.55); }
   button.danger { background:#d9534f; color:#fff; }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
   .tile { display:inline-flex; align-items:center; justify-content:center; width:38px; height:52px; background:#fdfdf5; color:#222; border-radius:5px; border:1px solid #bbb; font-size:17px; font-weight:bold; margin:1px; user-select:none; }
   .tile.small { width:26px; height:36px; font-size:12px; }
-  .tile.back { background:#2a7d4f; color:#2a7d4f; }
+  .tile.back { background:#17573a; color:#17573a; }
   .tile.red { color:#c0392b; }
   .tile.honor { color:#14532d; }
   .tile.man { color:#1d4ed8; } .tile.pin { color:#be185d; } .tile.sou { color:#15803d; }
   button.tile { cursor:pointer; padding:0; }
   button.tile:hover { transform:translateY(-6px); }
   button.tile:disabled { cursor:default; } button.tile:disabled:hover { transform:none; }
-  .playerBox { background:#0e4632; border-radius:8px; padding:10px; margin-bottom:10px; }
-  .playerBox.current { outline:3px solid #e8b93c; }
-  .playerBox.me { background:#17573f; }
+  .playerBox { background:#0a2018; border:1px solid rgba(199,208,214,.25); border-radius:8px; padding:10px; margin-bottom:10px; }
+  .playerBox.current { outline:3px solid #55D6F5; }
+  .playerBox.me { background:#0f2f23; }
   .discards { min-height:40px; }
-  .muted { color:#bcd; font-size:13px; }
+  .muted { color:#9db8ad; font-size:13px; }
   .big { font-size:22px; font-weight:bold; letter-spacing:3px; }
-  #log { font-size:13px; color:#cfe; white-space:pre-line; }
+  #log { font-size:13px; color:#bfe9f5; white-space:pre-line; }
   .meld { display:inline-block; margin-right:8px; background:#0003; border-radius:4px; padding:2px; }
   /* ---- 3D表示 ---- */
-  #gl3d { width:100%; height:clamp(360px, 62vh, 560px); border-radius:10px; overflow:hidden; background:#06231a; touch-action:none; }
+  #gl3d { width:100%; height:clamp(360px, 62vh, 560px); border-radius:10px; overflow:hidden; background:#04120d; touch-action:none; }
   #gl3d canvas { display:block; }
-  .viewBtns button.active { outline:3px solid #e8b93c; }
+  .viewBtns button.active { outline:3px solid #55D6F5; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
 </head>
 <body>
-<header><h1>🀄 Web麻雀</h1><span id="roomInfo"></span></header>
+<header><h1>NEXUS <span class="accent">MAHJONG</span></h1><span id="roomInfo"></span></header>
 <main>
   <!-- ホーム -->
   <section id="homeView">
@@ -263,7 +268,7 @@ function renderPlayers2D(g){
     const melds = p.melds.map(m=>`<span class="meld">${m.tiles.map(t=>tileHTML(t,true)).join('')}</span>`).join('');
     const disc = p.discards.map(t=>tileHTML(t,true)).join('');
     return `<div class="playerBox ${p.isCurrent?'current':''} ${isMe?'me':''}">
-      <div><b>${p.wind}家 ${escapeHtml(p.name)}</b>${p.isCPU?'（CPU）':''}${p.isDealer?' 親':''} ／ ${g.scores[p.seat]}点 ${p.riichi?'<b style="color:#e8b93c">リーチ</b>':''}</div>
+      <div><b>${p.wind}家 ${escapeHtml(p.name)}</b>${p.isCPU?'（CPU）':''}${p.isDealer?' 親':''} ／ ${g.scores[p.seat]}点 ${p.riichi?'<b style="color:#55D6F5">リーチ</b>':''}</div>
       <div class="discards">${disc || '<span class="muted">捨て牌なし</span>'}</div>
       <div>${handHtml}</div>
       <div>${melds}</div>
@@ -295,6 +300,8 @@ import * as THREE from 'three';
 const TW = 0.92, TH = 1.30, TD = 0.52; // 牌の幅・高さ・厚み
 const KANJI_NUM = ['一','二','三','四','五','六','七','八','九'];
 let renderer = null, scene = null, camera = null, dynGroup = null;
+let windDiscGeo = null, stickGeoC = null, stickGeoS = null, stickMat = null; // 共有ジオメトリ／マテリアル（再構築で増やさない）
+let glowGeo = null, glowMat = null, hlGeo = null, hlMat = null;
 let myHandMeshes = [], labelDisposables = [], anims = [];
 let prevDiscards = {}; // seat -> {count, lastId}
 let yawOff = 0, pitchOff = 0;
@@ -303,12 +310,18 @@ const camTarget = new THREE.Vector3(0, 0, 1.1);
 
 // ---------- 牌テクスチャ（Canvasで自前描画） ----------
 function baseCanvas(){
-  const c = document.createElement('canvas'); c.width = 128; c.height = 180;
+  // PHASE 2: 解像度を従来の約2倍（256x360）にして判読性を向上
+  const c = document.createElement('canvas'); c.width = 256; c.height = 360;
   const x = c.getContext('2d');
-  const grad = x.createLinearGradient(0, 0, 0, 180);
+  const grad = x.createLinearGradient(0, 0, 0, 360);
   grad.addColorStop(0, '#fffef7'); grad.addColorStop(1, '#efe8d2');
-  x.fillStyle = grad; x.fillRect(0, 0, 128, 180);
-  x.strokeStyle = '#c9c2ab'; x.lineWidth = 4; x.strokeRect(4, 4, 120, 172);
+  x.fillStyle = grad; x.fillRect(0, 0, 256, 360);
+  x.strokeStyle = '#c9c2ab'; x.lineWidth = 8; x.strokeRect(8, 8, 240, 344);
+  // 面取り風の陰影（上端ハイライト＋内側の柔らかい影）
+  x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 3;
+  x.beginPath(); x.moveTo(14, 12); x.lineTo(242, 12); x.stroke();
+  x.strokeStyle = 'rgba(90,80,55,0.20)'; x.lineWidth = 10; x.strokeRect(17, 17, 222, 326);
+  x.strokeStyle = 'rgba(90,80,55,0.12)'; x.lineWidth = 22; x.strokeRect(28, 28, 200, 304);
   return [c, x];
 }
 const GRID = { // 3x3配置の中心座標
@@ -322,7 +335,7 @@ const GRID = { // 3x3配置の中心座標
   8: [[0,0],[2,0],[1,0],[0,1],[2,1],[1,2],[0,2],[2,2]],
   9: [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]],
 };
-function gridXY(cell){ return [34 + cell[0] * 30, 34 + cell[1] * 56]; }
+function gridXY(cell){ return [68 + cell[0] * 60, 68 + cell[1] * 112]; }
 function drawPin(x, cell, r, color){
   const [cx, cy] = gridXY(cell);
   x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fillStyle = color; x.fill();
@@ -331,41 +344,41 @@ function drawPin(x, cell, r, color){
 }
 function drawBamboo(x, cell, s, color){
   const [cx, cy] = gridXY(cell);
-  const w = 13 * s, h = 40 * s;
+  const w = 26 * s, h = 80 * s;
   x.fillStyle = color;
   x.beginPath();
   if (x.roundRect) x.roundRect(cx - w / 2, cy - h / 2, w, h, w / 2); else x.rect(cx - w / 2, cy - h / 2, w, h);
   x.fill();
   x.fillStyle = 'rgba(255,255,255,0.55)';
-  x.fillRect(cx - w / 2, cy - 3 * s, w, 2.4 * s);
-  x.fillRect(cx - w / 2, cy + h * 0.18, w, 2.4 * s);
+  x.fillRect(cx - w / 2, cy - 6 * s, w, 4.8 * s);
+  x.fillRect(cx - w / 2, cy + h * 0.18, w, 4.8 * s);
 }
 function drawFace(t, red){
   const [c, x] = baseCanvas();
   x.textAlign = 'center'; x.textBaseline = 'middle';
   if (t < 9){ // 萬子
     x.fillStyle = red ? '#c0272d' : '#1b3a6b';
-    x.font = 'bold 52px "Hiragino Mincho ProN", "Yu Mincho", serif';
-    x.fillText(KANJI_NUM[t], 64, 48);
+    x.font = 'bold 104px "Hiragino Mincho ProN", "Yu Mincho", serif';
+    x.fillText(KANJI_NUM[t], 128, 96);
     x.fillStyle = '#b03a2e';
-    x.font = 'bold 72px "Hiragino Mincho ProN", "Yu Mincho", serif';
-    x.fillText('萬', 64, 128);
+    x.font = 'bold 144px "Hiragino Mincho ProN", "Yu Mincho", serif';
+    x.fillText('萬', 128, 256);
   } else if (t < 18){ // 筒子
     const n = t - 8;
     if (n === 1){
-      drawPin(x, [1,1], 40, '#2456c8');
-      drawPin(x, [1,1], 26, '#1d9e4b');
+      drawPin(x, [1,1], 80, '#2456c8');
+      drawPin(x, [1,1], 52, '#1d9e4b');
     } else {
       const cols = ['#2456c8', '#1d9e4b', '#c0272d'];
-      GRID[n].forEach((cell, i) => drawPin(x, cell, 13.5, red ? '#c0272d' : cols[i % 3]));
+      GRID[n].forEach((cell, i) => drawPin(x, cell, 27, red ? '#c0272d' : cols[i % 3]));
     }
   } else if (t < 27){ // 索子
     const n = t - 17;
     if (n === 1){
       drawBamboo(x, [1,1], 2.1, '#1d9e4b');
       x.fillStyle = '#1d9e4b';
-      x.beginPath(); x.moveTo(64, 18); x.lineTo(84, 44); x.lineTo(48, 40); x.closePath(); x.fill();
-      x.beginPath(); x.moveTo(64, 162); x.lineTo(44, 136); x.lineTo(80, 140); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(128, 36); x.lineTo(168, 88); x.lineTo(96, 80); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(128, 324); x.lineTo(88, 272); x.lineTo(160, 280); x.closePath(); x.fill();
     } else {
       GRID[n].forEach((cell, i) => {
         let col = '#1d9e4b';
@@ -378,28 +391,33 @@ function drawFace(t, red){
   } else { // 字牌
     const honor = ['東','南','西','北','','發','中'][t - 27];
     if (t === 31){ // 白：青枠
-      x.strokeStyle = '#2456c8'; x.lineWidth = 7; x.strokeRect(30, 42, 68, 96);
-      x.lineWidth = 3; x.strokeRect(40, 52, 48, 76);
+      x.strokeStyle = '#2456c8'; x.lineWidth = 14; x.strokeRect(60, 84, 136, 192);
+      x.lineWidth = 6; x.strokeRect(80, 104, 96, 152);
     } else {
       x.fillStyle = t === 32 ? '#1d9e4b' : (t === 33 ? '#c0272d' : '#222222');
-      x.font = 'bold 88px "Hiragino Mincho ProN", "Yu Mincho", serif';
-      x.fillText(honor, 64, 94);
+      x.font = 'bold 176px "Hiragino Mincho ProN", "Yu Mincho", serif';
+      x.fillText(honor, 128, 188);
     }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 function drawBackTex(){
-  const c = document.createElement('canvas'); c.width = 128; c.height = 180;
+  // PHASE 2: 256x360化し、ダイヤ柄をテーマ色（水色／シルバー）に refinement
+  const c = document.createElement('canvas'); c.width = 256; c.height = 360;
   const x = c.getContext('2d');
-  x.fillStyle = '#1f7a44'; x.fillRect(0, 0, 128, 180);
-  x.strokeStyle = '#14532d'; x.lineWidth = 6; x.strokeRect(6, 6, 116, 168);
-  x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 3;
-  x.beginPath(); x.moveTo(64, 34); x.lineTo(96, 90); x.lineTo(64, 146); x.lineTo(32, 90); x.closePath(); x.stroke();
+  x.fillStyle = '#14532d'; x.fillRect(0, 0, 256, 360);
+  x.strokeStyle = '#0b3520'; x.lineWidth = 12; x.strokeRect(12, 12, 232, 336);
+  x.strokeStyle = 'rgba(199,208,214,0.75)'; x.lineWidth = 4; x.strokeRect(24, 24, 208, 312);
+  x.strokeStyle = 'rgba(85,214,245,0.55)'; x.lineWidth = 6;
+  x.beginPath(); x.moveTo(128, 68); x.lineTo(192, 180); x.lineTo(128, 292); x.lineTo(64, 180); x.closePath(); x.stroke();
+  x.strokeStyle = 'rgba(85,214,245,0.28)'; x.lineWidth = 3;
+  x.beginPath(); x.moveTo(128, 104); x.lineTo(168, 180); x.lineTo(128, 256); x.lineTo(88, 180); x.closePath(); x.stroke();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -409,7 +427,7 @@ const faceMatsCache = new Map();
 function faceMats(t, red){
   const key = t + '|' + (red ? 1 : 0);
   if (!faceMatsCache.has(key)){
-    const m = new THREE.MeshStandardMaterial({ map: drawFace(t, red), roughness: 0.5, metalness: 0.0 });
+    const m = new THREE.MeshStandardMaterial({ map: drawFace(t, red), roughness: 0.35, metalness: 0.0 });
     faceMatsCache.set(key, [sideMat, sideMat, sideMat, sideMat, m, backMats[4]]);
   }
   return faceMatsCache.get(key);
@@ -430,6 +448,7 @@ function standingTile(tile, back, scale){
   const m = makeTileMesh(tile, back);
   m.scale.setScalar(scale);
   m.position.y = TH * scale / 2;
+  m.castShadow = true; // PHASE 2: 影を落とすのは立牌のみ（モバイル負荷対策）
   return m;
 }
 
@@ -439,17 +458,27 @@ function initThree(){
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // PHASE 2: シャドウマップ有効化（1024・立牌のみcast＝モバイル安全設計）
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x06231a);
+  scene.background = new THREE.Color(0x04120d);
   camera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x1a3c2a, 0.95));
+  scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x0c2e21, 0.95));
   const dir = new THREE.DirectionalLight(0xffffff, 1.7);
   dir.position.set(6, 14, 8);
+  dir.castShadow = true;
+  dir.shadow.mapSize.set(1024, 1024);
+  dir.shadow.camera.left = -11; dir.shadow.camera.right = 11;
+  dir.shadow.camera.top = 11; dir.shadow.camera.bottom = -11;
+  dir.shadow.camera.near = 1; dir.shadow.camera.far = 40;
+  dir.shadow.bias = -0.0004;
   scene.add(dir);
   scene.add(new THREE.AmbientLight(0xffffff, 0.3));
-  sideMat = new THREE.MeshStandardMaterial({ color: 0xf5efdd, roughness: 0.6 });
-  const backMat = new THREE.MeshStandardMaterial({ map: drawBackTex(), roughness: 0.55 });
+  // 牌の側面：深緑＋わずかな金属感（シルバートーン寄り）
+  sideMat = new THREE.MeshStandardMaterial({ color: 0x1e4d3f, roughness: 0.45, metalness: 0.25 });
+  const backMat = new THREE.MeshStandardMaterial({ map: drawBackTex(), roughness: 0.5 });
   backMats = [sideMat, sideMat, sideMat, sideMat, backMat, backMat];
   tileGeo = new THREE.BoxGeometry(TW, TH, TD);
   buildStaticTable();
@@ -462,21 +491,55 @@ function initThree(){
   attachPointer();
   renderer.setAnimationLoop(tick);
 }
+function drawFeltTex(){
+  // 深いダークグリーンの布地テクスチャ（ノイズ＋織り目をCanvas生成、使い回し）
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#0a4d34'; x.fillRect(0, 0, 512, 512);
+  let seed = 1234567;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (let i = 0; i < 9000; i++){
+    const v = rnd();
+    x.fillStyle = v < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.05)';
+    x.fillRect(Math.floor(rnd() * 512), Math.floor(rnd() * 512), 2, 2);
+  }
+  x.strokeStyle = 'rgba(255,255,255,0.025)'; x.lineWidth = 1;
+  for (let i = 0; i < 512; i += 4){ x.beginPath(); x.moveTo(0, i); x.lineTo(512, i); x.stroke(); }
+  x.strokeStyle = 'rgba(0,0,0,0.03)';
+  for (let i = 0; i < 512; i += 4){ x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 512); x.stroke(); }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
 function buildStaticTable(){
   const g = new THREE.Group();
   const felt = new THREE.Mesh(
     new THREE.BoxGeometry(16.6, 0.5, 16.6),
-    new THREE.MeshStandardMaterial({ color: 0x0d6e46, roughness: 1 })
+    new THREE.MeshStandardMaterial({ map: drawFeltTex(), roughness: 1 })
   );
   felt.position.y = -0.25;
+  felt.receiveShadow = true; // PHASE 2: 影を受けるのはフェルトのみ
   g.add(felt);
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0x7a4a21, roughness: 0.7 });
+  // 枠：ダークメタリックシルバー
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0x59636b, roughness: 0.35, metalness: 0.85 });
   const rimGeoH = new THREE.BoxGeometry(17.8, 0.7, 0.95);
   const rimGeoV = new THREE.BoxGeometry(0.95, 0.7, 17.8);
   for (const [geo, x, z] of [[rimGeoH, 0, -8.55], [rimGeoH, 0, 8.55], [rimGeoV, -8.55, 0], [rimGeoV, 8.55, 0]]){
     const rim = new THREE.Mesh(geo, rimMat);
     rim.position.set(x, -0.12, z);
     g.add(rim);
+  }
+  // 枠の内縁に細い水色ネオンライン（控えめな発光）
+  const neonMat = new THREE.MeshStandardMaterial({ color: 0x0b2a33, emissive: 0x55d6f5, emissiveIntensity: 0.85, roughness: 0.4 });
+  const neonGeoH = new THREE.BoxGeometry(16.6, 0.07, 0.09);
+  const neonGeoV = new THREE.BoxGeometry(0.09, 0.07, 16.6);
+  for (const [geo, x, z] of [[neonGeoH, 0, -8.06], [neonGeoH, 0, 8.06], [neonGeoV, -8.06, 0], [neonGeoV, 8.06, 0]]){
+    const neon = new THREE.Mesh(geo, neonMat);
+    neon.position.set(x, 0.245, z);
+    g.add(neon);
   }
   // 山（装飾）：自家側以外の3辺に伏せ牌を2段
   const edges = [
@@ -493,11 +556,18 @@ function buildStaticTable(){
         const m = makeTileMesh(null, true);
         m.position.set(fx, TH / 2 + h * TH * 0.98, fz);
         if (e.from[0] === e.to[0]) m.rotation.y = Math.PI / 2;
+        m.castShadow = true; // 山の立牌も影を落とす
         g.add(m);
       }
     }
   }
-  // 中央台
+  // 中央台（シルバーの縁取り付き）
+  const centerFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(3.62, 0.12, 3.62),
+    new THREE.MeshStandardMaterial({ color: 0x59636b, roughness: 0.35, metalness: 0.85 })
+  );
+  centerFrame.position.y = 0.06;
+  g.add(centerFrame);
   const center = new THREE.Mesh(
     new THREE.BoxGeometry(3.3, 0.22, 3.3),
     new THREE.MeshStandardMaterial({ color: 0x07402d, roughness: 0.9 })
@@ -535,11 +605,16 @@ function resize(){
 function makeLabel(text){
   const c = document.createElement('canvas'); c.width = 384; c.height = 88;
   const x = c.getContext('2d');
-  x.fillStyle = 'rgba(0,0,0,0.5)';
+  // NEXUSテーマ：半透明ダーク背景＋シルバー枠＋水色文字
+  x.fillStyle = 'rgba(3,20,16,0.82)';
   x.beginPath();
   if (x.roundRect) x.roundRect(2, 6, 380, 76, 14); else x.rect(2, 6, 380, 76);
   x.fill();
-  x.fillStyle = '#fff'; x.font = 'bold 36px "Hiragino Kaku Gothic ProN", sans-serif';
+  x.strokeStyle = 'rgba(199,208,214,0.9)'; x.lineWidth = 3;
+  x.beginPath();
+  if (x.roundRect) x.roundRect(2, 6, 380, 76, 14); else x.rect(2, 6, 380, 76);
+  x.stroke();
+  x.fillStyle = '#8fe8fa'; x.font = 'bold 36px "Hiragino Kaku Gothic ProN", sans-serif';
   x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(text, 192, 46);
   const tex = new THREE.CanvasTexture(c);
@@ -561,17 +636,35 @@ function buildScene(st){
   if (!g) return;
   const n = g.players.length;
   const newPrev = {};
-  // ドラ表示牌（中央台の上）
+  // ドラ表示牌（奥の山＝王牌の上に平置き）
   g.doraIndicators.forEach((t, i) => {
     const m = flatTile(t, false, 0.8);
-    m.position.set(-1.25 + i * 0.78, 0.22 + TD * 0.8 / 2 + 0.01, -0.85);
+    m.position.set(6.15 - i * 0.98, 2.60 + TD * 0.8 / 2, -7.62);
     dynGroup.add(m);
   });
+  // 中央台：場風サークル（シルバーリング＋水色文字）
+  {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = '#07402d'; x.beginPath(); x.arc(128, 128, 124, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = '#c7d0d6'; x.lineWidth = 10; x.beginPath(); x.arc(128, 128, 112, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = '#55D6F5'; x.font = 'bold 130px "Hiragino Mincho ProN", "Yu Mincho", serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(g.roundWind || '東', 128, 138);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+    if (!windDiscGeo) windDiscGeo = new THREE.PlaneGeometry(1.9, 1.9);
+    const disc = new THREE.Mesh(windDiscGeo, mat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(0, 0.235, -0.55);
+    dynGroup.add(disc);
+    labelDisposables.push(tex, mat);
+  }
+  if (!stickGeoC) stickGeoC = new THREE.BoxGeometry(1.5, 0.07, 0.3);
+  if (!stickMat) stickMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
   for (let s = 0; s < Math.min(g.riichiSticks, 4); s++){
-    const stick = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 0.07, 0.3),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
-    );
+    const stick = new THREE.Mesh(stickGeoC, stickMat);
     stick.position.set(-0.75 + s * 0.5, 0.27, 0.95);
     dynGroup.add(stick);
   }
@@ -585,10 +678,9 @@ function buildScene(st){
     dynGroup.add(grp);
     // 現手番の座席下に光る枠
     if (p.isCurrent && g.phase === 'playing'){
-      const glow = new THREE.Mesh(
-        new THREE.PlaneGeometry(5.9, 5.6),
-        new THREE.MeshBasicMaterial({ color: 0xffd94d, transparent: true, opacity: 0.16, depthWrite: false })
-      );
+      if (!glowGeo) glowGeo = new THREE.PlaneGeometry(5.9, 5.6);
+      if (!glowMat) glowMat = new THREE.MeshBasicMaterial({ color: 0x55d6f5, transparent: true, opacity: 0.16, depthWrite: false });
+      const glow = new THREE.Mesh(glowGeo, glowMat);
       glow.rotation.x = -Math.PI / 2;
       glow.position.set(0, 0.015, 3.7);
       grp.add(glow);
@@ -600,6 +692,15 @@ function buildScene(st){
       const col = i % 6, row = Math.floor(i / 6);
       m.position.x = (col - 2.5) * 0.84;
       m.position.z = 2.05 + row * 1.16;
+      // 直近の捨て牌（現手番の1つ前の席の最後の1枚）の下に水色ハイライト
+      if (seat === lastDiscarder && i === p.discards.length - 1){
+        if (!hlGeo) hlGeo = new THREE.PlaneGeometry(1.02, 1.5);
+        if (!hlMat) hlMat = new THREE.MeshBasicMaterial({ color: 0x55d6f5, transparent: true, opacity: 0.32, depthWrite: false });
+        const hl = new THREE.Mesh(hlGeo, hlMat);
+        hl.rotation.x = -Math.PI / 2;
+        hl.position.set(m.position.x, 0.012, m.position.z);
+        grp.add(hl);
+      }
       grp.add(m);
       if (animThis && i === p.discards.length - 1){
         const target = m.position.clone();
@@ -610,10 +711,8 @@ function buildScene(st){
     newPrev[seat] = { count: p.discards.length, lastId: p.discards.length ? p.discards[p.discards.length - 1].id : null };
     // リーチ棒
     if (p.riichi){
-      const stick = new THREE.Mesh(
-        new THREE.BoxGeometry(1.7, 0.07, 0.34),
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
-      );
+      if (!stickGeoS) stickGeoS = new THREE.BoxGeometry(1.7, 0.07, 0.34);
+      const stick = new THREE.Mesh(stickGeoS, stickMat);
       stick.position.set(0, 0.05, 1.3);
       grp.add(stick);
     }
