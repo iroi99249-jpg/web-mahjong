@@ -26,6 +26,8 @@
   .tile { display:inline-flex; align-items:center; justify-content:center; width:38px; height:52px; background:linear-gradient(180deg,#fffef8,#f1e8cf); color:#20302a; border-radius:5px; border:1px solid #b3a888; box-shadow:inset 0 -4px 0 rgba(120,100,60,.22), inset 0 2px 0 #ffffff, 0 2px 3px rgba(0,0,0,.4); font-size:17px; font-weight:bold; margin:1px; user-select:none; position:relative; }
   .tile svg { width:96%; height:96%; display:block; }
   .faceTxt { display:flex; flex-direction:column; align-items:center; line-height:1.02; }
+  .faceWrap { position:relative; display:inline-flex; align-items:center; justify-content:center; width:100%; height:100%; }
+  .souNum { position:absolute; right:1%; bottom:0; font-size:.55em; font-weight:bold; color:#0f8a3d; background:rgba(255,255,255,.8); border-radius:3px; padding:0 2px; line-height:1.2; }
   .faceTxt .ftNum { font-size:1.02em; }
   .faceTxt .ftSuit { font-size:.7em; color:#b03a3a; }
   .faceTxt.honor { font-size:1.12em; }
@@ -202,7 +204,7 @@ const HONOR_TXT = { 27: ['東','#20403a'], 28: ['南','#20403a'], 29: ['西','#2
 function tileFace(t){
   if (t < 9) return `<span class="faceTxt"><span class="ftNum">${MAN_NUM[t]}</span><span class="ftSuit">萬</span></span>`;
   if (t < 18) return pinSVG(t - 8);
-  if (t < 27) return bambooSVG(t - 17);
+  if (t < 27) return `<span class="faceWrap">${bambooSVG(t - 17)}<span class="souNum">${t - 17}</span></span>`;
   const [ch, col] = HONOR_TXT[t];
   return `<span class="faceTxt honor" style="color:${col}">${ch}</span>`;
 }
