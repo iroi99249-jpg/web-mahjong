@@ -60,12 +60,12 @@
   .rtable { position:relative; width:100%; aspect-ratio:1/1; container-type:size; border-radius:18px; background:radial-gradient(ellipse at 50% 42%, #0e4a2f, #07331f 78%); box-shadow:inset 0 0 0 10px #22262d, inset 0 0 0 13px rgba(85,214,245,.4), inset 0 0 0 16px #3a4149, 0 4px 16px rgba(0,0,0,.5); }
   .felt { position:absolute; inset:13px; }
   .sideLayer { position:absolute; inset:0; }
-  .wallStrip { position:absolute; left:5%; right:5%; bottom:0.5%; height:6%; display:flex; gap:1px; justify-content:center; }
-  .tile.back.wback { width:auto; height:100%; margin:0; flex:0 0 auto; aspect-ratio:0.72; }
-  .handRow { position:absolute; left:0; right:0; bottom:8%; height:7%; display:flex; gap:1px; justify-content:center; }
-  .tile.back.hback { width:auto; height:100%; margin:0; flex:0 0 auto; aspect-ratio:0.72; }
-  .discZone { position:absolute; left:50%; transform:translateX(-50%); bottom:16.5%; width:52%; height:24%; display:flex; flex-wrap:wrap-reverse; align-content:flex-start; gap:1px; }
-  .sideLayer.me .discZone { bottom:8.5%; height:30%; width:56%; }
+  .wallStrip { position:absolute; left:5%; right:5%; bottom:0.4%; height:4.4%; display:flex; gap:1px; justify-content:center; }
+  .tile.back.wback { width:auto; height:100%; margin:0; flex:0 0 auto; aspect-ratio:0.72; opacity:.5; }
+  .handRow { position:absolute; left:0; right:0; bottom:5.8%; height:5.2%; display:flex; gap:1px; justify-content:center; }
+  .tile.back.hback { width:auto; height:100%; margin:0; flex:0 0 auto; aspect-ratio:0.72; opacity:.85; }
+  .discZone { position:absolute; left:50%; transform:translateX(-50%); bottom:12%; width:54%; height:25%; display:flex; flex-wrap:wrap-reverse; align-content:flex-start; gap:2px; background:rgba(0,0,0,.18); border-radius:2cqw; padding:1cqw; box-sizing:border-box; }
+  .sideLayer.me .discZone { bottom:9%; height:29.5%; width:58%; }
   .discZone .tile { margin:0; border-radius:3px; }
   .discZone .tile.lastDisc { outline:2px solid #55D6F5; outline-offset:-1px; }
   @keyframes discardIn { from { transform:translateY(45%) scale(.85); opacity:.15; } to { transform:translateY(0) scale(1); opacity:1; } }
@@ -73,7 +73,7 @@
   .meldCorner { position:absolute; right:1%; bottom:8.8%; display:flex; }
   .meldCorner .meld { display:inline-flex; gap:1px; margin-left:4px; }
   .meldCorner .tile { width:5.2cqw; height:7.2cqw; font-size:3.2cqw; margin:0; border-radius:2px; }
-  .plate { position:absolute; left:1%; bottom:8.8%; max-width:36%; background:rgba(3,18,12,.78); border:1px solid rgba(199,208,214,.35); border-radius:1.6cqw; padding:0.8cqw 1.6cqw; font-size:3.3cqw; color:#eaf6f8; line-height:1.3; white-space:nowrap; overflow:hidden; }
+  .plate { position:absolute; z-index:5; background:rgba(3,18,12,.85); border:1px solid rgba(199,208,214,.4); border-radius:1.6cqw; padding:0.9cqw 2cqw; font-size:3.3cqw; color:#eaf6f8; line-height:1.3; white-space:nowrap; }
   .plate .sc { color:#9fdcef; }
   .plate .bdg { background:#55D6F5; color:#04202b; border-radius:3px; padding:0 4px; font-size:2.8cqw; font-weight:bold; }
   .plate .bdg.riichi { background:#e8b93e; }
@@ -82,10 +82,10 @@
   .riichiStick { position:absolute; left:50%; transform:translateX(-50%); bottom:39.5%; width:17cqw; height:2.4cqw; background:linear-gradient(180deg,#ffffff,#d9d9d9); border-radius:1.2cqw; box-shadow:0 1px 3px rgba(0,0,0,.4); }
   .riichiStick::after { content:''; position:absolute; left:50%; top:50%; width:1.7cqw; height:1.7cqw; margin:-0.85cqw 0 0 -0.85cqw; background:#d23c3c; border-radius:50%; }
   .riichiStick.just { animation:popIn .4s ease; }
-  .centerPanel { position:absolute; left:38%; top:38%; width:24%; height:24%; background:rgba(4,26,18,.88); border:1px solid rgba(85,214,245,.5); border-radius:2.4cqw; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.6cqw; color:#cfe6da; font-size:3.1cqw; text-align:center; padding:1cqw; box-sizing:border-box; }
-  .centerPanel .wind { font-size:9.5cqw; font-weight:bold; color:#55D6F5; line-height:1; text-shadow:0 0 16px rgba(85,214,245,.55); }
+  .centerPanel { position:absolute; left:36.5%; top:36.5%; width:27%; height:27%; background:rgba(4,26,18,.9); border:1px solid rgba(85,214,245,.5); border-radius:2.4cqw; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.5cqw; color:#cfe6da; font-size:3.1cqw; text-align:center; padding:1cqw; box-sizing:border-box; overflow:hidden; z-index:4; }
+  .centerPanel .wind { font-size:8.8cqw; font-weight:bold; color:#55D6F5; line-height:1; text-shadow:0 0 16px rgba(85,214,245,.55); }
   .centerPanel .doraC { display:flex; gap:1px; }
-  .centerPanel .doraC .tile { width:5.4cqw; height:7.6cqw; font-size:3.2cqw; margin:0; border-radius:2px; }
+  .centerPanel .doraC .tile { width:5.2cqw; height:7.3cqw; font-size:3.2cqw; margin:0; border-radius:2px; }
   .edgeLight { position:absolute; background:rgba(85,214,245,.14); border-radius:2px; }
   .edgeLight.on { background:#55D6F5; box-shadow:0 0 10px rgba(85,214,245,.9); }
   .edgeLight.b { left:18%; right:18%; bottom:2.5%; height:3.5%; }
@@ -400,26 +400,30 @@ function renderTableReal(g){
     const isMe = p.seat === state.mySeat;
     const rows = Math.max(1, Math.ceil(p.discards.length / 6));
     const scale = rows <= 3 ? 1 : rows === 4 ? 0.78 : rows === 5 ? 0.66 : 0.58;
-    const tw = ((isMe ? 6.4 : 5.8) * scale).toFixed(2), th = ((isMe ? 8.9 : 8.0) * scale).toFixed(2), tf = (tw * 0.55).toFixed(2);
+    const tw = ((isMe ? 6.7 : 5.5) * scale).toFixed(2), th = ((isMe ? 9.1 : 7.6) * scale).toFixed(2), tf = (tw * 0.55).toFixed(2);
     const discTiles = p.discards.map((t, i) => {
       const extra = p.seat === lastDiscarder && i === p.discards.length - 1 ? (p.seat === jdSeat ? 'lastDisc justDiscarded' : 'lastDisc') : '';
       return tileHTMLS(t, tw, th, tf, extra);
     }).join('');
     const melds = p.melds.length ? `<div class="meldCorner">${p.melds.map(m => `<span class="meld">${m.tiles.map(t => tileHTML(t)).join('')}</span>`).join('')}</div>` : '';
-    const plate = `<div class="plate ${p.isCurrent && g.phase === 'playing' ? 'current' : ''}"><b>${p.wind} ${escapeHtml(String(p.name).slice(0, 6))}</b> <span class="sc">${g.scores[p.seat]}</span>${p.isDealer ? ' <span class="bdg">親</span>' : ''}${p.riichi ? ' <span class="bdg riichi">リーチ</span>' : ''}</div>`;
+    const plate = ''; // プレートは回転させず、卓の各辺に横向きで別途表示する
     const handRow = isMe ? '' : `<div class="handRow">${Array.from({ length: p.handCount }, () => '<span class="tile back hback"></span>').join('')}</div>`;
     const stick = p.riichi ? `<div class="riichiStick ${justRiichi.has(p.seat) ? 'just' : ''}"></div>` : '';
-    return `<div class="sideLayer ${isMe ? 'me' : ''}" style="transform: rotate(${rots[k]}deg)"><div class="wallStrip">${wbacks(wallShares[k])}</div>${handRow}<div class="discZone">${discTiles}</div>${melds}${plate}${stick}</div>`;
+    return `<div class="sideLayer ${isMe ? 'me' : ''}" style="transform: rotate(${rots[k]}deg)"><div class="wallStrip">${wbacks(wallShares[k])}</div>${handRow}<div class="discZone">${discTiles}</div>${melds}${stick}</div>`;
   };
+  const platePos = ['left:50%; bottom:1%; transform:translateX(-50%)', 'right:1%; top:50%; transform:translateY(-50%)', 'left:50%; top:1%; transform:translateX(-50%)', 'left:1%; top:50%; transform:translateY(-50%)'];
+  const plateFor = (p, k) => `<div class="plate ${p.isCurrent && g.phase === 'playing' ? 'current' : ''}" style="${platePos[n === 3 && k === 2 ? 3 : k]}"><b>${p.wind} ${escapeHtml(String(p.name).slice(0, 8))}</b> <span class="sc">${g.scores[p.seat]}</span>${p.isDealer ? ' <span class="bdg">親</span>' : ''}${p.riichi ? ' <span class="bdg riichi">リーチ</span>' : ''}</div>`;
   let layers = '';
   for (let k = 0; k < n; k++) layers += layerFor(rel(k), k);
+  let plates = '';
+  for (let k = 0; k < n; k++) plates += plateFor(rel(k), k);
   if (n === 3) layers += `<div class="sideLayer" style="transform: rotate(180deg)"><div class="wallStrip">${wbacks(wallShares[3])}</div></div>`;
   const curRel = g.phase === 'playing' ? ((g.current - state.mySeat) % n + n) % n : -1;
   const edgeOn = pos => (n === 4 ? curRel === pos : pos === 0 ? curRel === 0 : pos === 1 ? curRel === 1 : pos === 3 ? curRel === 2 : false) ? 'on' : '';
-  const center = `<div class="centerPanel"><div class="edgeLight b ${edgeOn(0)}"></div><div class="edgeLight r ${edgeOn(1)}"></div><div class="edgeLight t ${edgeOn(2)}"></div><div class="edgeLight l ${edgeOn(3)}"></div><div class="wind">${g.roundWind}</div><div>${['一','二','三','四','五','六','七','八'][g.handNumber - 1] || g.handNumber}局 ${g.honba}本場</div><div class="doraC">${g.doraIndicators.map(t => tileHTML(t)).join('')}</div><div>山 ${g.wallCount} ・ 棒 ${g.riichiSticks}</div></div>`;
+  const center = `<div class="centerPanel"><div class="edgeLight b ${edgeOn(0)}"></div><div class="edgeLight r ${edgeOn(1)}"></div><div class="edgeLight t ${edgeOn(2)}"></div><div class="edgeLight l ${edgeOn(3)}"></div><div class="wind">${g.roundWind}</div><div>${['一','二','三','四','五','六','七','八'][g.handNumber - 1] || g.handNumber}局 ${g.honba}本場</div><div class="doraC">${g.doraIndicators.map(t => tileHTML(t)).join('')}</div></div>`;
   const me = rel(0);
   const handBtns = me.hand ? me.hand.map((t, i) => `<button class="tile ${tileClass(t.t)} ${t.red ? 'red' : ''} ${me.hand.length % 3 === 2 && i === me.hand.length - 1 ? 'drawn' : ''}" ${g.myTurn ? `onclick="discard(${t.id})"` : ''} ${g.myTurn ? '' : 'disabled'}>${tileFace(t.t)}</button>`).join('') : '';
-  $('playersArea').innerHTML = `<div class="rtWrap"><div class="rtable"><div class="felt">${layers}${center}</div></div><div class="myHand ${riichiArmed ? 'armed' : ''}">${handBtns}</div></div>`;
+  $('playersArea').innerHTML = `<div class="rtWrap"><div class="rtable"><div class="felt">${layers}${center}${plates}</div></div><div class="myHand ${riichiArmed ? 'armed' : ''}">${handBtns}</div></div>`;
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 async function discard(tileId){
