@@ -23,7 +23,14 @@
   button.sub { background:#1c2f2a; color:#d7e6ea; border:1px solid rgba(199,208,214,.55); }
   button.danger { background:#d9534f; color:#fff; }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
-  .tile { display:inline-flex; align-items:center; justify-content:center; width:38px; height:52px; background:#fdfdf5; color:#222; border-radius:5px; border:1px solid #bbb; font-size:17px; font-weight:bold; margin:1px; user-select:none; }
+  .tile { display:inline-flex; align-items:center; justify-content:center; width:38px; height:52px; background:linear-gradient(180deg,#fffef8,#f1e8cf); color:#20302a; border-radius:5px; border:1px solid #b3a888; box-shadow:inset 0 -4px 0 rgba(120,100,60,.22), inset 0 2px 0 #ffffff, 0 2px 3px rgba(0,0,0,.4); font-size:17px; font-weight:bold; margin:1px; user-select:none; position:relative; }
+  .tile svg { width:88%; height:88%; display:block; }
+  .faceTxt { display:flex; flex-direction:column; align-items:center; line-height:1.02; }
+  .faceTxt .ftNum { font-size:1.02em; }
+  .faceTxt .ftSuit { font-size:.7em; color:#b03a3a; }
+  .faceTxt.honor { font-size:1.12em; }
+  .tile.red::after { content:''; position:absolute; top:4%; right:5%; width:20%; height:14%; background:#d23c3c; border-radius:50%; box-shadow:0 0 0 1.5px #fff inset; }
+  .tile.back { background:radial-gradient(circle at 50% 36%, rgba(255,255,255,.28) 0 16%, rgba(255,255,255,0) 17%), linear-gradient(180deg,#14a05c,#0a5c36); border-color:#084a2c; box-shadow:inset 0 0 0 3px rgba(255,255,255,.14), inset 0 -3px 0 rgba(0,0,0,.25), 0 2px 3px rgba(0,0,0,.4); }
   .tile.small { width:26px; height:36px; font-size:12px; }
   .tile.back { background:#17573a; color:#17573a; }
   .tile.red { color:#c0392b; }
@@ -58,6 +65,18 @@
   .discGrid { display:flex; flex-wrap:wrap; gap:1px; }
   .discGrid .tile { width:27px; height:38px; font-size:14px; margin:0; border-radius:3px; }
   .discGrid .tile.lastDisc { outline:2px solid #55D6F5; outline-offset:-1px; }
+  @keyframes popIn { 0% { transform:scale(.55) translateY(-4px); } 60% { transform:scale(1.14); } 100% { transform:scale(1); } }
+  .discGrid .tile.justDiscarded { animation:popIn .38s ease; }
+  @keyframes turnPulse { 0%,100% { outline-color:rgba(85,214,245,.95); } 50% { outline-color:rgba(85,214,245,.3); } }
+  .seatBox.me.current { animation:turnPulse 1s ease-in-out infinite; }
+  @keyframes celebrate { 0% { transform:scale(.92); opacity:.3; } 55% { transform:scale(1.03); } 100% { transform:scale(1); opacity:1; } }
+  #resultBox.celebrate { animation:celebrate .6s ease; }
+  #resultBox .big { color:#ffe9a8; text-shadow:0 0 14px rgba(255,200,60,.35); }
+  .seatBox { box-shadow:0 2px 8px rgba(0,0,0,.35); }
+  .centerBox .wind { text-shadow:0 0 18px rgba(85,214,245,.55); }
+  #playersArea { background-image:radial-gradient(ellipse at 50% 30%, rgba(85,214,245,.06), rgba(0,0,0,0) 65%); }
+  .myHand .tile.drawn { box-shadow:0 0 0 2px rgba(85,214,245,.55), inset 0 -4px 0 rgba(120,100,60,.22), 0 2px 3px rgba(0,0,0,.4); }
+  .myHand .tile:active { transform:translateY(2px); }
   .discGrid.side .tile { width:20px; height:28px; font-size:10px; }
   .meldRow.side .tile { width:20px; height:28px; font-size:10px; }
   .handBacks { display:flex; flex-wrap:wrap; gap:1px; max-height:47px; overflow:hidden; margin-bottom:4px; }
@@ -124,6 +143,7 @@
         <span id="wallInfo"></span>
         <span>ドラ <span id="doraInfo"></span></span>
         <span class="spacer"></span>
+        <button id="soundBtn" class="sub mini" onclick="toggleSound()">音 オン</button>
       </div>
     </div>
     <div id="playersArea"></div>
@@ -152,9 +172,41 @@ for (let i=1;i<=9;i++) TILE_NAMES.push(i+'索');
 TILE_NAMES.push('東','南','西','北','白','発','中');
 function tileLabel(t){ return TILE_NAMES[t]; }
 function tileClass(t){ if(t<9) return 'man'; if(t<18) return 'pin'; if(t<27) return 'sou'; return 'honor'; }
+// PHASE 2.4: 牌の図柄描画（筒子＝丸、索子＝竹をSVGで描く）
+const PIN_POS = {
+  1: 'special',
+  2: [[20,14,'b'],[20,42,'g']],
+  3: [[11,12,'b'],[20,28,'r'],[29,44,'g']],
+  4: [[13,16,'b'],[27,16,'g'],[13,40,'g'],[27,40,'b']],
+  5: [[13,16,'b'],[27,16,'g'],[20,28,'r'],[13,40,'g'],[27,40,'b']],
+  6: [[13,12,'g'],[27,12,'g'],[13,28,'b'],[27,28,'b'],[13,44,'b'],[27,44,'b']],
+  7: [[9,12,'b'],[20,12,'g'],[31,12,'r'],[13,30,'g'],[27,30,'b'],[13,45,'b'],[27,45,'g']],
+  8: [[13,9,'g'],[27,9,'b'],[13,20,'b'],[27,20,'g'],[13,31,'g'],[27,31,'b'],[13,42,'b'],[27,42,'g']],
+  9: [[9,12,'b'],[20,12,'b'],[31,12,'b'],[9,28,'g'],[20,28,'g'],[31,28,'g'],[9,44,'r'],[20,44,'r'],[31,44,'r']],
+};
+const SUIT_COLOR = { b: '#2456c8', g: '#1a9e4b', r: '#d23c3c' };
+function pinSVG(n){
+  if (n === 1) return `<svg viewBox="0 0 40 56"><circle cx="20" cy="28" r="12.5" fill="none" stroke="#2456c8" stroke-width="3"/><circle cx="20" cy="28" r="7.5" fill="none" stroke="#1a9e4b" stroke-width="2.5"/><circle cx="20" cy="28" r="3.2" fill="#d23c3c"/></svg>`;
+  const r = n >= 7 ? 5.4 : 6.4;
+  return `<svg viewBox="0 0 40 56">${PIN_POS[n].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${SUIT_COLOR[c]}" stroke-width="2.6"/><circle cx="${x}" cy="${y}" r="${r * 0.38}" fill="${SUIT_COLOR[c]}"/>`).join('')}</svg>`;
+}
+function bambooSVG(n){
+  const stick = (x, y, c, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${SUIT_COLOR[c]}"><rect x="-3.4" y="-7.5" width="6.8" height="6.4" rx="3.2"/><rect x="-3.4" y="0.8" width="6.8" height="6.4" rx="3.2"/></g>`;
+  if (n === 1) return `<svg viewBox="0 0 40 56">${stick(20, 24, 'g', 2.1)}${stick(20, 43, 'r', 1.15)}</svg>`;
+  return `<svg viewBox="0 0 40 56">${PIN_POS[n].map(([x, y, c]) => stick(x, y, c, n >= 7 ? 0.82 : 0.95)).join('')}</svg>`;
+}
+const MAN_NUM = ['一','二','三','四','五','六','七','八','九'];
+const HONOR_TXT = { 27: ['東','#20403a'], 28: ['南','#20403a'], 29: ['西','#20403a'], 30: ['北','#20403a'], 31: ['白','#2456c8'], 32: ['發','#1a9e4b'], 33: ['中','#d23c3c'] };
+function tileFace(t){
+  if (t < 9) return `<span class="faceTxt"><span class="ftNum">${MAN_NUM[t]}</span><span class="ftSuit">萬</span></span>`;
+  if (t < 18) return pinSVG(t - 8);
+  if (t < 27) return bambooSVG(t - 17);
+  const [ch, col] = HONOR_TXT[t];
+  return `<span class="faceTxt honor" style="color:${col}">${ch}</span>`;
+}
 function tileHTML(tile, small, extra){
   const cls = ['tile', tileClass(tile.t)]; if (small) cls.push('small'); if (tile.red) cls.push('red'); if (extra) cls.push(extra);
-  return `<span class="${cls.join(' ')}">${tileLabel(tile.t)}</span>`;
+  return `<span class="${cls.join(' ')}">${tileFace(tile.t)}</span>`;
 }
 async function api(path, body){
   const opt = body ? { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) } : {};
@@ -196,6 +248,47 @@ async function poll(){
   } catch(e) { /* 一時的な失敗は無視 */ }
 }
 let logOpen = false;
+// PHASE 2.4: 効果音（Web Audioで生成、ファイル不要）
+let audioCtx = null, soundOn = true;
+function ensureAudio(){
+  if (!soundOn) return null;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  } catch(e){ return null; }
+}
+function tone(freq, delay, dur, type, vol){
+  const ctx = ensureAudio(); if (!ctx) return;
+  const t0 = ctx.currentTime + delay;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type || 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol || 0.12, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t0); o.stop(t0 + dur);
+}
+function playClick(){
+  const ctx = ensureAudio(); if (!ctx) return;
+  const dur = 0.06, buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1200;
+  const g = ctx.createGain(); g.gain.value = 0.22;
+  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start();
+  tone(170, 0, 0.05, 'triangle', 0.09);
+}
+function playTurn(){ tone(660, 0, 0.09, 'sine', 0.11); tone(880, 0.07, 0.13, 'sine', 0.11); }
+function playRiichi(){ tone(523, 0, 0.1, 'square', 0.05); tone(784, 0.09, 0.17, 'square', 0.05); }
+function playWin(mine){ (mine ? [523, 659, 784, 1047] : [392, 523, 659]).forEach((fr, i) => tone(fr, i * 0.11, 0.24, 'triangle', 0.13)); }
+function toggleSound(){
+  soundOn = !soundOn;
+  $('soundBtn').textContent = soundOn ? '音 オン' : '音 オフ';
+  if (soundOn) ensureAudio();
+}
+if (document.addEventListener) document.addEventListener('pointerdown', () => ensureAudio());
+// 演出用の前回状態
+let prevSnap = null, prevDiscCounts = null, lastResultKey = '';
 function toggleLog(){
   logOpen = !logOpen;
   $('logPanel').style.display = logOpen ? '' : 'none';
@@ -209,11 +302,20 @@ function render(){
     $('lobbyMembers').innerHTML = state.members.map((m,i)=>`<div>${i===0?'👑 ':''}${escapeHtml(m.name)}${m.isHost?'（ホスト）':''}</div>`).join('')
       + `<div class="muted">参加者 ${state.members.length} / ${state.numPlayers} 人（残りはCPU）</div>`;
     $('startBtn').style.display = state.mySeat === 0 ? '' : 'none';
+    prevSnap = null; prevDiscCounts = null;
     return;
   }
   $('lobbyView').style.display = 'none';
   $('gameView').style.display = '';
   const g = state.game;
+  // PHASE 2.4: 状態差分で効果音
+  if (prevSnap && prevSnap.phase === 'playing' && g.phase === 'playing'){
+    const totalDisc = g.players.reduce((a, p) => a + p.discards.length, 0);
+    if (totalDisc > prevSnap.totalDisc) playClick();
+    if (!prevSnap.myTurn && g.myTurn) playTurn();
+    if (g.riichiSticks > prevSnap.riichiSticks) playRiichi();
+  }
+  if (prevSnap && prevSnap.phase === 'playing' && g.phase === 'handEnd' && g.result && g.result.winner != null) playWin(g.result.winner === state.mySeat);
   $('roundInfo').textContent = `${g.roundWind}${['一','二','三','四','五','六','七','八'][g.handNumber-1] || g.handNumber}局 ${g.honba}本場`;
   $('wallInfo').textContent = `山：残り${g.wallCount}枚 / リーチ棒 ${g.riichiSticks}`;
   $('doraInfo').innerHTML = g.doraIndicators.map(t=>tileHTML(t,true)).join('');
@@ -224,6 +326,12 @@ function render(){
     if (r.han) html += `<div>${r.han.map(h=>`${escapeHtml(h.name)} ${h.han}翻`).join(' / ')} ＝ ${r.hanTotal}翻${r.fu}符</div>`;
     html += `<div class="row"><button onclick="nextHand()">次の局へ</button></div>`;
     $('resultBox').innerHTML = html;
+    const rk = (r.message || '') + '|' + g.scores.join(',');
+    if (rk !== lastResultKey){
+      lastResultKey = rk;
+      const rb = $('resultBox');
+      rb.classList.remove('celebrate'); void rb.offsetWidth; rb.classList.add('celebrate');
+    }
   } else if (g.phase === 'finished'){
     const order = g.scores.map((s,i)=>[s, state.game.players[i].name]).sort((a,b)=>b[0]-a[0]);
     $('resultBox').innerHTML = `<div class="big">対局終了</div>` + order.map((o,i)=>`<div>${i+1}位：${escapeHtml(o[1])} ${o[0]}点</div>`).join('');
@@ -250,20 +358,25 @@ function render(){
   $('callBar').innerHTML = cb.join('');
   renderTable2D(g);
   $('log').textContent = (g.log||[]).join('\n');
+  prevSnap = { phase: g.phase, totalDisc: g.players.reduce((a, p) => a + p.discards.length, 0), myTurn: g.myTurn, riichiSticks: g.riichiSticks };
 }
 function renderTable2D(g){
   // PHASE 2.3: 2D卓レイアウト（対面・左右・中央・自分の並び）
   const n = g.players.length;
   const rel = k => g.players[(state.mySeat + k) % n];
   const lastDiscarder = g.phase === 'playing' ? (g.current - 1 + n) % n : -1;
+  const discCounts = g.players.map(p => p.discards.length);
+  let jdSeat = -1;
+  if (prevDiscCounts) g.players.forEach(p => { if (discCounts[p.seat] > (prevDiscCounts[p.seat] || 0)) jdSeat = p.seat; });
+  prevDiscCounts = discCounts;
   const head = p => `<div class="seatHead"><span class="nm">${p.wind}家 ${escapeHtml(p.name)}${p.isCPU ? '（CPU）' : ''}</span><span class="sc">${g.scores[p.seat]}点</span>${p.isDealer ? '<span class="bdg">親</span>' : ''}${p.riichi ? '<span class="bdg riichi">リーチ</span>' : ''}</div>`;
-  const discs = (p, side) => `<div class="discGrid${side ? ' side' : ''}">${p.discards.map((t, i) => tileHTML(t, true, p.seat === lastDiscarder && i === p.discards.length - 1 ? 'lastDisc' : '')).join('') || '<span class="muted">捨て牌なし</span>'}</div>`;
+  const discs = (p, side) => `<div class="discGrid${side ? ' side' : ''}">${p.discards.map((t, i) => tileHTML(t, true, p.seat === lastDiscarder && i === p.discards.length - 1 ? (p.seat === jdSeat ? 'lastDisc justDiscarded' : 'lastDisc') : '')).join('') || '<span class="muted">捨て牌なし</span>'}</div>`;
   const melds = (p, side) => p.melds.length ? `<div class="meldRow${side ? ' side' : ''}">${p.melds.map(m => `<span class="meld">${m.tiles.map(t => tileHTML(t, true)).join('')}</span>`).join('')}</div>` : '';
-  const backs = p => `<div class="handBacks">${Array.from({ length: p.handCount }, () => '<span class="tile back">🀄</span>').join('')}</div>`;
+  const backs = p => `<div class="handBacks">${Array.from({ length: p.handCount }, () => '<span class="tile back"></span>').join('')}</div>`;
   const cur = p => p.isCurrent && g.phase === 'playing' ? 'current' : '';
   const otherBox = (p, side) => `<div class="seatBox ${cur(p)}">${head(p)}${backs(p)}${discs(p, side)}${melds(p, side)}</div>`;
   const me = rel(0);
-  const handBtns = me.hand ? me.hand.map((t, i) => `<button class="tile ${tileClass(t.t)} ${t.red ? 'red' : ''} ${me.hand.length % 3 === 2 && i === me.hand.length - 1 ? 'drawn' : ''}" ${g.myTurn ? `onclick="discard(${t.id})"` : ''} ${g.myTurn ? '' : 'disabled'}>${tileLabel(t.t)}</button>`).join('') : '';
+  const handBtns = me.hand ? me.hand.map((t, i) => `<button class="tile ${tileClass(t.t)} ${t.red ? 'red' : ''} ${me.hand.length % 3 === 2 && i === me.hand.length - 1 ? 'drawn' : ''}" ${g.myTurn ? `onclick="discard(${t.id})"` : ''} ${g.myTurn ? '' : 'disabled'}>${tileFace(t.t)}</button>`).join('') : '';
   const myBox = `<div class="seatBox me ${cur(me)}">${head(me)}${discs(me)}${melds(me)}<div class="myHand ${riichiArmed ? 'armed' : ''}">${handBtns}</div></div>`;
   const center = `<div class="centerBox"><div class="wind">${g.roundWind}</div><div>${['一','二','三','四','五','六','七','八'][g.handNumber - 1] || g.handNumber}局 ${g.honba}本場</div><div>ドラ ${g.doraIndicators.map(t => tileHTML(t, true)).join('')}</div>${g.phase === 'playing' ? `<div>${escapeHtml(g.players[g.current].name)}の番</div>` : ''}</div>`;
   let html = '<div class="table2d">';
