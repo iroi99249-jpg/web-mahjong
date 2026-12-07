@@ -42,6 +42,10 @@
   .meld { display:inline-block; margin-right:8px; background:#0003; border-radius:4px; padding:2px; }
   /* ---- 2D卓表示（PHASE 2.3: 3Dを廃止し2D専用に再構築） ---- */
   #playersArea { flex:1; min-height:0; overflow-y:auto; padding:2px 6px; }
+  #actionDock { flex:0 0 auto; margin:0 -14px; padding:8px 14px calc(8px + env(safe-area-inset-bottom)); background:rgba(4,24,17,.92); border-top:1px solid rgba(85,214,245,.45); }
+  #actionDock .row { margin:0; }
+  #actionDock .row:not(:empty) { margin:2px 0; }
+  #actionDock button { font-size:16px; padding:10px 18px; }
   .table2d { display:flex; flex-direction:column; gap:6px; }
   .seatBox { background:#0a2018; border:1px solid rgba(199,208,214,.28); border-radius:8px; padding:6px 8px; }
   .seatBox.current { outline:2px solid #55D6F5; outline-offset:-1px; }
@@ -121,9 +125,11 @@
       </div>
       <div id="resultBox"></div>
     </div>
-    <div class="row" id="actionBar"></div>
-    <div class="row" id="callBar"></div>
     <div id="playersArea"></div>
+    <div id="actionDock">
+      <div class="row" id="actionBar"></div>
+      <div class="row" id="callBar"></div>
+    </div>
     <div id="logWrap">
       <button id="logToggle" class="sub mini" onclick="toggleLog()">進行ログ ▸</button>
       <div id="logPanel" style="display:none">
