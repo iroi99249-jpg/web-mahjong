@@ -191,9 +191,10 @@ function pinSVG(n){
   return `<svg viewBox="0 0 40 56">${PIN_POS[n].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${SUIT_COLOR[c]}" fill-opacity="0.16" stroke="${SUIT_COLOR[c]}" stroke-width="3.3"/><circle cx="${x}" cy="${y}" r="${r * 0.4}" fill="${SUIT_COLOR[c]}"/>`).join('')}</svg>`;
 }
 function bambooSVG(n){
-  const stick = (x, y, c, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${SUIT_COLOR[c]}"><rect x="-4.8" y="-8.6" width="9.6" height="7.8" rx="3.9"/><rect x="-4.8" y="0.8" width="9.6" height="7.8" rx="3.9"/></g>`;
-  if (n === 1) return `<svg viewBox="0 0 40 56">${stick(20, 23, 'g', 2.3)}${stick(20, 44, 'r', 1.25)}</svg>`;
-  const k = n <= 3 ? 1.12 : n <= 6 ? 0.88 : 0.64;
+  // PHASE 2.4.2: 竹を「節のある1本の棒」として描き直し、小さい表示でも点々に見えないようにする
+  const stick = (x, y, c, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-5" y="-8.2" width="10" height="16.4" rx="5" fill="${SUIT_COLOR[c]}" stroke="rgba(0,0,0,.22)" stroke-width="0.8"/><rect x="-5" y="-1.1" width="10" height="2.2" fill="#f7f2df"/></g>`;
+  if (n === 1) return `<svg viewBox="0 0 40 56">${stick(20, 28, 'g', 2.35)}</svg>`;
+  const k = n <= 3 ? 0.98 : n <= 6 ? 0.9 : 0.66;
   return `<svg viewBox="0 0 40 56">${PIN_POS[n].map(([x, y, c]) => stick(x, y, c, k)).join('')}</svg>`;
 }
 const MAN_NUM = ['一','二','三','四','五','六','七','八','九'];
