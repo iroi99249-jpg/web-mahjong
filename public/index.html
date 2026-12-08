@@ -395,6 +395,7 @@
   .myHand.armed { outline:2px dashed #e8b93e; outline-offset:2px; }
   .meldRow { margin-top:4px; }
 </style>
+<link rel="stylesheet" href="/css/vfx-lightning.css">
 
 </head>
 <body>
@@ -706,6 +707,7 @@
   </section>
 </main>
   <div id="winOverlay" class="woHidden" onclick="skipWinOverlay()"><div class="woCard" id="woCard"></div></div>
+<script src="/js/vfx/vfx-lightning.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let code = null, playerId = null, state = null, riichiArmed = false, timer = null;
@@ -1518,7 +1520,7 @@ function showWinOverlay(g){
   const handTiles = (r.hand || []).map(t => tileHTML(t, false, r.winTile && t.id === r.winTile.id ? 'winTile' : '')).join('');
   const melds = winner.melds.map(m => `<span class="meld">${m.tiles.map(t => tileHTML(t)).join('')}</span>`).join('');
   const palette = fxv ? fxv.colors : ['#ffd94d', '#55D6F5', '#ffffff'];
-  const pCount = fxv ? 44 : 26;
+  const pCount = r.fx === 'ron_lightning' ? 0 : (fxv ? 44 : 26);
   const particles = Array.from({ length: pCount }, (_, i) => {
     const a = (Math.PI * 2 * i) / pCount + Math.random() * 0.4, d = (fxv ? 110 : 90) + Math.random() * (fxv ? 170 : 130);
     const col = palette[i % palette.length];
@@ -1535,6 +1537,7 @@ function showWinOverlay(g){
   timers.push(setTimeout(() => { const a = $('woStage3'); if (a) a.classList.add('in'); const b = $('woPoints'); if (b) b.classList.add('in'); startCountUp(delta); }, yakuEnd));
   timers.push(setTimeout(() => closeWinOverlay(), 4500));
   woState = { key, timers, raf: 0, done: false, delta, yakuCount: (r.han || []).length, since: Date.now(), deferTimer: 0 };
+  if (r.fx === 'ron_lightning' && window.NexusVFX) window.NexusVFX.play({ eventId: key, duration: 4500 });
 }
 function skipWinOverlay(){
   if (!woState) return;
@@ -1546,6 +1549,7 @@ function skipWinOverlay(){
   for (let i = 0; i < woState.yakuCount; i++) { const e = $('yk' + i); if (e) e.classList.add('in'); }
   const pw = $('woPoints'); if (pw) pw.textContent = '+' + woState.delta.toLocaleString() + '点';
   woState.done = true;
+  if (window.NexusVFX) window.NexusVFX.skip();
 }
 function closeWinOverlay(force){
   // A5-FX: a non-forced close (phase moved on) is deferred until the
@@ -1554,12 +1558,23 @@ function closeWinOverlay(force){
   // Forced closes (tap to skip, replacement, leaving, rematch) are
   // immediate.
   if (woState && !force) {
-    const elapsed = Date.now() - (woState.since || 0);
-    if (elapsed < WO_MIN_MS) {
-      if (!woState.deferTimer) woState.deferTimer = setTimeout(() => closeWinOverlay(true), WO_MIN_MS - elapsed);
+    const activeFx = window.NexusVFX ? window.NexusVFX.getState() : null;
+    const isLightning = activeFx && activeFx.effectId === 'ron_lightning';
+    // Use the VFX clock for lightning so time spent in a background tab
+    // does not consume its minimum visible presentation window.
+    const elapsed = isLightning ? activeFx.elapsed : Date.now() - (woState.since || 0);
+    const minVisibleMs = isLightning ? 4500 : WO_MIN_MS;
+    if (elapsed < minVisibleMs) {
+      if (!woState.deferTimer) {
+        woState.deferTimer = setTimeout(() => {
+          if (woState) woState.deferTimer = 0;
+          closeWinOverlay();
+        }, Math.max(100, minVisibleMs - elapsed));
+      }
       return;
     }
   }
+  if (window.NexusVFX) window.NexusVFX.stop('overlay-closed');
   if (woState) { woState.timers.forEach(clearTimeout); if (woState.deferTimer) clearTimeout(woState.deferTimer); if (woState.raf) cancelAnimationFrame(woState.raf); woState = null; }
   const o = $('winOverlay'); if (o) { o.classList.add('woHidden'); o.dataset.fx = ''; }
 }
