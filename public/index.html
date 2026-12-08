@@ -285,6 +285,7 @@
           </div>
           <div id="setPageSound" style="display:none">
             <div class="setRow"><span>効果音</span><span class="setOpts"><button id="setSoundOn" onclick="setSetting('sound', true)">オン</button><button id="setSoundOff" onclick="setSetting('sound', false)">オフ</button></span></div>
+            <p class="muted">iPhoneの消音モードでも音が出ます（効果音オンのとき）。</p>
             <div class="setRow" id="setVolRow"><span>音量</span><span class="setOpts"><button id="setVolLow" onclick="setSetting('volume', 'low')">小</button><button id="setVolMid" onclick="setSetting('volume', 'mid')">中</button><button id="setVolHigh" onclick="setSetting('volume', 'high')">大</button></span></div>
           </div>
           <div id="setPageControl" style="display:none">
@@ -768,37 +769,92 @@ function ensureAudio(){
     return audioCtx;
   } catch(e){ return null; }
 }
-function tone(freq, delay, dur, type, vol){
-  const ctx = ensureAudio(); if (!ctx) return;
-  const t0 = ctx.currentTime + delay;
+// Sound effects are defined once as event lists. They are rendered
+// to WAV and played through <audio> elements, because iOS plays media
+// elements even in silent mode, while Web Audio output is muted by
+// the silent switch. If rendering is unavailable, the same events are
+// scheduled live on an AudioContext as a fallback.
+function toneEv(freq, delay, dur, type, vol, freqEnd){ return { kind: 'tone', freq, delay, dur, type, vol, freqEnd }; }
+const SFX = {
+  click: [ { kind: 'noise', delay: 0, dur: 0.06, vol: 0.22, hp: 1200 }, toneEv(170, 0, 0.05, 'triangle', 0.09) ],
+  turn: [ toneEv(660, 0, 0.09, 'sine', 0.11), toneEv(880, 0.07, 0.13, 'sine', 0.11) ],
+  riichi: [ toneEv(523, 0, 0.1, 'square', 0.05), toneEv(784, 0.09, 0.17, 'square', 0.05) ],
+  thump: [ toneEv(130, 0, 0.38, 'sine', 0.5, 42), toneEv(880, 0.06, 0.3, 'triangle', 0.1), toneEv(1174.7, 0.13, 0.3, 'triangle', 0.1), toneEv(1568, 0.2, 0.34, 'triangle', 0.1) ],
+  winMine: [523, 659, 784, 1047].map((fr, i) => toneEv(fr, i * 0.11, 0.24, 'triangle', 0.13)),
+  winOther: [392, 523, 659].map((fr, i) => toneEv(fr, i * 0.11, 0.24, 'triangle', 0.13)),
+};
+function scheduleSfxEvent(ctx, ev, volMul){
+  const t0 = ctx.currentTime + (ev.delay || 0);
+  if (ev.kind === 'noise') {
+    const len = Math.max(1, Math.floor(ctx.sampleRate * ev.dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const srcB = ctx.createBufferSource(); srcB.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = ev.hp || 1200;
+    const g = ctx.createGain(); g.gain.value = ev.vol * volMul;
+    srcB.connect(f); f.connect(g); g.connect(ctx.destination); srcB.start(t0);
+    return;
+  }
   const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type || 'sine'; o.frequency.value = freq;
-  g.gain.setValueAtTime((vol || 0.12) * volScale, t0);
-  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.type = ev.type || 'sine';
+  o.frequency.setValueAtTime(ev.freq, t0);
+  if (ev.freqEnd) o.frequency.exponentialRampToValueAtTime(ev.freqEnd, t0 + ev.dur * 0.85);
+  g.gain.setValueAtTime(ev.vol * volMul, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + ev.dur);
   o.connect(g); g.connect(ctx.destination);
-  o.start(t0); o.stop(t0 + dur);
+  o.start(t0); o.stop(t0 + ev.dur + 0.02);
 }
-function playClick(){
+function playSfxLive(name){
   const ctx = ensureAudio(); if (!ctx) return;
-  const dur = 0.06, buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-  const src = ctx.createBufferSource(); src.buffer = buf;
-  const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1200;
-  const g = ctx.createGain(); g.gain.value = 0.22 * volScale;
-  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start();
-  tone(170, 0, 0.05, 'triangle', 0.09);
+  for (const ev of SFX[name] || []) scheduleSfxEvent(ctx, ev, volScale);
 }
-function playTurn(){ tone(660, 0, 0.09, 'sine', 0.11); tone(880, 0.07, 0.13, 'sine', 0.11); }
-function playRiichi(){ tone(523, 0, 0.1, 'square', 0.05); tone(784, 0.09, 0.17, 'square', 0.05); }
-function playThump(){
-  const ctx = ensureAudio(); if (!ctx) return;
-  const t = ctx.currentTime;
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = 'sine'; o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.32);
-  g.gain.setValueAtTime(0.5 * volScale, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
-  o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.4);
-  tone(880, 0.06, 0.3, 'triangle', 0.1); tone(1174.7, 0.13, 0.3, 'triangle', 0.1); tone(1568, 0.2, 0.34, 'triangle', 0.1);
+function wavEncode(buffer){
+  const data = buffer.getChannelData(0), n = data.length;
+  const out = new DataView(new ArrayBuffer(44 + n * 2));
+  const wstr = (off, s) => { for (let i = 0; i < s.length; i++) out.setUint8(off + i, s.charCodeAt(i)); };
+  wstr(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); wstr(8, 'WAVEfmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, buffer.sampleRate, true); out.setUint32(28, buffer.sampleRate * 2, true);
+  out.setUint16(32, 2, true); out.setUint16(34, 16, true); wstr(36, 'data'); out.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 0x7fff, true);
+  return out.buffer;
 }
+function sfxWavUrl(name){
+  const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!AC || !SFX[name]) return Promise.resolve(null);
+  const events = SFX[name];
+  const seconds = Math.max(...events.map(ev => (ev.delay || 0) + ev.dur)) + 0.05;
+  try {
+    const oc = new AC(1, Math.ceil(44100 * seconds), 44100);
+    for (const ev of events) scheduleSfxEvent(oc, ev, 1);
+    return oc.startRendering().then(buf => URL.createObjectURL(new Blob([wavEncode(buf)], { type: 'audio/wav' }))).catch(() => null);
+  } catch(e){ return Promise.resolve(null); }
+}
+const sfxUrls = {}, sfxPool = {};
+function initSfx(){
+  for (const name of Object.keys(SFX)) sfxWavUrl(name).then(url => { if (url) sfxUrls[name] = url; });
+}
+function playSfx(name){
+  if (!soundOn) return;
+  const url = sfxUrls[name];
+  if (url) {
+    const pool = sfxPool[name] || (sfxPool[name] = []);
+    let a = pool.find(x => x.paused || x.ended);
+    if (!a) { a = new Audio(); a.preload = 'auto'; pool.push(a); }
+    a.src = url;
+    a.volume = Math.min(1, volScale * 0.85);
+    try { a.currentTime = 0; } catch(e) {}
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(() => playSfxLive(name));
+    return;
+  }
+  playSfxLive(name);
+}
+function playClick(){ playSfx('click'); }
+function playTurn(){ playSfx('turn'); }
+function playRiichi(){ playSfx('riichi'); }
+function playThump(){ playSfx('thump'); }
+initSfx();
 function startCountUp(target){
   const el = $('woPoints'); if (!el || !woState) return;
   const t0 = performance.now(), dur = 850;
@@ -877,9 +933,17 @@ function closeWinOverlay(force){
   if (woState) { woState.timers.forEach(clearTimeout); if (woState.deferTimer) clearTimeout(woState.deferTimer); if (woState.raf) cancelAnimationFrame(woState.raf); woState = null; }
   const o = $('winOverlay'); if (o) { o.classList.add('woHidden'); o.dataset.fx = ''; }
 }
-function playWin(mine){ (mine ? [523, 659, 784, 1047] : [392, 523, 659]).forEach((fr, i) => tone(fr, i * 0.11, 0.24, 'triangle', 0.13)); }
+function playWin(mine){ playSfx(mine ? 'winMine' : 'winOther'); }
 function toggleSound(){ setSetting('sound', !soundOn); }
-if (document.addEventListener) document.addEventListener('pointerdown', () => ensureAudio());
+let sfxPrimed = false;
+if (document.addEventListener) document.addEventListener('pointerdown', () => {
+  ensureAudio();
+  if (!sfxPrimed && sfxUrls.click) {
+    sfxPrimed = true;
+    const a = new Audio(); a.src = sfxUrls.click; a.volume = 0;
+    a.play().then(() => { a.pause(); a.volume = Math.min(1, volScale * 0.85); (sfxPool.click = sfxPool.click || []).push(a); }).catch(() => {});
+  }
+});
 // 演出用の前回状態
 let prevSnap = null, prevDiscCounts = null, lastResultKey = '';
 let lastEndKey = ''; // finished-screen HTML cache (avoid rebuilding buttons every poll)
