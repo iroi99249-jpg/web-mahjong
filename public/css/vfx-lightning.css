@@ -105,3 +105,36 @@ body.nexusSlashHit > main {
   #winOverlay[data-fx="ron_dragon"].nexusScoreReveal #woStage3.in,
   #winOverlay[data-fx="ron_dragon"].nexusScoreReveal #woPoints.in { animation:none; }
 }
+
+
+/* NEXUS SLASH — let the glass layer sit above the hand, but below win text. */
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .nexusRonCanvas { z-index:3; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak #woCard { z-index:auto; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woTitle,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woWinner,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woYaku,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woScoreLine,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woPoints,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHint {
+  position:relative;
+  z-index:5;
+}
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHand {
+  position:relative;
+  z-index:2;
+}
+#winOverlay .woHand .tile.nexusTileObscured {
+  opacity:0 !important;
+}
+#winOverlay .woHand .tile.nexusTileRevealed {
+  animation:nexusWinningTileReveal 520ms cubic-bezier(.14,.85,.24,1) both;
+}
+@keyframes nexusWinningTileReveal {
+  0% { opacity:0; transform:translateY(-6px) scale(.68); filter:brightness(2.4) blur(3px); }
+  52% { opacity:1; transform:translateY(-11px) scale(1.2); filter:brightness(1.9) blur(0); }
+  76% { transform:translateY(-4px) scale(.96); filter:brightness(1.2); }
+  100% { opacity:1; transform:translateY(-6px) scale(1); filter:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #winOverlay .woHand .tile.nexusTileRevealed { animation:none; }
+}
