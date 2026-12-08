@@ -53,104 +53,140 @@
     c.clearRect(0,0,w,h); c.save(); c.globalCompositeOperation='lighter';
     const fade=Math.min(1,t/250)*Math.min(1,(DURATION-t)/650);
     if (id==='ron_dragon') {
-      // Readable eastern dragon: curled body, horned head, whiskers, eye and dorsal spines.
-      const unit=Math.min(w,h)*.72, bob=Math.sin(t*.0035)*.012;
-      glow(c,cx,cy,unit*.40,'rgb(255,105,35)',.08*fade);
+      // Eastern dragon in profile: elongated S-curve, four separated legs,
+      // forked tail, antler horns, long muzzle, mane and whiskers.
+      const unit=Math.min(w,h)*.72, bob=Math.sin(t*.0028)*.006;
+      glow(c,cx,cy,unit*.38,'rgb(255,105,35)',.055*fade);
       c.save();c.translate(cx,cy);c.scale(unit,unit);
       c.lineCap='round';c.lineJoin='round';
 
       const bodyPath=()=>{
         c.beginPath();
-        // One long S-curve instead of a closed coil: tail -> back -> neck.
-        c.moveTo(-.43,.29);
-        c.bezierCurveTo(-.27,.20,-.40,-.10,-.22,-.23);
-        c.bezierCurveTo(-.10,-.33,.055,-.23,.015,-.105);
-        c.bezierCurveTo(-.015,-.015,.105,-.055,.205,-.205);
+        c.moveTo(-.49,.30);
+        c.bezierCurveTo(-.43,.15,-.39,-.095,-.255,-.135);
+        c.bezierCurveTo(-.14,-.17,-.105,-.005,.005,-.045);
+        c.bezierCurveTo(.115,-.085,.12,-.205,.235,-.205);
+        c.bezierCurveTo(.265,-.205,.285,-.19,.315,-.18);
       };
-      // Tail-to-neck body, with a hot inner highlight and warm gold rim.
-      bodyPath();c.strokeStyle='#8c241d';c.globalAlpha=fade*.72;c.lineWidth=.125;c.shadowColor=p[0];c.shadowBlur=12;c.stroke();
-      bodyPath();c.strokeStyle='#f34b2e';c.globalAlpha=fade*.96;c.lineWidth=.082;c.shadowColor='#ff6a35';c.shadowBlur=7;c.stroke();
-      bodyPath();c.strokeStyle='#ffc36a';c.globalAlpha=fade*.72;c.lineWidth=.018;c.shadowBlur=5;c.stroke();
+      // Broad, continuous body with a dark contour, warm scales and a restrained core.
+      bodyPath();c.globalAlpha=fade*.95;c.strokeStyle='#541d21';c.lineWidth=.158;c.shadowBlur=0;c.stroke();
+      bodyPath();c.globalAlpha=fade*.98;c.strokeStyle='#bd3829';c.lineWidth=.119;c.stroke();
+      bodyPath();c.globalAlpha=fade*.96;c.strokeStyle='#f0783b';c.lineWidth=.084;c.stroke();
+      bodyPath();c.globalAlpha=fade*.72;c.strokeStyle='#ffd17a';c.lineWidth=.012;c.stroke();
 
-      // Distinct triangular dorsal spines along the outer curve.
-      const spines=[[-.36,.18],[-.34,.015],[-.29,-.14],[-.20,-.25],[-.095,-.285],[.005,-.22],[.11,-.12]];
-      c.globalAlpha=fade*.95;c.fillStyle='#ffb34f';c.strokeStyle='#7d281e';c.lineWidth=.009;
+      // Back ridge spines follow the outside of the long body.
+      const spines=[[-.43,.16],[-.37,.015],[-.29,-.105],[-.19,-.145],[-.085,-.112],[.025,-.075],[.135,-.165],[.22,-.19]];
+      c.globalAlpha=fade*.98;c.fillStyle='#f3a64c';c.strokeStyle='#592126';c.lineWidth=.009;
       for(let i=0;i<spines.length;i++){
-        const [x,y]=spines[i],sz=.035+(i%2)*.008;
-        c.beginPath();c.moveTo(x-.022,y+.025);c.quadraticCurveTo(x-.01,y-sz*.45,x+.006,y-sz*1.55);c.quadraticCurveTo(x+.025,y-sz*.45,x+.035,y+.018);c.closePath();c.fill();c.stroke();
+        const [x,y]=spines[i],sz=.042+(i%3)*.009;
+        c.beginPath();c.moveTo(x-.026,y+.035);c.quadraticCurveTo(x-.012,y-sz*.35,x+.004,y-sz*1.5);c.quadraticCurveTo(x+.026,y-sz*.42,x+.04,y+.025);c.closePath();c.fill();c.stroke();
       }
 
-      // Four small clawed legs break the silhouette into a recognizable dragon body.
+      // Four legs hang below the belly, spaced along the body and clearly separated.
       const legs=[
-        [-.315,.105,-.385,.205,-.36,.255],
-        [-.245,-.185,-.31,-.095,-.285,-.035],
-        [-.085,-.245,-.12,-.135,-.075,-.075],
-        [.055,-.155,.12,-.075,.17,-.065]
+        {a:-.385,y:.075,k:-.405,ky:.18,fx:-.455,fy:.255},
+        {a:-.225,y:-.075,k:-.235,ky:.035,fx:-.285,fy:.12},
+        {a:-.045,y:-.035,k:-.025,ky:.075,fx:.025,fy:.155},
+        {a:.145,y:-.13,k:.185,ky:-.045,fx:.245,fy:.018}
       ];
-      c.lineCap='round';c.lineJoin='round';
-      for(const [x,y,kx,ky,px,py] of legs){
-        c.globalAlpha=fade*.92;c.strokeStyle='#9b2c22';c.lineWidth=.052;c.shadowBlur=0;
-        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(kx,ky,px,py);c.stroke();
-        c.strokeStyle='#f35a35';c.lineWidth=.032;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(kx,ky,px,py);c.stroke();
-        c.strokeStyle='#ffd17a';c.lineWidth=.008;c.beginPath();c.moveTo(px,py);c.lineTo(px-.018,py+.025);c.moveTo(px,py);c.lineTo(px+.006,py+.03);c.stroke();
+      for(const leg of legs){
+        c.globalAlpha=fade;c.strokeStyle='#571c21';c.lineWidth=.071;c.shadowBlur=0;
+        c.beginPath();c.moveTo(leg.a,leg.y);c.quadraticCurveTo(leg.k,leg.ky,leg.fx,leg.fy);c.stroke();
+        c.strokeStyle='#cf4730';c.lineWidth=.045;
+        c.beginPath();c.moveTo(leg.a,leg.y);c.quadraticCurveTo(leg.k,leg.ky,leg.fx,leg.fy);c.stroke();
+        c.fillStyle='#e96539';c.beginPath();c.arc(leg.k,leg.ky,.028,0,Math.PI*2);c.fill();
+        // Three pale curved claws per foot.
+        c.strokeStyle='#ffe0a0';c.lineWidth=.012;c.beginPath();
+        for(let claw=0;claw<3;claw++){
+          const dx=(claw-1)*.025;
+          c.moveTo(leg.fx,leg.fy);
+          c.quadraticCurveTo(leg.fx+dx*.8,leg.fy+.025,leg.fx+dx*1.65,leg.fy+.043);
+        }
+        c.stroke();
       }
 
-      // Forked tail tip.
-      c.globalAlpha=fade;c.fillStyle='#f45a32';c.strokeStyle='#ffc36a';c.lineWidth=.012;
-      c.beginPath();c.moveTo(-.43,.29);c.quadraticCurveTo(-.49,.25,-.50,.17);c.quadraticCurveTo(-.455,.205,-.415,.245);c.quadraticCurveTo(-.47,.30,-.49,.37);c.quadraticCurveTo(-.435,.34,-.40,.30);c.closePath();c.fill();c.stroke();
-
-      // Horned dragon head facing right.
-      c.save();c.translate(.205,-.205+bob);
-      const head=c.createLinearGradient(-.08,-.18,.17,.08);
-      head.addColorStop(0,'#ffb24d');head.addColorStop(.48,'#f45132');head.addColorStop(1,'#a92325');
-      c.globalAlpha=fade;c.fillStyle=head;c.strokeStyle='#ffd27a';c.lineWidth=.012;c.shadowColor='#ff6338';c.shadowBlur=7;
+      // Forked tail fin, wider than a simple point.
+      c.globalAlpha=fade;c.fillStyle='#be392c';c.strokeStyle='#ffd17a';c.lineWidth=.012;
       c.beginPath();
-      c.moveTo(-.085,-.035);
-      c.quadraticCurveTo(-.105,-.115,-.025,-.155);
-      c.quadraticCurveTo(.045,-.19,.105,-.145);
-      c.lineTo(.155,-.105);
-      c.lineTo(.215,-.075);
-      c.quadraticCurveTo(.245,-.055,.205,-.025);
-      c.lineTo(.135,-.012);
-      c.quadraticCurveTo(.095,.055,.02,.045);
-      c.quadraticCurveTo(-.065,.035,-.085,-.035);
+      c.moveTo(-.49,.30);c.quadraticCurveTo(-.56,.27,-.56,.17);
+      c.quadraticCurveTo(-.515,.205,-.465,.255);
+      c.quadraticCurveTo(-.51,.315,-.545,.385);
+      c.quadraticCurveTo(-.475,.355,-.445,.30);
       c.closePath();c.fill();c.stroke();
 
-      // Lower jaw and pointed chin.
-      c.beginPath();c.moveTo(.015,.005);c.quadraticCurveTo(.105,.085,.205,.012);c.quadraticCurveTo(.145,.105,.055,.075);c.quadraticCurveTo(.005,.055,.015,.005);c.fillStyle='#b82d29';c.fill();c.stroke();
+      // Head and neck connection, facing right. The muzzle is deliberately long.
+      c.save();c.translate(.245,-.19+bob);
+      c.globalAlpha=fade;
+      const head=c.createLinearGradient(-.12,-.20,.34,.10);
+      head.addColorStop(0,'#f49b45');head.addColorStop(.48,'#d94b32');head.addColorStop(1,'#8e2928');
+      c.fillStyle=head;c.strokeStyle='#f7c875';c.lineWidth=.013;c.shadowColor='#ff6338';c.shadowBlur=5;
+      c.beginPath();
+      c.moveTo(-.145,-.045);
+      c.quadraticCurveTo(-.17,-.14,-.075,-.19);
+      c.quadraticCurveTo(.035,-.235,.125,-.16);
+      c.lineTo(.205,-.115);
+      c.quadraticCurveTo(.29,-.10,.345,-.055);
+      c.quadraticCurveTo(.37,-.025,.325,-.005);
+      c.lineTo(.205,.005);
+      c.quadraticCurveTo(.145,.075,.045,.06);
+      c.quadraticCurveTo(-.105,.035,-.145,-.045);
+      c.closePath();c.fill();c.stroke();
 
-      // Two swept antler-like horns.
-      c.beginPath();c.moveTo(-.045,-.135);c.quadraticCurveTo(-.115,-.22,-.085,-.30);c.quadraticCurveTo(-.065,-.235,.005,-.17);c.moveTo(.035,-.16);c.quadraticCurveTo(.075,-.265,.155,-.285);c.quadraticCurveTo(.115,-.205,.105,-.135);
-      c.strokeStyle='#ffd27a';c.lineWidth=.022;c.shadowBlur=10;c.stroke();
+      // Defined lower jaw and chin tuft.
+      c.beginPath();c.moveTo(.045,.018);c.quadraticCurveTo(.19,.105,.33,.012);
+      c.quadraticCurveTo(.265,.145,.13,.12);c.quadraticCurveTo(.045,.09,.045,.018);
+      c.closePath();c.fillStyle='#992a29';c.fill();c.stroke();
+      c.fillStyle='#f4ad57';c.beginPath();c.moveTo(.12,.085);c.lineTo(.18,.19);c.lineTo(.215,.09);c.closePath();c.fill();
 
-      // Bright eye with a narrow pupil.
-      c.shadowColor='#fff1a8';c.shadowBlur=4;c.fillStyle='#fff3ad';c.beginPath();c.ellipse(.105,-.105,.027,.021,-.2,0,Math.PI*2);c.fill();
-      c.fillStyle='#35131a';c.beginPath();c.ellipse(.112,-.105,.007,.019,0,0,Math.PI*2);c.fill();
-
-      // Nostrils, teeth and long whiskers make the muzzle readable.
-      c.fillStyle='#ffe2a0';c.beginPath();c.arc(.19,-.061,.009,0,Math.PI*2);c.arc(.165,-.045,.006,0,Math.PI*2);c.fill();
-      c.strokeStyle='#fff0c1';c.lineWidth=.009;c.beginPath();c.moveTo(.14,.004);c.lineTo(.155,.028);c.lineTo(.17,.005);c.stroke();
-      c.strokeStyle='#ffd27a';c.lineWidth=.009;c.beginPath();
-      c.moveTo(.19,-.055);c.bezierCurveTo(.29,-.12,.36,-.10,.42,-.16);
-      c.moveTo(.19,-.035);c.bezierCurveTo(.29,.035,.36,.10,.43,.075);
+      // Antler-like horns with visible branches, rather than two simple spikes.
+      c.strokeStyle='#ffe0a0';c.lineWidth=.022;c.shadowBlur=3;c.beginPath();
+      c.moveTo(-.045,-.16);c.quadraticCurveTo(-.155,-.29,-.125,-.405);
+      c.quadraticCurveTo(-.085,-.315,.015,-.215);
+      c.moveTo(-.105,-.30);c.quadraticCurveTo(-.205,-.32,-.235,-.395);
+      c.moveTo(.055,-.18);c.quadraticCurveTo(.105,-.315,.235,-.365);
+      c.quadraticCurveTo(.19,-.255,.145,-.15);
+      c.moveTo(.16,-.29);c.quadraticCurveTo(.25,-.32,.275,-.39);
       c.stroke();
 
-      // Small mane behind the horns.
-      c.fillStyle='#ff9a42';c.beginPath();c.moveTo(-.055,-.12);c.lineTo(-.16,-.20);c.lineTo(-.12,-.095);c.lineTo(-.19,-.06);c.lineTo(-.07,-.045);c.closePath();c.fill();
+      // Eye, brow and nostrils: bright enough to read, not blown out.
+      c.strokeStyle='#6c2021';c.lineWidth=.025;c.beginPath();
+      c.moveTo(.055,-.135);c.quadraticCurveTo(.11,-.18,.18,-.145);c.stroke();
+      c.fillStyle='#ffe7ad';c.beginPath();c.ellipse(.125,-.105,.021,.014,-.15,0,Math.PI*2);c.fill();
+      c.fillStyle='#35131a';c.beginPath();c.ellipse(.13,-.105,.005,.013,0,0,Math.PI*2);c.fill();
+      c.fillStyle='#542020';c.beginPath();c.arc(.30,-.06,.012,0,Math.PI*2);c.arc(.275,-.045,.008,0,Math.PI*2);c.fill();
+
+      // Teeth and two long whiskers extend from the muzzle.
+      c.fillStyle='#fff0c1';c.beginPath();c.moveTo(.205,.012);c.lineTo(.22,.052);c.lineTo(.238,.012);c.closePath();c.fill();
+      c.strokeStyle='#ffe3a4';c.lineWidth=.01;c.beginPath();
+      c.moveTo(.285,-.045);c.bezierCurveTo(.37,-.15,.46,-.14,.53,-.21);
+      c.moveTo(.285,-.02);c.bezierCurveTo(.38,.055,.47,.12,.54,.10);
+      c.stroke();
+
+      // Flowing cheek mane and eyebrow tufts form a distinct eastern-dragon profile.
+      c.fillStyle='#f29a43';c.strokeStyle='#8e2928';c.lineWidth=.008;
+      c.beginPath();
+      c.moveTo(-.09,-.12);c.quadraticCurveTo(-.23,-.20,-.27,-.31);
+      c.quadraticCurveTo(-.24,-.19,-.17,-.10);
+      c.quadraticCurveTo(-.27,-.11,-.31,-.20);
+      c.quadraticCurveTo(-.27,-.055,-.145,.005);
+      c.closePath();c.fill();c.stroke();
+      c.beginPath();c.moveTo(.005,-.185);c.lineTo(-.015,-.285);c.lineTo(.075,-.215);
+      c.lineTo(.125,-.28);c.lineTo(.13,-.16);c.closePath();c.fill();c.stroke();
       c.restore();
 
-      // Scale glints along the open S-shaped body.
-      c.globalAlpha=fade*.62;c.strokeStyle='#ffd17a';c.lineWidth=.006;
-      for(let i=0;i<9;i++){
-        const x=-.34+i*.052,y=.12-i*.043+Math.sin(i*.7)*.045;
-        c.beginPath();c.arc(x,y,.023,.15,Math.PI*.92);c.stroke();
+      // Scale marks placed along the open curve; they no longer form an inner spiral.
+      c.globalAlpha=fade*.65;c.strokeStyle='#ffd98b';c.lineWidth=.008;
+      for(let i=0;i<13;i++){
+        const x=-.39+i*.046,y=.12-i*.024+Math.sin(i*.55)*.025;
+        c.beginPath();c.arc(x,y,.017,.15,Math.PI*.9);c.stroke();
       }
-      // Floating embers frame the dragon without forming another ring.
-      c.globalAlpha=fade*.58;
-      for(let i=0;i<12;i++){
-        const a=i*2.399+t*.00035,rr=.22+(i%5)*.035;
+
+      // Small embers frame the dragon without drawing another circular shape.
+      c.globalAlpha=fade*.66;
+      for(let i=0;i<14;i++){
+        const a=i*2.399+t*.00028,rr=.27+(i%4)*.045;
         c.fillStyle=i%3===0?'#fff0af':p[i%3];
-        c.beginPath();c.arc(Math.cos(a)*rr,Math.sin(a)*rr*.72, .006+(i%3)*.002,0,Math.PI*2);c.fill();
+        c.beginPath();c.arc(Math.cos(a)*rr,Math.sin(a)*rr*.72,.005+(i%3)*.002,0,Math.PI*2);c.fill();
       }
       c.restore();
     } else if (id==='ron_meteor') {
