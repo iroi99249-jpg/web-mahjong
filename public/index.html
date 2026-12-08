@@ -144,7 +144,8 @@
   .helpBtn:active { transform:scale(.95); }
   .setBtn { position:absolute; top:calc(66px + env(safe-area-inset-top)); right:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.28); color:#e8f4ee; font-size:13px; transition:transform .08s ease; }
   .setBtn:active { transform:scale(.95); }
-  .friendsBtn { position:absolute; top:calc(168px + env(safe-area-inset-top)); left:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; font-size:13px; transition:transform .08s ease; }
+  .homeSideBtns { position:absolute; top:calc(168px + env(safe-area-inset-top)); left:12px; display:flex; gap:8px; }
+  .friendsBtn { min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; font-size:13px; transition:transform .08s ease; }
   .friendsBtn:active { transform:scale(.95); }
   .friendsBtn .fbadge { background:#ff5d5d; color:#fff; border-radius:999px; font-size:11px; padding:1px 7px; font-weight:bold; }
   .modalOv { position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; background:rgba(2,10,7,0); transition:background .18s ease; }
@@ -152,7 +153,7 @@
   .modalWin { position:relative; width:88%; max-width:480px; height:60dvh; max-height:640px; display:flex; flex-direction:column; background:rgba(7,26,19,.92); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border:1px solid rgba(85,214,245,.6); border-radius:18px; box-shadow:0 0 18px rgba(85,214,245,.25), 0 18px 44px rgba(0,0,0,.55); opacity:0; transform:scale(.95); transition:opacity .18s ease, transform .18s ease; }
   .modalOv.open .modalWin { opacity:1; transform:scale(1); }
   .modalOv.closing .modalWin { opacity:0; transform:scale(.95); }
-  .gachaBtn { position:absolute; top:calc(222px + env(safe-area-inset-top)); left:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(32,26,4,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,215,80,.65); color:#ffedb0; font-size:13px; transition:transform .08s ease; }
+  .gachaBtn { min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(32,26,4,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,215,80,.65); color:#ffedb0; font-size:13px; transition:transform .08s ease; }
   .gachaBtn:active { transform:scale(.95); }
   .gachaBtn .fbadge { background:#ff5d5d; color:#fff; border-radius:999px; font-size:11px; padding:1px 7px; font-weight:bold; }
   #gachaModal .modalWin { border-color:rgba(255,215,80,.65); box-shadow:0 0 18px rgba(255,205,60,.28), 0 18px 44px rgba(0,0,0,.55); height:auto; max-height:76dvh; }
@@ -422,6 +423,7 @@
         <span id="menuProfileFx" class="statusFx">アカウント未設定</span>
         <span class="statusHint">タップでアカウント・演出</span>
       </button>
+      <div class="homeSideBtns">
       <button class="friendsBtn" onclick="openFriends()" aria-label="フレンド">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         <span>フレンド</span><span class="fbadge" id="friendsBadge" style="display:none"></span>
@@ -429,6 +431,7 @@
       <button class="gachaBtn" onclick="openGacha()" aria-label="ガチャ">
         <span>🎰</span><span>ガチャ</span><span class="fbadge" id="gachaBadge" style="display:none"></span>
       </button>
+      </div>
       <button class="helpBtn" onclick="showHomePanel('help')" aria-label="遊び方">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
         <span>遊び方</span>
