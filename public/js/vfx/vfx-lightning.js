@@ -7,7 +7,6 @@
   const EFFECT_ID = 'ron_lightning';
   const DEFAULT_DURATION = 4500;
   const MAX_DPR = 1.5;
-  const QUALITY_LIMITS = { high: 180, medium: 105, low: 48 };
 
   let state = null;
 
@@ -233,7 +232,13 @@
     if (current.raf) cancelAnimationFrame(current.raf);
     if (current.resizeHandler) window.removeEventListener('resize', current.resizeHandler);
     if (current.visibilityHandler) document.removeEventListener('visibilitychange', current.visibilityHandler);
-    if (current.canvas && current.canvas.parentNode) current.canvas.remove();
+    const overlay = document.getElementById('winOverlay');
+    if (overlay) overlay.classList.remove('hasNexusVFX');
+    if (current.canvas) {
+      current.canvas.width = 0;
+      current.canvas.height = 0;
+      if (current.canvas.parentNode) current.canvas.remove();
+    }
   }
 
   function frame(now) {
@@ -295,6 +300,7 @@
     window.addEventListener('resize', current.resizeHandler, { passive: true });
     document.addEventListener('visibilitychange', current.visibilityHandler);
     state = current;
+    overlay.classList.add('hasNexusVFX');
     current.raf = requestAnimationFrame(frame);
     return true;
   }
