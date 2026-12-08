@@ -144,6 +144,9 @@
   .helpBtn:active { transform:scale(.95); }
   .setBtn { position:absolute; top:calc(66px + env(safe-area-inset-top)); right:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.28); color:#e8f4ee; font-size:13px; transition:transform .08s ease; }
   .setBtn:active { transform:scale(.95); }
+  .friendsBtn { position:absolute; top:calc(168px + env(safe-area-inset-top)); left:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; font-size:13px; transition:transform .08s ease; }
+  .friendsBtn:active { transform:scale(.95); }
+  .friendsBtn .fbadge { background:#ff5d5d; color:#fff; border-radius:999px; font-size:11px; padding:1px 7px; font-weight:bold; }
   .lockerBtn { position:absolute; top:calc(118px + env(safe-area-inset-top)); right:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,217,77,.5); color:#ffe9a8; font-size:13px; transition:transform .08s ease; }
   .lockerBtn:active { transform:scale(.95); }
   .perkRow .pdesc { display:block; font-size:11px; color:#9fb3ab; margin-top:1px; }
@@ -307,6 +310,10 @@
         <span id="menuProfileFx" class="statusFx">アカウント未設定</span>
         <span class="statusHint">タップでアカウント・演出</span>
       </button>
+      <button class="friendsBtn" onclick="showHomePanel('friends')" aria-label="フレンド">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>フレンド</span><span class="fbadge" id="friendsBadge" style="display:none"></span>
+      </button>
       <button class="helpBtn" onclick="showHomePanel('help')" aria-label="遊び方">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
         <span>遊び方</span>
@@ -402,11 +409,36 @@
       </div>
       <button class="sub" onclick="showHomePanel('menu')">戻る</button>
     </div>
+    <div id="panelFriends" style="display:none">
+      <h2>フレンド</h2>
+      <div id="friendsBody">
+        <div class="row">
+          <label>プレイヤーコード <input id="friendCode" maxlength="8" placeholder="8文字のコード" autocomplete="off" style="text-transform:uppercase"></label>
+          <button id="friendAddBtn">フレンド申請</button>
+        </div>
+        <p class="muted" id="friendMsg"></p>
+        <div id="friendIncomingWrap" style="display:none">
+          <h3 style="margin:14px 0 6px">届いている申請</h3>
+          <div id="friendIncoming"></div>
+        </div>
+        <h3 style="margin:14px 0 6px">フレンド一覧</h3>
+        <div id="friendList"></div>
+        <div id="friendOutgoingWrap" style="display:none">
+          <h3 style="margin:14px 0 6px">申請中</h3>
+          <div id="friendOutgoing"></div>
+        </div>
+        <p class="muted">フレンドのプレイヤーコードは、その人のアカウント画面で確認できます。フレンドがロビーで待っているときは、ここからそのまま部屋に参加できます。</p>
+      </div>
+      <div class="card" id="friendUnavailable" style="display:none">
+        <p class="muted">アカウント情報がありません。部屋を作成するか参加すると自動で作成されます。</p>
+      </div>
+      <button class="sub" onclick="showHomePanel('menu')">戻る</button>
+    </div>
     <div id="panelCreate" style="display:none">
       <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
     <div class="card">
       <h2>部屋を作る</h2>
-      <div class="row"><label>名前 <input id="createName" placeholder="あなたの名前"></label></div>
+      <p class="muted">名前はアカウントの表示名（<span id="createMyName">ゲスト</span>）が使われます。変更はアカウント画面からできます。</p>
       <div class="row">
         <label>人数
           <select id="createPlayers"><option value="4">4人麻雀</option><option value="3">3人麻雀（三麻）</option></select>
@@ -423,10 +455,10 @@
     <div class="card">
       <h2>部屋に入る</h2>
       <div class="row">
-        <label>名前 <input id="joinName" placeholder="あなたの名前"></label>
         <label>部屋コード <input id="joinCode" placeholder="6文字" maxlength="6" style="text-transform:uppercase"></label>
         <button id="joinBtn">参加する</button>
       </div>
+      <p class="muted">名前はアカウントの表示名（<span id="joinMyName">ゲスト</span>）が使われます。</p>
       <p class="muted">友達から教えてもらった部屋コードを入力してください。空き席はCPUが埋めます。</p>
     </div>
     </div>
@@ -616,15 +648,15 @@ async function api(path, body){
 let nameDefaultedNote = false;
 $('createBtn').onclick = async () => {
   try {
-    if (!$('createName').value) await loadAccount();
-    const data = await api('/api/create', { name: $('createName').value || 'プレイヤー', numPlayers: Number($('createPlayers').value), length: $('createLength').value });
+    await loadAccount();
+    const data = await api('/api/create', { numPlayers: Number($('createPlayers').value), length: $('createLength').value });
     code = data.code; playerId = data.playerId; myEpoch = (data.epoch != null ? data.epoch : null); saveSession(); nameDefaultedNote = !!data.nameDefaulted; enterLobby();
   } catch(e){ showHomeError(e.message); }
 };
 $('joinBtn').onclick = async () => {
   try {
-    if (!$('joinName').value) await loadAccount();
-    const data = await api('/api/join', { name: $('joinName').value || 'プレイヤー', code: $('joinCode').value.trim() });
+    await loadAccount();
+    const data = await api('/api/join', { code: $('joinCode').value.trim() });
     code = data.code; playerId = data.playerId; myEpoch = (data.epoch != null ? data.epoch : null); saveSession(); nameDefaultedNote = !!data.nameDefaulted; enterLobby();
   } catch(e){ showHomeError(e.message); }
 };
@@ -653,12 +685,13 @@ function showHomePanel(name){
   const panelChanged = homePanel !== name;
   homePanel = name;
   const target = 'panel' + name[0].toUpperCase() + name.slice(1);
-  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings', 'panelLocker']) {
+  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings', 'panelLocker', 'panelFriends']) {
     $(p).style.display = p === target ? '' : 'none';
   }
   const pb = $('panelBack'); if (pb) pb.style.display = name === 'menu' ? 'none' : '';
   if (name === 'account') loadAccount();
   if (name === 'locker') { loadAccount(); showLockerCat(lockerCat); }
+  if (name === 'friends') loadFriends();
   if (name === 'settings') { renderSettings(); showSettingsCat(settingsCat); }
   if (panelChanged) playSfx('whoosh');
   window.scrollTo(0, 0);
@@ -686,8 +719,8 @@ async function loadAccount(){
     $('lockerBody').style.display = '';
     $('lockerUnavailable').style.display = 'none';
     const fxName = id => id ? ((acctPerks.catalog.find(p => p.id === id) || {}).name || '通常演出') : '通常演出';
-    if (!$('createName').value) $('createName').value = d.name;
-    if (!$('joinName').value) $('joinName').value = d.name;
+    const cmn = $('createMyName'); if (cmn) cmn.textContent = d.name;
+    const jmn = $('joinMyName'); if (jmn) jmn.textContent = d.name;
     const titleName = acctTitles.equipped ? ((acctTitles.titles.find(t => t.id === acctTitles.equipped) || {}).name || '') : '';
     setStatusCard(d.name, `ID：${d.player_code}（${d.is_guest ? 'ゲスト' : (d.username || '正式')}）`, `${titleName ? `称号：${titleName}／` : ''}ロン：${fxName(acctPerks.equipped.ron)}／ツモ：${fxName(acctPerks.equipped.tsumo)}`);
   } catch(e) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; }
@@ -799,6 +832,67 @@ async function equipPerk(slot, perkId){
     renderPerks();
   } catch(e) { $('lockerMsg').textContent = e.message; }
 }
+let friendsData = null;
+function friendStatusText(f){
+  if (f.status === 'lobby') return 'ロビーで待機中';
+  if (f.status === 'playing') return '対局中';
+  if (f.status === 'online') return 'オンライン';
+  return 'オフライン';
+}
+function renderFriends(){
+  const badge = $('friendsBadge');
+  if (!friendsData) { badge.style.display = 'none'; return; }
+  const inc = friendsData.incoming || [];
+  badge.style.display = inc.length ? '' : 'none';
+  badge.textContent = inc.length;
+  const nameLine = f => `${f.title ? `【${escapeHtml(f.title)}】` : ''}${escapeHtml(f.name)}<span class="pdesc">コード：${escapeHtml(f.player_code)}</span>`;
+  $('friendIncomingWrap').style.display = inc.length ? '' : 'none';
+  $('friendIncoming').innerHTML = inc.map(f => `<div class="perkRow"><span class="pname">${nameLine(f)}</span><span class="prow"><button class="pstate" data-faccept="${escapeHtml(f.player_code)}">承認</button><button class="pstate" data-fdecline="${escapeHtml(f.player_code)}">断る</button></span></div>`).join('');
+  const list = friendsData.friends || [];
+  $('friendList').innerHTML = list.length ? list.map(f => `<div class="perkRow"><span class="pname">${nameLine(f)}<span class="pdesc">${friendStatusText(f)}</span></span><span class="prow">${f.status === 'lobby' && f.roomCode ? `<button class="pstate" data-fjoin="${escapeHtml(f.roomCode)}">部屋に参加</button>` : ''}<button class="pstate" data-fremove="${escapeHtml(f.player_code)}">削除</button></span></div>`).join('') : '<p class="muted">まだフレンドがいません</p>';
+  const out = friendsData.outgoing || [];
+  $('friendOutgoingWrap').style.display = out.length ? '' : 'none';
+  $('friendOutgoing').innerHTML = out.map(f => `<div class="perkRow"><span class="pname">${nameLine(f)}</span><span class="prow"><span class="pstate muted">承認待ち</span></span></div>`).join('');
+  $('friendIncoming').querySelectorAll('button[data-faccept]').forEach(b => { b.onclick = () => respondFriend(b.getAttribute('data-faccept'), true); });
+  $('friendIncoming').querySelectorAll('button[data-fdecline]').forEach(b => { b.onclick = () => respondFriend(b.getAttribute('data-fdecline'), false); });
+  $('friendList').querySelectorAll('button[data-fremove]').forEach(b => { b.onclick = () => removeFriend(b.getAttribute('data-fremove')); });
+  $('friendList').querySelectorAll('button[data-fjoin]').forEach(b => { b.onclick = () => { $('joinCode').value = b.getAttribute('data-fjoin'); $('joinBtn').onclick(); }; });
+}
+async function loadFriends(){
+  try {
+    const r = await fetch('/api/friends');
+    if (!r.ok) { friendsData = null; $('friendsBody').style.display = 'none'; $('friendUnavailable').style.display = ''; renderFriends(); return; }
+    friendsData = await r.json();
+    $('friendsBody').style.display = '';
+    $('friendUnavailable').style.display = 'none';
+    renderFriends();
+  } catch(e) { friendsData = null; $('friendsBody').style.display = 'none'; $('friendUnavailable').style.display = ''; }
+}
+async function friendPost(path, body){
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'できませんでした');
+  return d;
+}
+async function respondFriend(code, accept){
+  try { await friendPost('/api/friends/respond', { code, accept }); $('friendMsg').textContent = accept ? 'フレンドになりました' : '申請を断りました'; loadFriends(); }
+  catch(e) { $('friendMsg').textContent = e.message; }
+}
+async function removeFriend(code){
+  try { await friendPost('/api/friends/remove', { code }); $('friendMsg').textContent = 'フレンドを削除しました'; loadFriends(); }
+  catch(e) { $('friendMsg').textContent = e.message; }
+}
+$('friendAddBtn').onclick = async () => {
+  const code = $('friendCode').value.trim();
+  if (!code) { $('friendMsg').textContent = 'プレイヤーコードを入力してください'; return; }
+  try {
+    const d = await friendPost('/api/friends/request', { code });
+    $('friendCode').value = '';
+    $('friendMsg').textContent = d.accepted ? `${d.name} さんとフレンドになりました` : `${d.name} さんに申請を送りました`;
+    loadFriends();
+  } catch(e) { $('friendMsg').textContent = e.message; }
+};
+loadFriends();
 $('perkRedeemBtn').onclick = async () => {
   const code = $('perkCode').value;
   if (!code.trim()) { $('perkMsg').textContent = 'コードを入力してください'; return; }
@@ -819,8 +913,9 @@ $('acctNameBtn').onclick = async () => {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || '変更できませんでした');
     $('acctMsg').textContent = '名前を変更しました';
-    $('createName').value = d.name;
-    $('joinName').value = d.name;
+    const cmn2 = $('createMyName'); if (cmn2) cmn2.textContent = d.name;
+    const jmn2 = $('joinMyName'); if (jmn2) jmn2.textContent = d.name;
+    setStatusCard(d.name, $('menuProfileId').textContent, $('menuProfileFx').textContent);
   } catch(e) { $('acctMsg').textContent = e.message; }
 };
 loadAccount();

@@ -858,6 +858,19 @@ function exhaustHand(room) {
 const PERKS_BY_ID = new Map((accountDb.PERK_CATALOG || []).map(p => [p.id, p]));
 const TITLES_BY_ID = new Map((accountDb.TITLE_CATALOG || []).map(t => [t.id, t]));
 function titleNameOf(id) { const t = typeof id === 'string' ? TITLES_BY_ID.get(id) : null; return t ? t.name : null; }
+const accountLastSeen = new Map(); // accountId -> ts (memory only, for friend presence)
+function touchAccountSeen(accountId) { if (accountId) accountLastSeen.set(accountId, Date.now()); }
+function friendPresence(friendAccountId) {
+  for (const room of rooms.values()) {
+    const m = room.members.find(x => x.accountId === friendAccountId);
+    if (m) {
+      if (room.phase === 'lobby') return { status: 'lobby', roomCode: room.code };
+      if (room.phase === 'playing') return { status: 'playing', roomCode: null };
+    }
+  }
+  const seen = accountLastSeen.get(friendAccountId) || 0;
+  return { status: Date.now() - seen < 120000 ? 'online' : 'offline', roomCode: null };
+}
 
 // Decide the winning effect for a hand (A5, method B). Reads ONLY
 // server memory: the seat's member record carries the equipment that
@@ -1274,7 +1287,7 @@ const server = http.createServer(async (req, res) => {
       const length = b.length === 'east-south' ? 'east-south' : 'east';
       const room = createRoom(String(b.name || 'プレイヤー').slice(0, 16), numPlayers, length);
       const acc = await ensureAccount(req, room.members[0].name);
-      if (acc.account) { room.members[0].accountId = acc.account.id; room.members[0].fx = acc.account.equipped || { ron: null, tsumo: null }; room.members[0].title = titleNameOf(acc.account.title); }
+      if (acc.account) { room.members[0].accountId = acc.account.id; room.members[0].name = acc.account.name; room.members[0].fx = acc.account.equipped || { ron: null, tsumo: null }; room.members[0].title = titleNameOf(acc.account.title); }
       const createdBody = { code: room.code, playerId: room.members[0].id, epoch: room.members[0].epoch };
       if (acc.nameDefaulted) createdBody.nameDefaulted = true;
       return sendJSON(res, 200, createdBody, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
@@ -1287,7 +1300,7 @@ const server = http.createServer(async (req, res) => {
       if (room.members.length >= room.numPlayers) return sendJSON(res, 400, { error: '満員です' });
       const p = newPlayer(String(b.name || 'プレイヤー').slice(0, 16), false);
       const acc = await ensureAccount(req, p.name);
-      if (acc.account) { p.accountId = acc.account.id; p.fx = acc.account.equipped || { ron: null, tsumo: null }; p.title = titleNameOf(acc.account.title); }
+      if (acc.account) { p.accountId = acc.account.id; p.name = acc.account.name; p.fx = acc.account.equipped || { ron: null, tsumo: null }; p.title = titleNameOf(acc.account.title); }
       room.members.push(p);
       const joinedBody = { code: room.code, playerId: p.id, epoch: p.epoch };
       if (acc.nameDefaulted) joinedBody.nameDefaulted = true;
@@ -1397,6 +1410,7 @@ const server = http.createServer(async (req, res) => {
       if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
       const r = await accountDb.getAccountBySession(token);
       if (r.ok) {
+        touchAccountSeen(r.account.id);
         // Only public profile fields. Never the token, its hash, the
         // password hash, or any internal DB detail. A5 adds the
         // account's own perk ownership / equipment and the public
@@ -1513,6 +1527,77 @@ const server = http.createServer(async (req, res) => {
       }
       for (const room of rooms.values()) for (const m of room.members) if (m.accountId === auth.account.id) m.title = titleNameOf(r.title);
       return sendJSON(res, 200, { ok: true, title: r.title });
+    }
+    if (url.pathname === '/api/friends' && req.method === 'GET') {
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      touchAccountSeen(auth.account.id);
+      const r = await accountDb.listFriends(auth.account.id);
+      if (!r.ok) return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      const pub = (f, withPresence) => ({ player_code: f.player_code, name: f.name, title: titleNameOf(f.title), ...(withPresence ? friendPresence(f.accountId) : {}) });
+      return sendJSON(res, 200, {
+        friends: r.friends.map(f => pub(f, true)),
+        incoming: r.incoming.map(f => pub(f, false)),
+        outgoing: r.outgoing.map(f => pub(f, false)),
+      });
+    }
+    if (url.pathname === '/api/friends/request' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      touchAccountSeen(auth.account.id);
+      const b = await readBody(req);
+      const r = await accountDb.sendFriendRequest(auth.account.id, typeof b.code === 'string' ? b.code : '');
+      if (r.ok) return sendJSON(res, 200, { ok: true, accepted: !!r.accepted, name: r.account.name });
+      if (r.category === 'invalid') return sendJSON(res, 400, { error: 'プレイヤーコードの形式が違います', code: 'invalid-code' });
+      if (r.category === 'not-found') return sendJSON(res, 404, { error: 'そのプレイヤーコードは見つかりません', code: 'not-found' });
+      if (r.category === 'self') return sendJSON(res, 400, { error: '自分のコードは追加できません', code: 'self' });
+      if (r.category === 'already-friends') return sendJSON(res, 400, { error: 'すでにフレンドです', code: 'already-friends' });
+      if (r.category === 'already-requested') return sendJSON(res, 400, { error: 'すでに申請を送っています', code: 'already-requested' });
+      return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+    }
+    if (url.pathname === '/api/friends/respond' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const b = await readBody(req);
+      const target = await accountDb.findAccountByPlayerCode(typeof b.code === 'string' ? b.code : '');
+      if (!target.ok) return sendJSON(res, 404, { error: '相手が見つかりません', code: 'not-found' });
+      const r = await accountDb.respondFriendRequest(auth.account.id, target.account.id, b.accept === true);
+      if (r.ok) return sendJSON(res, 200, { ok: true });
+      if (r.category === 'no-request') return sendJSON(res, 404, { error: 'その申請はありません', code: 'no-request' });
+      return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+    }
+    if (url.pathname === '/api/friends/remove' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const b = await readBody(req);
+      const target = await accountDb.findAccountByPlayerCode(typeof b.code === 'string' ? b.code : '');
+      if (!target.ok) return sendJSON(res, 404, { error: '相手が見つかりません', code: 'not-found' });
+      const r = await accountDb.removeFriend(auth.account.id, target.account.id);
+      if (r.ok) return sendJSON(res, 200, { ok: true });
+      return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
     }
     // Resume: a client that saved {code, playerId} (localStorage) can
     // reclaim its seat after the page was closed. The epoch is bumped,

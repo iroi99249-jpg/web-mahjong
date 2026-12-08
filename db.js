@@ -170,6 +170,18 @@ const SCHEMA = [
      stat_ippatsu INTEGER NOT NULL DEFAULT 0,
      updated_at INTEGER NOT NULL
    )`,
+  `CREATE TABLE IF NOT EXISTS friends (
+     account_id TEXT NOT NULL,
+     friend_id TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     PRIMARY KEY (account_id, friend_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS friend_requests (
+     from_id TEXT NOT NULL,
+     to_id TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     PRIMARY KEY (from_id, to_id)
+   )`,
   `CREATE TABLE IF NOT EXISTS meta (
      key TEXT PRIMARY KEY,
      boots INTEGER NOT NULL DEFAULT 0,
@@ -1038,6 +1050,118 @@ function createDb(options) {
     return { ok: true, title: value };
   }
 
+  // ---- Friends ----
+  // Friendship is stored as two symmetric rows; requests are single
+  // rows from requester to target. Player codes are the public handle.
+
+  async function findAccountByPlayerCode(code) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    if (typeof code !== 'string') return { ok: false, category: 'invalid' };
+    const c = code.trim().toUpperCase();
+    if (c.length !== 8 || ![...c].every(ch => PLAYER_CODE_ALPHABET.includes(ch))) return { ok: false, category: 'invalid' };
+    let r;
+    try {
+      r = await exec('SELECT a.id, a.name, st.equipped_title FROM accounts a LEFT JOIN account_settings st ON st.account_id = a.id WHERE a.player_code = ?', [c]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    if (!r.rows.length) return { ok: false, category: 'not-found' };
+    return { ok: true, account: { id: r.rows[0][0], name: r.rows[0][1], title: sanitizeTitle(r.rows[0][2]) } };
+  }
+
+  async function friendState(a, b) {
+    const f = await exec('SELECT COUNT(*) FROM friends WHERE account_id = ? AND friend_id = ?', [a, b]);
+    if (f.rows[0][0] > 0) return 'friends';
+    const out = await exec('SELECT COUNT(*) FROM friend_requests WHERE from_id = ? AND to_id = ?', [a, b]);
+    if (out.rows[0][0] > 0) return 'outgoing';
+    const inc = await exec('SELECT COUNT(*) FROM friend_requests WHERE from_id = ? AND to_id = ?', [b, a]);
+    if (inc.rows[0][0] > 0) return 'incoming';
+    return 'none';
+  }
+
+  async function sendFriendRequest(fromId, targetCode) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const t = await findAccountByPlayerCode(targetCode);
+    if (!t.ok) return { ok: false, category: t.category };
+    if (t.account.id === fromId) return { ok: false, category: 'self' };
+    let st;
+    try {
+      st = await friendState(fromId, t.account.id);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    if (st === 'friends') return { ok: false, category: 'already-friends' };
+    if (st === 'outgoing') return { ok: false, category: 'already-requested' };
+    if (st === 'incoming') {
+      // They already asked us: sending back counts as accepting.
+      const r = await respondFriendRequest(fromId, t.account.id, true);
+      return r.ok ? { ok: true, accepted: true, account: t.account } : r;
+    }
+    try {
+      await exec('INSERT INTO friend_requests (from_id, to_id, created_at) VALUES (?, ?, ?)', [fromId, t.account.id, now()]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    return { ok: true, accepted: false, account: t.account };
+  }
+
+  async function respondFriendRequest(accountId, fromAccountId, accept) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    let chk;
+    try {
+      chk = await exec('SELECT COUNT(*) FROM friend_requests WHERE from_id = ? AND to_id = ?', [fromAccountId, accountId]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    if (!chk.rows.length || chk.rows[0][0] === 0) return { ok: false, category: 'no-request' };
+    const ts = now();
+    const steps = accept ? [
+      { sql: 'INSERT OR IGNORE INTO friends (account_id, friend_id, created_at) VALUES (?, ?, ?)', args: [accountId, fromAccountId, ts] },
+      { sql: 'INSERT OR IGNORE INTO friends (account_id, friend_id, created_at) VALUES (?, ?, ?)', args: [fromAccountId, accountId, ts] },
+      { sql: 'DELETE FROM friend_requests WHERE from_id = ? AND to_id = ?', args: [fromAccountId, accountId] },
+      { sql: 'SELECT (SELECT COUNT(*) FROM friends WHERE account_id = ? AND friend_id = ?), (SELECT COUNT(*) FROM friend_requests WHERE from_id = ? AND to_id = ?)', args: [accountId, fromAccountId, fromAccountId, accountId] },
+    ] : [
+      { sql: 'DELETE FROM friend_requests WHERE from_id = ? AND to_id = ?', args: [fromAccountId, accountId] },
+      { sql: 'SELECT (SELECT COUNT(*) FROM friend_requests WHERE from_id = ? AND to_id = ?)', args: [fromAccountId, accountId] },
+    ];
+    const verify = (results) => {
+      const bad = results.find(r => !r || !r.ok);
+      if (bad) return { action: 'rollback', outcome: 'failed', why: 'step-error' };
+      const row = results[results.length - 1].rows[0] || [];
+      if (accept) return row[0] === 1 && row[1] === 0 ? { action: 'commit', classification: 'friend-accepted' } : { action: 'rollback', outcome: 'failed', why: 'verify-counts' };
+      return row[0] === 0 ? { action: 'commit', classification: 'friend-declined' } : { action: 'rollback', outcome: 'failed', why: 'verify-counts' };
+    };
+    const res = await runTransaction(steps, verify);
+    if (res.outcome === 'committed') return { ok: true };
+    if (res.outcome === 'unknown') return { ok: false, category: 'unknown' };
+    return { ok: false, category: 'unavailable' };
+  }
+
+  async function removeFriend(accountId, friendAccountId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    try {
+      await exec('DELETE FROM friends WHERE account_id = ? AND friend_id = ?', [accountId, friendAccountId]);
+      await exec('DELETE FROM friends WHERE account_id = ? AND friend_id = ?', [friendAccountId, accountId]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    return { ok: true };
+  }
+
+  async function listFriends(accountId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    let fr, inc, out;
+    try {
+      fr = await exec('SELECT a.id, a.player_code, a.name, st.equipped_title FROM friends f JOIN accounts a ON a.id = f.friend_id LEFT JOIN account_settings st ON st.account_id = a.id WHERE f.account_id = ? ORDER BY a.name', [accountId]);
+      inc = await exec('SELECT a.id, a.player_code, a.name, st.equipped_title FROM friend_requests r JOIN accounts a ON a.id = r.from_id LEFT JOIN account_settings st ON st.account_id = a.id WHERE r.to_id = ? ORDER BY r.created_at', [accountId]);
+      out = await exec('SELECT a.id, a.player_code, a.name, st.equipped_title FROM friend_requests r JOIN accounts a ON a.id = r.to_id LEFT JOIN account_settings st ON st.account_id = a.id WHERE r.from_id = ? ORDER BY r.created_at', [accountId]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    const pub = row => ({ accountId: row[0], player_code: row[1], name: row[2], title: sanitizeTitle(row[3]) });
+    return { ok: true, friends: fr.rows.map(pub), incoming: inc.rows.map(pub), outgoing: out.rows.map(pub) };
+  }
+
   async function ensureSchema() {
     const requests = SCHEMA.map(sql => execRequest(sql));
     requests.push({ type: 'close' });
@@ -1166,7 +1290,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the three operations below (A2), so callers can
   // never compose their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, normalizeCode };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -1191,6 +1315,11 @@ module.exports = {
   listTitles: (accountId, opts) => defaultDb.listTitles(accountId, opts),
   equipTitle: (accountId, titleId, opts) => defaultDb.equipTitle(accountId, titleId, opts),
   recordWinStats: (accountId, delta) => defaultDb.recordWinStats(accountId, delta),
+  findAccountByPlayerCode: (code) => defaultDb.findAccountByPlayerCode(code),
+  sendFriendRequest: (fromId, code) => defaultDb.sendFriendRequest(fromId, code),
+  respondFriendRequest: (accountId, fromId, accept) => defaultDb.respondFriendRequest(accountId, fromId, accept),
+  removeFriend: (accountId, friendId) => defaultDb.removeFriend(accountId, friendId),
+  listFriends: (accountId) => defaultDb.listFriends(accountId),
   normalizeCode: (raw) => defaultDb.normalizeCode(raw),
   PERK_CATALOG,
   TITLE_CATALOG,
