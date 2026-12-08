@@ -124,16 +124,17 @@ body.nexusSlashHit > main {
   z-index:2;
 }
 #winOverlay .woHand.nexusHandObscured {
-  opacity:0 !important;
+  opacity:.38 !important;
+  filter:brightness(.82) saturate(.72) blur(.65px);
 }
 #winOverlay .woHand.nexusHandRevealed {
   transform-origin:center;
-  animation:nexusHandReveal 480ms cubic-bezier(.14,.85,.24,1) both;
+  animation:nexusHandReveal 430ms cubic-bezier(.14,.85,.24,1) both;
 }
 @keyframes nexusHandReveal {
-  0% { opacity:0; transform:translateY(9px) scale(.94); filter:brightness(2.2) blur(3px); }
-  54% { opacity:1; transform:translateY(-2px) scale(1.045); filter:brightness(1.65) blur(0); }
-  78% { transform:translateY(1px) scale(.99); filter:brightness(1.15); }
+  0% { opacity:.38; transform:translateY(2px) scale(.985); filter:brightness(.82) saturate(.72) blur(.65px); }
+  48% { opacity:1; transform:translateY(-3px) scale(1.035); filter:brightness(1.45) saturate(1.08) blur(0); }
+  72% { transform:translateY(1px) scale(.99); filter:brightness(1.12); }
   100% { opacity:1; transform:translateY(0) scale(1); filter:none; }
 }
 @media (prefers-reduced-motion:reduce) {
