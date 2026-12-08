@@ -32,4 +32,4 @@
   pointer-events: none;
 }
 #winOverlay.hasNexusCanvasVFX .woFx,
-#winOverlay.hasNexusRonVFX .woDeco { opacity: .35; }
+#winOverlay.hasNexusCanvasVFX .woDeco { opacity: .35; }
