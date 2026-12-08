@@ -7,7 +7,7 @@
 
   const effects = [
     ['ron_lightning','RON','雷'],
-    ['ron_dragon','RON','ドラゴン'],
+    ['ron_dragon','RON','一閃'],
     ['ron_meteor','RON','メテオ'],
     ['ron_sakura','RON','桜'],
     ['ron_wave','RON','波'],
