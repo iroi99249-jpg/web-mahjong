@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>NEXUS MAHJONG - オンライン対戦</title>
+<title>麻雀</title>
 <style>
   /* ---- NEXUSテーマ：ダークグリーン × 水色(#55D6F5) × ブルー × シルバー ---- */
   * { box-sizing: border-box; }
@@ -133,7 +133,7 @@
   .helpBtn { position:absolute; top:calc(10px + env(safe-area-inset-top)); right:12px; min-height:44px; display:flex; align-items:center; gap:6px; padding:8px 14px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; font-size:14px; box-shadow:0 0 10px rgba(85,214,245,.15); transition:transform .08s ease; }
   .helpBtn:active { transform:scale(.95); }
   .hudCenter { position:absolute; left:0; right:0; top:29%; text-align:center; pointer-events:none; padding:0 16px; }
-  .menuLogo { font-size:clamp(38px, 11.5vw, 66px); font-weight:bold; letter-spacing:4px; margin:0; color:#eef7f9; text-shadow:0 0 22px rgba(85,214,245,.35), 0 2px 0 rgba(0,0,0,.4); }
+  .menuLogo { font-size:clamp(76px, 26vw, 128px); font-weight:bold; letter-spacing:4px; margin:0; color:#eef7f9; text-shadow:0 0 22px rgba(85,214,245,.35), 0 2px 0 rgba(0,0,0,.4); }
   .menuLogo .accent { background:linear-gradient(180deg, #a5ecff, #55D6F5 55%, #2b8fd9); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .menuTagline { margin-top:8px; font-size:14px; letter-spacing:6px; color:rgba(215,243,251,.65); }
   .hudActions { position:absolute; right:14px; bottom:calc(18px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; align-items:flex-end; gap:12px; }
@@ -207,7 +207,7 @@
 
 </head>
 <body>
-<header><h1>NEXUS <span class="accent">MAHJONG</span></h1><span id="roomInfo"></span></header>
+<header><h1>麻雀</h1><span id="roomInfo"></span></header>
 <main>
   <!-- ホーム -->
   <section id="homeView">
@@ -236,14 +236,14 @@
         <span>遊び方</span>
       </button>
       <div class="hudCenter">
-        <div class="menuLogo">NEXUS <span class="accent">MAHJONG</span></div>
-        <div class="menuTagline">オンライン対戦麻雀</div>
+        <div class="menuLogo">麻雀</div>
+        <div class="menuTagline">オンライン対戦</div>
       </div>
       <div class="hudActions">
         <button class="joinBtn2" onclick="showHomePanel('join')">部屋に入る<span>部屋コードで参加</span></button>
         <button class="createBtn2" onclick="showHomePanel('create')">部屋を作る<span>友達を招待して対局</span></button>
       </div>
-      <div class="hudVersion">NEXUS MAHJONG</div>
+      <div class="hudVersion">麻雀</div>
     </div>
     <div id="panelCreate" style="display:none">
       <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
