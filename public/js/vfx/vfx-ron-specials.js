@@ -53,16 +53,91 @@
     c.clearRect(0,0,w,h); c.save(); c.globalCompositeOperation='lighter';
     const fade=Math.min(1,t/250)*Math.min(1,(DURATION-t)/650);
     if (id==='ron_dragon') {
-      // A fiery serpentine dragon silhouette: coiling luminous body and a moving head.
-      const phase=t/700;
-      for(let k=0;k<3;k++){
+      // Readable eastern dragon: curled body, horned head, whiskers, eye and dorsal spines.
+      const unit=Math.min(w,h)*.88, bob=Math.sin(t*.0035)*.012;
+      glow(c,cx,cy,unit*.48,'rgb(255,105,35)',.14*fade);
+      c.save();c.translate(cx,cy);c.scale(unit,unit);
+      c.lineCap='round';c.lineJoin='round';
+
+      const bodyPath=()=>{
         c.beginPath();
-        for(let i=0;i<=90;i++){const q=i/90*Math.PI*2, rr=Math.min(w,h)*(.12+k*.055)+Math.sin(q*3+phase+k)*18; const x=cx+Math.cos(q+phase*.22)*rr*1.45, y=cy+Math.sin(q+phase*.22)*rr*.72; if(!i)c.moveTo(x,y);else c.lineTo(x,y);}
-        c.strokeStyle=p[k]; c.globalAlpha=fade*(.5-k*.1); c.lineWidth=12-k*3; c.shadowColor=p[k]; c.shadowBlur=24; c.stroke();
+        c.moveTo(-.43,.29);
+        c.bezierCurveTo(-.31,.13,-.40,-.17,-.20,-.28);
+        c.bezierCurveTo(-.035,-.38,.20,-.29,.145,-.115);
+        c.bezierCurveTo(.112,-.025,-.045,.015,-.065,-.105);
+        c.bezierCurveTo(-.082,-.205,.075,-.265,.205,-.205);
+      };
+      // Tail-to-neck body, with a hot inner highlight and warm gold rim.
+      bodyPath();c.strokeStyle='#8c241d';c.globalAlpha=fade*.72;c.lineWidth=.125;c.shadowColor=p[0];c.shadowBlur=25;c.stroke();
+      bodyPath();c.strokeStyle='#f34b2e';c.globalAlpha=fade*.96;c.lineWidth=.082;c.shadowColor='#ff6a35';c.shadowBlur=13;c.stroke();
+      bodyPath();c.strokeStyle='#ffc36a';c.globalAlpha=fade*.72;c.lineWidth=.018;c.shadowBlur=5;c.stroke();
+
+      // Distinct triangular dorsal spines along the outer curve.
+      const spines=[[-.35,.12],[-.34,-.015],[-.285,-.15],[-.19,-.255],[-.075,-.31],[.045,-.30],[.12,-.245]];
+      c.globalAlpha=fade*.95;c.fillStyle='#ffb34f';c.strokeStyle='#7d281e';c.lineWidth=.009;
+      for(let i=0;i<spines.length;i++){
+        const [x,y]=spines[i],sz=.035+(i%2)*.008;
+        c.beginPath();c.moveTo(x-.022,y+.025);c.quadraticCurveTo(x-.01,y-sz*.45,x+.006,y-sz*1.55);c.quadraticCurveTo(x+.025,y-sz*.45,x+.035,y+.018);c.closePath();c.fill();c.stroke();
       }
-      const hx=cx+Math.cos(phase*.22)*Math.min(w,h)*.28, hy=cy+Math.sin(phase*.22)*Math.min(w,h)*.15;
-      glow(c,hx,hy,55,'rgb(255,120,45)',.38*fade);
-      c.fillStyle='#fff0bf'; c.beginPath(); c.arc(hx,hy,9,0,Math.PI*2); c.fill();
+
+      // Forked tail tip.
+      c.globalAlpha=fade;c.fillStyle='#f45a32';c.strokeStyle='#ffc36a';c.lineWidth=.012;
+      c.beginPath();c.moveTo(-.43,.29);c.quadraticCurveTo(-.49,.25,-.50,.17);c.quadraticCurveTo(-.455,.205,-.415,.245);c.quadraticCurveTo(-.47,.30,-.49,.37);c.quadraticCurveTo(-.435,.34,-.40,.30);c.closePath();c.fill();c.stroke();
+
+      // Horned dragon head facing right.
+      c.save();c.translate(.205,-.205+bob);
+      const head=c.createLinearGradient(-.08,-.18,.17,.08);
+      head.addColorStop(0,'#ffb24d');head.addColorStop(.48,'#f45132');head.addColorStop(1,'#a92325');
+      c.globalAlpha=fade;c.fillStyle=head;c.strokeStyle='#ffd27a';c.lineWidth=.012;c.shadowColor='#ff6338';c.shadowBlur=18;
+      c.beginPath();
+      c.moveTo(-.085,-.035);
+      c.quadraticCurveTo(-.105,-.115,-.025,-.155);
+      c.quadraticCurveTo(.045,-.19,.105,-.145);
+      c.lineTo(.155,-.105);
+      c.lineTo(.215,-.075);
+      c.quadraticCurveTo(.245,-.055,.205,-.025);
+      c.lineTo(.135,-.012);
+      c.quadraticCurveTo(.095,.055,.02,.045);
+      c.quadraticCurveTo(-.065,.035,-.085,-.035);
+      c.closePath();c.fill();c.stroke();
+
+      // Lower jaw and pointed chin.
+      c.beginPath();c.moveTo(.015,.005);c.quadraticCurveTo(.105,.085,.205,.012);c.quadraticCurveTo(.145,.105,.055,.075);c.quadraticCurveTo(.005,.055,.015,.005);c.fillStyle='#b82d29';c.fill();c.stroke();
+
+      // Two swept antler-like horns.
+      c.beginPath();c.moveTo(-.045,-.135);c.quadraticCurveTo(-.115,-.22,-.085,-.30);c.quadraticCurveTo(-.065,-.235,.005,-.17);c.moveTo(.035,-.16);c.quadraticCurveTo(.075,-.265,.155,-.285);c.quadraticCurveTo(.115,-.205,.105,-.135);
+      c.strokeStyle='#ffd27a';c.lineWidth=.022;c.shadowBlur=10;c.stroke();
+
+      // Bright eye with a narrow pupil.
+      c.shadowColor='#fff1a8';c.shadowBlur=12;c.fillStyle='#fff3ad';c.beginPath();c.ellipse(.105,-.105,.027,.021,-.2,0,Math.PI*2);c.fill();
+      c.fillStyle='#35131a';c.beginPath();c.ellipse(.112,-.105,.007,.019,0,0,Math.PI*2);c.fill();
+
+      // Nostrils, teeth and long whiskers make the muzzle readable.
+      c.fillStyle='#ffe2a0';c.beginPath();c.arc(.19,-.061,.009,0,Math.PI*2);c.arc(.165,-.045,.006,0,Math.PI*2);c.fill();
+      c.strokeStyle='#fff0c1';c.lineWidth=.009;c.beginPath();c.moveTo(.14,.004);c.lineTo(.155,.028);c.lineTo(.17,.005);c.stroke();
+      c.strokeStyle='#ffd27a';c.lineWidth=.009;c.beginPath();
+      c.moveTo(.19,-.055);c.bezierCurveTo(.29,-.12,.36,-.10,.42,-.16);
+      c.moveTo(.19,-.035);c.bezierCurveTo(.29,.035,.36,.10,.43,.075);
+      c.stroke();
+
+      // Small mane behind the horns.
+      c.fillStyle='#ff9a42';c.beginPath();c.moveTo(-.055,-.12);c.lineTo(-.16,-.20);c.lineTo(-.12,-.095);c.lineTo(-.19,-.06);c.lineTo(-.07,-.045);c.closePath();c.fill();
+      c.restore();
+
+      // Scale glints on the visible body.
+      c.globalAlpha=fade*.62;c.strokeStyle='#ffd17a';c.lineWidth=.006;
+      for(let i=0;i<9;i++){
+        const x=-.29+i*.045,y=-.12+Math.sin(i*.48)*.11;
+        c.beginPath();c.arc(x,y,.023,.15,Math.PI*.92);c.stroke();
+      }
+      // Floating embers follow the dragon's coil.
+      c.globalAlpha=fade*.8;
+      for(let i=0;i<18;i++){
+        const a=i*2.399+t*.00035,rr=.22+(i%5)*.035;
+        c.fillStyle=i%3===0?'#fff0af':p[i%3];
+        c.beginPath();c.arc(Math.cos(a)*rr,Math.sin(a)*rr*.72, .006+(i%3)*.002,0,Math.PI*2);c.fill();
+      }
+      c.restore();
     } else if (id==='ron_meteor') {
       for(let i=0;i<4;i++){const start=500+i*430, q=Math.max(0,Math.min(1,(t-start)/620)); if(q<=0||q>=1)continue;
         const x=w*(.18+i*.21)+(i%2?1:-1)*q*w*.25, y=-40+q*(h*.62);
