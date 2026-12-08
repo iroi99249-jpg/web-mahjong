@@ -50,8 +50,14 @@
   }
   function measureHandTarget(overlay,el) {
     if(!overlay||!el)return null;
-    const r=el.getBoundingClientRect(),o=overlay.getBoundingClientRect();
-    return {el,x:r.left-o.left+r.width*.5,y:r.top-o.top+r.height*.5,w:r.width,h:r.height};
+    const o=overlay.getBoundingClientRect();
+    const tiles=Array.from(el.querySelectorAll('.tile'));
+    const rects=tiles.map(tile=>tile.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+    const r=rects.length?{
+      left:Math.min(...rects.map(x=>x.left)),right:Math.max(...rects.map(x=>x.right)),
+      top:Math.min(...rects.map(x=>x.top)),bottom:Math.max(...rects.map(x=>x.bottom))
+    }:el.getBoundingClientRect();
+    return {x:(r.left+r.right)*.5-o.left,y:(r.top+r.bottom)*.5-o.top,w:r.right-r.left,h:r.bottom-r.top};
   }
   function refreshHandTarget(s) {
     if(s.handEl)s.handTarget=measureHandTarget(s.overlay,s.handEl);
@@ -140,76 +146,87 @@
       ring(0,520,.72,1);
       ring(80,640,.38,.78);
 
-      // Draw one glass pane over the complete horizontal hand row.
-      // The real HTML tiles are hidden underneath and appear together as the glass clears.
-      if(s.handEl&&t>=120&&t<1240){
+      // A neat, rounded glass pane wraps only the visible tiles (not the full hand container).
+      if(s.handEl&&t>=120&&t<1180){
         const tileW=Math.max(28,target.w),tileH=Math.max(38,target.h);
-        const padX=Math.max(10,Math.min(22,tileH*.34)),padY=Math.max(9,tileH*.22);
+        const padX=Math.max(7,Math.min(12,tileH*.22)),padY=Math.max(6,tileH*.16);
         const rw=tileW+padX*2,rh=tileH+padY*2;
-        const rx=hitX-rw*.5,ry=hitY-rh*.5;
-        const crackQ=clamp((t-(impactAt-95))/210);
-        const after=clamp((t-impactAt-30)/490);
-        const paneAlpha=(1-after)*fade;
+        const rx=hitX-rw*.5,ry=hitY-rh*.5,rad=Math.min(9,rh*.18);
+        const crackQ=clamp((t-(impactAt-82))/185);
+        const paneFade=clamp(1-(t-impactAt-40)/430);
+        const paneAlpha=fade*paneFade;
+
         c.save();c.globalCompositeOperation='source-over';
-        // Smoky glass surface, subtle bevel and a narrow gold rim.
-        c.globalAlpha=paneAlpha*.94;
-        const pane=c.createLinearGradient(rx,ry,rx+rw,ry+rh);
-        pane.addColorStop(0,'rgba(210,231,239,.34)');
-        pane.addColorStop(.42,'rgba(30,51,66,.78)');
-        pane.addColorStop(1,'rgba(211,183,128,.38)');
-        c.fillStyle=pane;c.fillRect(rx,ry,rw,rh);
-        c.strokeStyle='rgba(255,245,218,.94)';c.lineWidth=1.5;
-        c.shadowColor='#fff0c8';c.shadowBlur=12;
-        c.strokeRect(rx+.75,ry+.75,rw-1.5,rh-1.5);
+        // Thin translucent glass lets the actual tile faces remain visible beneath it.
+        c.beginPath();
+        c.moveTo(rx+rad,ry);c.lineTo(rx+rw-rad,ry);c.quadraticCurveTo(rx+rw,ry,rx+rw,ry+rad);
+        c.lineTo(rx+rw,ry+rh-rad);c.quadraticCurveTo(rx+rw,ry+rh,rx+rw-rad,ry+rh);
+        c.lineTo(rx+rad,ry+rh);c.quadraticCurveTo(rx,ry+rh,rx,ry+rh-rad);
+        c.lineTo(rx,ry+rad);c.quadraticCurveTo(rx,ry,rx+rad,ry);c.closePath();
+        const glass=c.createLinearGradient(rx,ry,rx+rw,ry+rh);
+        glass.addColorStop(0,'rgba(220,239,245,.15)');
+        glass.addColorStop(.48,'rgba(95,124,143,.20)');
+        glass.addColorStop(1,'rgba(237,211,163,.13)');
+        c.globalAlpha=paneAlpha;c.fillStyle=glass;c.fill();
+        c.strokeStyle='rgba(255,247,226,.72)';c.lineWidth=1.1;
+        c.shadowColor='rgba(255,236,195,.45)';c.shadowBlur=7;c.stroke();
         c.shadowBlur=0;
-        // Sharp diagonal cut through the tile, matching the screen-wide slash direction.
-        c.save();c.beginPath();c.rect(rx,ry,rw,rh);c.clip();
-        c.globalAlpha=paneAlpha*(.6+crackQ*.4);
-        c.strokeStyle='#fffdf2';c.lineWidth=2.6;c.shadowColor='#ffffff';c.shadowBlur=12;
-        c.beginPath();c.moveTo(rx-4,ry+rh+4);c.lineTo(rx+rw+4,ry-4);c.stroke();
-        // Crack branches travel across the whole hand row, not just one winning tile.
-        for(let i=0;i<23;i++){
-          const u=.025+i*.043;
-          const ox=rx+rw*u,oy=ry+rh*(1-u);
-          for(let side=0;side<2;side++){
-            const sign=side?1:-1;
-            const reach=(.18+(i%4)*.09)*Math.max(rw,rh);
-            const ex=ox+sign*reach*(.48+Math.sin(i*2.3)*.08);
-            const ey=oy-sign*reach*(.54+Math.cos(i*1.7)*.07);
-            c.globalAlpha=paneAlpha*(.72+(i%3)*.08)*clamp(crackQ*1.8);
-            c.strokeStyle=i%4===0?'#ffffff':'rgba(255,239,204,.96)';
-            c.lineWidth=i%4===0?1.8:1;
-            c.beginPath();c.moveTo(ox,oy);
-            c.lineTo(ox+(ex-ox)*.48+Math.sin(i*8.1)*3,oy+(ey-oy)*.52);
-            c.lineTo(ex,ey);c.stroke();
-            // Short secondary branches make the glass look fractured, not scratched.
-            c.globalAlpha*=.72;c.lineWidth=.7;
-            c.beginPath();c.moveTo(ox+(ex-ox)*.55,oy+(ey-oy)*.55);
-            c.lineTo(ox+(ex-ox)*.68+sign*5,oy+(ey-oy)*.78-5);c.stroke();
-          }
-        }
-        // Small star fractures at the ends and along the hand-row edges.
+
+        // Confine every fracture and shard to the rounded glass pane.
+        c.save();
+        c.beginPath();
+        c.moveTo(rx+rad,ry);c.lineTo(rx+rw-rad,ry);c.quadraticCurveTo(rx+rw,ry,rx+rw,ry+rad);
+        c.lineTo(rx+rw,ry+rh-rad);c.quadraticCurveTo(rx+rw,ry+rh,rx+rw-rad,ry+rh);
+        c.lineTo(rx+rad,ry+rh);c.quadraticCurveTo(rx,ry+rh,rx,ry+rh-rad);
+        c.lineTo(rx,ry+rad);c.quadraticCurveTo(rx,ry,rx+rad,ry);c.closePath();c.clip();
+
+        // Main bottom-left to top-right cut.
+        const x0=rx+3,y0=ry+rh-3,x1=rx+rw-3,y1=ry+3;
+        const seamProgress=clamp((t-(impactAt-95))/150);
+        c.globalAlpha=paneAlpha*(.45+crackQ*.5);
+        c.strokeStyle='#fffdf3';c.lineWidth=1.8;c.shadowColor='#ffffff';c.shadowBlur=7;
+        c.beginPath();c.moveTo(x0,y0);c.lineTo(x0+(x1-x0)*seamProgress,y0+(y1-y0)*seamProgress);c.stroke();
+
+        // Eight deliberate Y-shaped fractures distributed along the seam.
         for(let i=0;i<8;i++){
-          const x=rx+(i%4)*(rw/3),y=ry+(i<4?2:rh-2);
-          c.globalAlpha=paneAlpha*.8*crackQ;c.beginPath();c.arc(x,y,2.2,0,Math.PI*2);c.fillStyle='#ffffff';c.fill();
+          const u=.09+i*.117,ox=x0+(x1-x0)*u,oy=y0+(y1-y0)*u;
+          const side=i%2?1:-1;
+          const reach=Math.min(rh*.78,rw*.075)*(1+(i%3)*.18)*crackQ;
+          const bend=(i%2?1:-1)*Math.min(5,rh*.12);
+          c.globalAlpha=paneAlpha*(.68+(i%3)*.08)*crackQ;
+          c.strokeStyle=(i===3||i===4)?'#ffffff':'rgba(255,243,216,.94)';
+          c.lineWidth=(i===3||i===4)?1.65:1.05;c.shadowBlur=5;
+          c.beginPath();c.moveTo(ox,oy);
+          c.lineTo(ox+side*reach*.48+bend,oy-side*reach*.48);
+          c.lineTo(ox+side*reach,oy-side*reach*.82);c.stroke();
+          c.globalAlpha*=.72;c.lineWidth=.72;
+          c.beginPath();c.moveTo(ox+side*reach*.48+bend,oy-side*reach*.48);
+          c.lineTo(ox+side*reach*.28+bend*1.5,oy-side*reach*.76);c.stroke();
+        }
+
+        // Compact impact star around the center tiles.
+        const starX=rx+rw*.53,starY=ry+rh*.47,starFade=clamp((t-impactAt+35)/95);
+        c.globalAlpha=paneAlpha*starFade*.95;c.strokeStyle='#fffefa';c.lineWidth=1.2;c.shadowBlur=10;
+        for(let i=0;i<6;i++){
+          const ang=i*Math.PI/3,reach=Math.min(rh*.42,13);
+          c.beginPath();c.moveTo(starX-Math.cos(ang)*reach*.25,starY-Math.sin(ang)*reach*.25);
+          c.lineTo(starX+Math.cos(ang)*reach,starY+Math.sin(ang)*reach);c.stroke();
         }
         c.restore();
 
-        // Glass pieces peel away across the full tile row; the actual hand appears beneath them.
-        const shardQ=clamp((t-impactAt-35)/470);
+        // A handful of small shards lift off the hand row without filling the whole screen.
+        const shardQ=clamp((t-impactAt-24)/350);
         if(shardQ>0){
-          const shards=Array.from({length:16},(_,i)=>({u:(i*.61803398875)%1,v:.18+((i*7)%7)*.105,a:i*Math.PI*2/16,r:.48+(i%4)*.12}));
-          for(let i=0;i<shards.length;i++){
-            const sh=shards[i],dist=shardQ*Math.max(rw,rh)*sh.r*.62;
-            const x=rx+rw*sh.u+Math.cos(sh.a)*dist,y=ry+rh*sh.v+Math.sin(sh.a)*dist;
-            const sz=Math.max(5,Math.min(rh,rw/10)*(.3+(i%3)*.16));
-            c.save();c.translate(x,y);c.rotate(sh.a+shardQ*(i%2?1.2:-1.1));
-            c.globalAlpha=fade*(1-shardQ)*.62;
-            c.fillStyle=i%2?'rgba(202,231,241,.32)':'rgba(255,231,188,.28)';
-            c.strokeStyle='rgba(255,250,232,.92)';c.lineWidth=1;
-            c.beginPath();c.moveTo(-sz,-sz*.45);c.lineTo(sz*1.4,-sz*.1);
-            c.lineTo(sz*.25,sz*1.3);c.closePath();c.fill();c.stroke();
-            c.restore();
+          for(let i=0;i<7;i++){
+            const u=.12+i*.125;
+            const x=rx+rw*u+(i%2?1:-1)*shardQ*(7+(i%3)*5);
+            const y=ry+rh*(i%2?.28:.72)-shardQ*(8+(i%4)*5);
+            const size=3.5+(i%3)*1.5;
+            c.save();c.translate(x,y);c.rotate((i-3)*.24+shardQ*(i%2?-.8:.8));
+            c.globalAlpha=paneAlpha*(1-shardQ)*.52;
+            c.fillStyle='rgba(232,241,242,.20)';c.strokeStyle='rgba(255,250,231,.8)';c.lineWidth=.8;
+            c.beginPath();c.moveTo(-size,-size*.45);c.lineTo(size*1.2,-size*.1);
+            c.lineTo(size*.12,size*1.1);c.closePath();c.fill();c.stroke();c.restore();
           }
         }
         c.restore();
