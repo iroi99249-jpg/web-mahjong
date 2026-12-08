@@ -337,7 +337,7 @@
           <div id="setPageControl" style="display:none">
             <div class="setRow"><span>打牌の確認（誤タップ防止）</span><span class="setOpts"><button id="setConfOn" onclick="setSetting('confirmDiscard', true)">オン</button><button id="setConfOff" onclick="setSetting('confirmDiscard', false)">オフ</button></span></div>
             <p class="muted">オンにすると、牌を1回タップで選んで、もう1回タップで打つようになります。</p>
-            <p class="muted">手牌を上へスワイプしても捨てられます（確認がオンのときは、スワイプでもまず選択になります）。</p>
+            <p class="muted">手牌をドラッグして大きく動かして離しても捨てられます（確認がオンのときは、ドラッグでもまず選択になります）。</p>
           </div>
         </div>
       </div>
@@ -1298,12 +1298,14 @@ async function discard(tileId){
   catch(e){ playSfx('error'); alert(e.message); riichiArmed = false; }
 }
 function armRiichi(){ riichiArmed = true; render(); }
-// Swipe-up to discard. The tile follows the finger; releasing at or past
-// SWIPE_MIN_DY (and mostly vertical) discards through the same discard()
-// path as a tap, so the riichi lock and the confirm-discard setting apply
-// unchanged. Any drag past a few px suppresses the click that follows the
-// release, so a cancelled swipe can never turn into a tap discard.
-const SWIPE_MIN_DY = 56;
+// Free-drag to discard. The tile sticks to the finger in every direction;
+// releasing after dragging at least SWIPE_MIN_DIST px discards through the
+// same discard() path as a tap, so the riichi lock and the confirm-discard
+// setting apply unchanged. The distance threshold plus the ready highlight
+// are the anti-mistake guards, and any drag past a few px suppresses the
+// click that follows the release, so a cancelled drag can never turn into
+// a tap discard.
+const SWIPE_MIN_DIST = 60;
 let swipeDrag = null; // { tid, pointerId, startX, startY, el }
 let swipeSuppressClickUntil = 0;
 function swipeTileFromEvent(e){
@@ -1317,13 +1319,15 @@ function onSwipeDown(e){
   if (!btn) return;
   swipeDrag = { tid: Number(btn.dataset.tid), pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, el: btn };
 }
+function swipeDist(dx, dy){ return Math.hypot(dx, dy); }
 function onSwipeMove(e){
   if (!swipeDrag || e.pointerId !== swipeDrag.pointerId) return;
   const dy = e.clientY - swipeDrag.startY, dx = e.clientX - swipeDrag.startX;
   if (Math.abs(dy) > 10 || Math.abs(dx) > 10) swipeSuppressClickUntil = Date.now() + 350;
-  swipeDrag.el.style.transform = `translateY(${Math.min(0, Math.max(dy, -84))}px)`;
+  const cx = Math.max(-120, Math.min(dx, 120)), cy = Math.max(-140, Math.min(dy, 70));
+  swipeDrag.el.style.transform = `translate(${cx}px, ${cy}px)`;
   swipeDrag.el.classList.add('dragging');
-  swipeDrag.el.classList.toggle('swipeReady', dy <= -SWIPE_MIN_DY && Math.abs(dy) > Math.abs(dx) * 1.2);
+  swipeDrag.el.classList.toggle('swipeReady', swipeDist(dx, dy) >= SWIPE_MIN_DIST);
 }
 function swipeDragEnd(commit, e){
   if (!swipeDrag || (e && e.pointerId !== swipeDrag.pointerId)) return;
@@ -1332,7 +1336,7 @@ function swipeDragEnd(commit, e){
   drag.el.classList.remove('dragging'); drag.el.classList.remove('swipeReady');
   if (!commit || !e) return;
   const dy = e.clientY - drag.startY, dx = e.clientX - drag.startX;
-  if (dy <= -SWIPE_MIN_DY && Math.abs(dy) > Math.abs(dx) * 1.2) discard(drag.tid);
+  if (swipeDist(dx, dy) >= SWIPE_MIN_DIST) discard(drag.tid);
 }
 if (document.addEventListener) {
   document.addEventListener('pointerdown', onSwipeDown);
