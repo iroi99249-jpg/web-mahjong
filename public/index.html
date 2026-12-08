@@ -229,8 +229,8 @@
   #winOverlay[data-fx="ron_lightning"] .woTitle { color:#fff7ae; text-shadow:0 0 26px rgba(255,235,90,.95), 0 0 70px rgba(255,200,30,.6); }
   #winOverlay[data-fx="ron_lightning"] .woDeco { background:radial-gradient(circle, rgba(255,240,130,.34) 0%, rgba(255,220,60,.12) 45%, transparent 70%); }
   .woParticle.bolt { width:10px; height:16px; border-radius:0; clip-path:polygon(58% 0, 100% 0, 68% 40%, 100% 40%, 32% 100%, 46% 60%, 12% 60%); }
-  #winOverlay[data-fx="ron_dragon"] .woTitle { color:#ffd9a8; text-shadow:0 0 26px rgba(255,110,50,.9), 0 0 70px rgba(230,60,30,.55); }
-  #winOverlay[data-fx="ron_dragon"] .woDeco { border:3px solid rgba(255,130,60,.55); border-radius:50%; box-shadow:0 0 34px rgba(255,90,40,.45), inset 0 0 34px rgba(255,90,40,.3); animation:woDecoPulse 1.6s ease-in-out infinite; }
+  #winOverlay[data-fx="ron_dragon"] .woTitle { color:#fff1c4; text-shadow:0 0 18px rgba(255,235,180,.95), 0 0 52px rgba(225,174,82,.78); }
+  #winOverlay[data-fx="ron_dragon"] .woDeco { border:1px solid rgba(255,225,160,.55); border-radius:50%; box-shadow:0 0 38px rgba(255,220,150,.32), inset 0 0 28px rgba(255,240,205,.18); animation:woDecoPulse .9s ease-out infinite; }
   .woParticle.ember { border-radius:50% 50% 50% 4px; }
   #winOverlay[data-fx="tsumo_moon"] .woTitle { color:#eef3ff; text-shadow:0 0 26px rgba(190,205,255,.95), 0 0 70px rgba(140,160,255,.5); }
   #winOverlay[data-fx="tsumo_moon"] .woDeco { border-radius:50%; box-shadow:34px 10px 0 0 rgba(225,233,255,.8); transform:rotate(-24deg); width:120px; height:120px; margin-left:-60px; top:64px; }
@@ -242,12 +242,12 @@
   @keyframes woDecoSpin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
   /* ---- 特別演出の強化: 背景の気配・フラッシュ・固有ステージ ---- */
   #winOverlay[data-fx="ron_lightning"] { background:radial-gradient(ellipse at 50% 42%, rgba(84,72,10,.9), rgba(2,10,6,.94) 78%); }
-  #winOverlay[data-fx="ron_dragon"] { background:radial-gradient(ellipse at 50% 42%, rgba(96,32,8,.9), rgba(2,10,6,.94) 78%); }
+  #winOverlay[data-fx="ron_dragon"] { background:radial-gradient(ellipse at 50% 48%, rgba(48,42,31,.94), rgba(3,6,12,.98) 76%); }
   #winOverlay[data-fx="tsumo_moon"] { background:radial-gradient(ellipse at 50% 42%, rgba(30,42,84,.9), rgba(2,8,16,.94) 78%); }
   #winOverlay[data-fx="tsumo_nexus"] { background:radial-gradient(ellipse at 50% 42%, rgba(14,52,72,.9), rgba(2,10,6,.94) 78%); }
   .woFlash { position:fixed; inset:0; pointer-events:none; opacity:0; background:radial-gradient(circle, rgba(255,224,140,.5) 0%, rgba(255,224,140,.12) 42%, transparent 72%); animation:woFlashAnim .38s ease-out; }
   #winOverlay[data-fx="ron_lightning"] .woFlash { background:radial-gradient(circle, rgba(255,246,170,.75) 0%, rgba(255,220,60,.22) 42%, transparent 72%); }
-  #winOverlay[data-fx="ron_dragon"] .woFlash { background:radial-gradient(circle, rgba(255,190,120,.7) 0%, rgba(255,110,50,.22) 42%, transparent 72%); }
+  #winOverlay[data-fx="ron_dragon"] .woFlash { background:linear-gradient(145deg, transparent 38%, rgba(255,245,210,.75) 49%, rgba(221,168,85,.28) 52%, transparent 64%); }
   #winOverlay[data-fx="tsumo_moon"] .woFlash { background:radial-gradient(circle, rgba(230,238,255,.65) 0%, rgba(160,180,255,.2) 42%, transparent 72%); }
   #winOverlay[data-fx="tsumo_nexus"] .woFlash { background:radial-gradient(circle, rgba(190,244,255,.7) 0%, rgba(85,214,245,.22) 42%, transparent 72%); }
   @keyframes woFlashAnim { 0% { opacity:1; } 100% { opacity:0; } }
@@ -397,6 +397,45 @@
 </style>
 <link rel="stylesheet" href="/css/vfx-lightning.css">
 
+<style>
+/* PR #2 preview-only VFX tester. The script is hostname-gated as a second barrier. */
+.nexusVfxTestTrigger{position:fixed;z-index:130;top:calc(12px + env(safe-area-inset-top));right:12px;padding:10px 13px;border:1px solid rgba(85,214,245,.8);border-radius:999px;background:rgba(4,28,34,.94);color:#dffaff;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.nexusVfxTestPanel{position:fixed;z-index:131;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:460px;margin:0 auto;padding:14px;border:1px solid rgba(85,214,245,.65);border-radius:16px;background:rgba(4,18,20,.97);color:#eaf6f8;box-shadow:0 12px 36px rgba(0,0,0,.65);max-height:72dvh;overflow:auto}
+.nexusVfxTestPanel[hidden]{display:none}
+.nexusVfxTestHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:17px}
+.nexusVfxTestClose,.nexusVfxTestStop{background:#203b3d;color:#eaf6f8;border:1px solid rgba(255,255,255,.25);padding:9px 12px;font-size:13px}
+.nexusVfxTestNote{margin:9px 0 12px;color:#a9c8ca;font-size:12px;line-height:1.5}
+.nexusVfxTestList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nexusVfxTestItem{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:46px;padding:9px 11px;border:1px solid rgba(85,214,245,.45);border-radius:9px;background:#102d2c;color:#eaf6f8;font-size:14px;text-align:left}
+.nexusVfxTestItem.tsumo{border-color:rgba(226,194,102,.55);background:#302a18}
+.nexusVfxTestItem small{font-size:10px;opacity:.72}
+.nexusVfxTestStop{width:100%;margin-top:10px;background:#3b2525;border-color:rgba(255,130,130,.5)}
+.nexusVfxTestHint{margin-top:14px;color:#d9f5fb;font-size:13px;text-shadow:0 1px 4px #000}
+@media(prefers-reduced-motion:reduce){.nexusVfxTestPanel *{animation:none!important;transition:none!important}}
+</style>
+<style>
+/* NEXUS SLASH hierarchy: a centered title, with Canvas owning the strike flash. */
+#winOverlay[data-fx="ron_dragon"] .woTitle{
+  position:fixed;
+  top:clamp(76px,12vh,126px);
+  left:12px;right:12px;
+  z-index:6;
+  margin:0 auto;
+  font-size:clamp(38px,10vw,56px);
+  line-height:1.04;letter-spacing:.12em;
+  color:#fff1c4;
+  text-shadow:0 0 16px rgba(255,235,180,.86),0 3px 12px rgba(0,0,0,.92);
+  pointer-events:none;
+}
+#winOverlay[data-fx="ron_dragon"] .woDeco,
+#winOverlay[data-fx="ron_dragon"] .woFlash{display:none!important}
+#winOverlay[data-fx="ron_dragon"] .nexusVfxTestHint{
+  position:relative;margin-top:12px;text-shadow:0 2px 6px #000;
+}
+@media (max-height:520px){
+  #winOverlay[data-fx="ron_dragon"] .woTitle{top:48px;font-size:clamp(30px,8vw,42px)}
+}
+</style>
 </head>
 <body>
 <header><h1>麻雀</h1><span id="roomInfo"></span></header>
@@ -708,6 +747,7 @@
 </main>
   <div id="winOverlay" class="woHidden" onclick="skipWinOverlay()"><div class="woCard" id="woCard"></div></div>
 <script src="/js/vfx/vfx-lightning.js"></script>
+<script src="/js/vfx/vfx-ron-specials.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let code = null, playerId = null, state = null, riichiArmed = false, timer = null;
@@ -860,7 +900,7 @@ async function copyTextToClipboard(text, msgEl) {
   }
   if (msgEl) setTimeout(() => { msgEl.textContent = ''; }, 2500);
 }
-const PERK_NAMES = { ron_lightning: 'ライトニング', ron_dragon: 'ドラゴン', ron_meteor: 'メテオ', ron_sakura: 'サクラ', ron_wave: 'ビッグウェーブ', ron_eclipse: 'エクリプス', tsumo_moon: 'ムーンライト', tsumo_nexus: 'ネクサス', tsumo_rainbow: 'レインボー', tsumo_flame: 'フレイム', tsumo_star: 'シューティングスター', tsumo_snow: 'スノー', tsumo_gold: 'ゴールデン', tsumo_forest: 'フォレスト' };
+const PERK_NAMES = { ron_lightning: 'ライトニング', ron_dragon: '一閃', ron_meteor: 'メテオ', ron_sakura: 'サクラ', ron_wave: 'ビッグウェーブ', ron_eclipse: 'エクリプス', tsumo_moon: 'ムーンライト', tsumo_nexus: 'ネクサス', tsumo_rainbow: 'レインボー', tsumo_flame: 'フレイム', tsumo_star: 'シューティングスター', tsumo_snow: 'スノー', tsumo_gold: 'ゴールデン', tsumo_forest: 'フォレスト' };
 let dropToastTimer = null;
 function showTicketToast(){
   const el = $('dropToast'); if (!el) return;
@@ -1476,7 +1516,7 @@ function startCountUp(target){
 // Unknown or missing ids fall back to the default presentation.
 const FX_VISUAL = {
   ron_lightning: { colors: ['#fff36b', '#ffe93d', '#ffffff'], shape: 'bolt' },
-  ron_dragon: { colors: ['#ff5a3d', '#ffb03d', '#ffd94d'], shape: 'ember' },
+  ron_dragon: { colors: ['#fff1c4', '#e8b85f', '#ffffff'], shape: 'slash' },
   ron_meteor: { colors: ['#ffc46b', '#ff8a3d', '#ffffff'], shape: 'meteor' },
   ron_sakura: { colors: ['#ffc2d9', '#ff8fb8', '#fff0f6'], shape: 'petal' },
   tsumo_moon: { colors: ['#dfe9ff', '#aebfff', '#ffffff'], shape: 'orb' },
@@ -1494,7 +1534,7 @@ const FX_VISUAL = {
 // rendered behind the win card content when a special effect plays.
 const FX_STAGE = {
   ron_lightning: '<span class="boltFx b1"></span><span class="boltFx b2"></span><span class="boltFx b3"></span>',
-  ron_dragon: '<span class="ringFx r1"></span><span class="ringFx r2"></span><span class="ringFx r3"></span>',
+  ron_dragon: '',
   ron_meteor: '<span class="meteorFx m1"></span><span class="meteorFx m2"></span><span class="meteorFx m3"></span>',
   ron_sakura: '<span class="sakuraFx s1"></span><span class="sakuraFx s2"></span><span class="sakuraFx s3"></span><span class="sakuraFx s4"></span><span class="sakuraFx s5"></span><span class="sakuraFx s6"></span>',
   tsumo_moon: '<span class="moonFx"></span>',
@@ -1520,27 +1560,39 @@ function showWinOverlay(g){
   const handTiles = (r.hand || []).map(t => tileHTML(t, false, r.winTile && t.id === r.winTile.id ? 'winTile' : '')).join('');
   const melds = winner.melds.map(m => `<span class="meld">${m.tiles.map(t => tileHTML(t)).join('')}</span>`).join('');
   const palette = fxv ? fxv.colors : ['#ffd94d', '#55D6F5', '#ffffff'];
-  const pCount = r.fx === 'ron_lightning' ? 0 : (fxv ? 44 : 26);
+  const pCount = (r.fx === 'ron_lightning' || r.fx === 'ron_dragon') ? 0 : (fxv ? 44 : 26);
   const particles = Array.from({ length: pCount }, (_, i) => {
     const a = (Math.PI * 2 * i) / pCount + Math.random() * 0.4, d = (fxv ? 110 : 90) + Math.random() * (fxv ? 170 : 130);
     const col = palette[i % palette.length];
     return `<span class="woParticle${fxv ? ' ' + fxv.shape : ''}" style="--dx:${(Math.cos(a) * d).toFixed(0)}px; --dy:${(Math.sin(a) * d).toFixed(0)}px; --dur:${(0.9 + Math.random() * 0.7).toFixed(2)}s; background:${col}"></span>`;
   }).join('');
   $('winOverlay').dataset.fx = fxv ? r.fx : '';
-  $('woCard').innerHTML = `<div class="woFlash"></div>${fxv ? `<div class="woStage">${FX_STAGE[r.fx] || ''}</div>` : ''}<div class="woFx">${particles}</div>${fxv ? '<div class="woDeco"></div>' : ''}<div class="woTitle ${isRon ? '' : 'tsumo'}">${isRon ? 'RON!' : 'TSUMO!'}</div><div class="woWinner woFade" id="woStage1">${winner.wind} ${escapeHtml(winner.name)}</div><div class="woHand woFade" id="woStage2">${handTiles}${melds}</div><div class="woYaku">${(r.han || []).map((h, i) => `<div class="yk" id="yk${i}">${escapeHtml(h.name)}${r.yakuman ? '' : ` <b>${h.han}翻</b>`}</div>`).join('')}</div><div class="woScoreLine woFade" id="woStage3">${r.yakuman ? `${r.yakuman === 1 ? '役満' : r.yakuman === 2 ? 'ダブル役満' : `役満×${r.yakuman}`} ` : `${r.hanTotal}翻${r.fu}符 `}${escapeHtml(String(r.points))}点</div><div class="woPoints woFade" id="woPoints">+0点</div><div class="woHint">タップでスキップ</div>`;
+  $('woCard').innerHTML = `<div class="woFlash"></div>${fxv ? `<div class="woStage">${FX_STAGE[r.fx] || ''}</div>` : ''}<div class="woFx">${particles}</div>${fxv && r.fx !== 'ron_dragon' ? '<div class="woDeco"></div>' : ''}<div class="woTitle ${isRon ? '' : 'tsumo'}">${isRon ? 'RON!' : 'TSUMO!'}</div><div class="woWinner woFade" id="woStage1">${winner.wind} ${escapeHtml(winner.name)}</div><div class="woHand woFade" id="woStage2">${handTiles}${melds}</div><div class="woYaku">${(r.han || []).map((h, i) => `<div class="yk" id="yk${i}">${escapeHtml(h.name)}${r.yakuman ? '' : ` <b>${h.han}翻</b>`}</div>`).join('')}</div><div class="woScoreLine woFade" id="woStage3">${r.yakuman ? `${r.yakuman === 1 ? '役満' : r.yakuman === 2 ? 'ダブル役満' : `役満×${r.yakuman}`} ` : `${r.hanTotal}翻${r.fu}符 `}${escapeHtml(String(r.points))}点</div><div class="woPoints woFade" id="woPoints">+0点</div><div class="woHint">タップでスキップ</div>`;
   $('winOverlay').classList.remove('woHidden');
   playThump();
   const timers = [];
-  timers.push(setTimeout(() => { const a = $('woStage1'); if (a) a.classList.add('in'); const b = $('woStage2'); if (b) b.classList.add('in'); }, 450));
-  (r.han || []).forEach((h, i) => timers.push(setTimeout(() => { const e = $('yk' + i); if (e) e.classList.add('in'); }, 850 + i * 150)));
-  const yakuEnd = 850 + (r.han || []).length * 150 + 100;
-  timers.push(setTimeout(() => { const a = $('woStage3'); if (a) a.classList.add('in'); const b = $('woPoints'); if (b) b.classList.add('in'); startCountUp(delta); }, yakuEnd));
+  const slashImpact = r.fx === 'ron_dragon';
+  timers.push(setTimeout(() => { const a = $('woStage1'); if (a) a.classList.add('in'); const b = $('woStage2'); if (b) b.classList.add('in'); }, slashImpact ? 520 : 450));
+  const yakuStart = slashImpact ? 1080 : 850;
+  (r.han || []).forEach((h, i) => timers.push(setTimeout(() => { const e = $('yk' + i); if (e) e.classList.add('in'); }, yakuStart + i * 150)));
+  const yakuEnd = yakuStart + (r.han || []).length * 150 + 100;
+  const scoreRevealAt = slashImpact ? Math.max(1120, yakuEnd + 180) : yakuEnd;
+  timers.push(setTimeout(() => {
+    const a = $('woStage3'); if (a) a.classList.add('in');
+    const b = $('woPoints'); if (b) b.classList.add('in');
+    if (slashImpact) $('winOverlay').classList.add('nexusScoreReveal');
+    startCountUp(delta);
+  }, scoreRevealAt));
   timers.push(setTimeout(() => closeWinOverlay(), 4500));
   woState = { key, timers, raf: 0, done: false, delta, yakuCount: (r.han || []).length, since: Date.now(), deferTimer: 0 };
   if (r.fx === 'ron_lightning' && window.NexusVFX) window.NexusVFX.play({ eventId: key, duration: 4500 });
+  else if (r.fx && /^(ron_|tsumo_)/.test(r.fx) && window.NexusRonVFX) window.NexusRonVFX.play(r.fx, { eventId: key });
 }
 function skipWinOverlay(){
-  if (!woState) return;
+  if (!woState) {
+    if (window.__nexusVfxTestActive && window.NexusVfxTester) window.NexusVfxTester.stop();
+    return;
+  }
   if (woState.done) { closeWinOverlay(true); return; }
   woState.timers.forEach(clearTimeout);
   woState.timers = [setTimeout(() => closeWinOverlay(), 4500)];
@@ -1550,6 +1602,7 @@ function skipWinOverlay(){
   const pw = $('woPoints'); if (pw) pw.textContent = '+' + woState.delta.toLocaleString() + '点';
   woState.done = true;
   if (window.NexusVFX) window.NexusVFX.skip();
+  if (window.NexusRonVFX) window.NexusRonVFX.skip();
 }
 function closeWinOverlay(force){
   // A5-FX: a non-forced close (phase moved on) is deferred until the
@@ -1559,11 +1612,12 @@ function closeWinOverlay(force){
   // immediate.
   if (woState && !force) {
     const activeFx = window.NexusVFX ? window.NexusVFX.getState() : null;
+    const activeRonFx = window.NexusRonVFX ? window.NexusRonVFX.getState() : null;
     const isLightning = activeFx && activeFx.effectId === 'ron_lightning';
-    // Use the VFX clock for lightning so time spent in a background tab
-    // does not consume its minimum visible presentation window.
-    const elapsed = isLightning ? activeFx.elapsed : Date.now() - (woState.since || 0);
-    const minVisibleMs = isLightning ? 4500 : WO_MIN_MS;
+    const isCanvasFx = !!(activeRonFx && activeRonFx.effectId);
+    // Use the animation clock so background-tab time does not shorten VFX.
+    const elapsed = isLightning ? activeFx.elapsed : isCanvasFx ? activeRonFx.elapsed : Date.now() - (woState.since || 0);
+    const minVisibleMs = (isLightning || isCanvasFx) ? 4500 : WO_MIN_MS;
     if (elapsed < minVisibleMs) {
       if (!woState.deferTimer) {
         woState.deferTimer = setTimeout(() => {
@@ -1575,8 +1629,9 @@ function closeWinOverlay(force){
     }
   }
   if (window.NexusVFX) window.NexusVFX.stop('overlay-closed');
+  if (window.NexusRonVFX) window.NexusRonVFX.stop('overlay-closed');
   if (woState) { woState.timers.forEach(clearTimeout); if (woState.deferTimer) clearTimeout(woState.deferTimer); if (woState.raf) cancelAnimationFrame(woState.raf); woState = null; }
-  const o = $('winOverlay'); if (o) { o.classList.add('woHidden'); o.dataset.fx = ''; }
+  const o = $('winOverlay'); if (o) { o.classList.add('woHidden'); o.classList.remove('nexusScoreReveal'); o.dataset.fx = ''; }
 }
 let lastWinSfxAt = 0;
 function playWin(mine){
@@ -2114,6 +2169,7 @@ async function nextHand(){
   catch(e){ playSfx('error'); alert(e.message); }
 }
 </script>
+<script src="/js/vfx/vfx-tester.js"></script>
 
 </body>
 </html>

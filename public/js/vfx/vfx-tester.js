@@ -1,0 +1,95 @@
+/* NEXUS MAHJONG — Preview-only VFX tester.
+ * Intentionally restricted to the PR #2 Render preview hostname.
+ */
+(function () {
+  'use strict';
+  if (location.hostname !== 'web-mahjong-pr-2.onrender.com') return;
+
+  const effects = [
+    ['ron_lightning','RON','雷'],
+    ['ron_dragon','RON','一閃'],
+    ['ron_meteor','RON','メテオ'],
+    ['ron_sakura','RON','桜'],
+    ['ron_wave','RON','波'],
+    ['ron_eclipse','RON','日食'],
+    ['tsumo_moon','TSUMO','月'],
+    ['tsumo_nexus','TSUMO','NEXUS'],
+    ['tsumo_rainbow','TSUMO','虹'],
+    ['tsumo_flame','TSUMO','炎'],
+    ['tsumo_star','TSUMO','星'],
+    ['tsumo_snow','TSUMO','雪'],
+    ['tsumo_gold','TSUMO','GOLD'],
+    ['tsumo_forest','TSUMO','FOREST']
+  ];
+
+  const trigger=document.createElement('button');
+  trigger.type='button';trigger.className='nexusVfxTestTrigger';
+  trigger.textContent='VFX TEST';
+  trigger.setAttribute('aria-label','演出テストを開く');
+
+  const panel=document.createElement('section');
+  panel.className='nexusVfxTestPanel';
+  panel.hidden=true;
+  panel.setAttribute('aria-label','演出プレビュー');
+
+  const header=document.createElement('div');header.className='nexusVfxTestHeader';
+  const heading=document.createElement('strong');heading.textContent='演出プレビュー';
+  const close=document.createElement('button');close.type='button';close.className='nexusVfxTestClose';close.textContent='閉じる';
+  header.append(heading,close);
+
+  const note=document.createElement('p');note.className='nexusVfxTestNote';
+  note.textContent='テスト環境限定。ガチャ・所持演出・対局データは変更しません。';
+
+  const list=document.createElement('div');list.className='nexusVfxTestList';
+  let currentId=null;
+  function stopPreview(){
+    if(window.NexusVFX)window.NexusVFX.stop('tester-stop');
+    if(window.NexusRonVFX)window.NexusRonVFX.stop();
+    const overlay=document.getElementById('winOverlay');
+    if(overlay){overlay.classList.add('woHidden');overlay.dataset.fx='';}
+    currentId=null;
+    window.__nexusVfxTestActive=false;
+  }
+  function playEffect(id,kind,label){
+    stopPreview();
+    const overlay=document.getElementById('winOverlay');
+    const card=document.getElementById('woCard');
+    if(!overlay||!card)return;
+    overlay.dataset.fx=id;
+    card.replaceChildren();
+    const title=document.createElement('div');
+    title.className='woTitle'+(kind==='TSUMO'?' tsumo':'');
+    title.textContent=kind+' — '+label;
+    const hint=document.createElement('div');
+    hint.className='nexusVfxTestHint';
+    hint.textContent='画面をタップすると終了';
+    card.append(title,hint);
+    overlay.classList.remove('woHidden');
+    window.__nexusVfxTestActive=true;
+    currentId=id;
+    let ok=false;
+    if(id==='ron_lightning'&&window.NexusVFX)ok=window.NexusVFX.play({eventId:'preview-'+id,duration:4500});
+    else if(window.NexusRonVFX)ok=window.NexusRonVFX.play(id,{eventId:'preview-'+id});
+    if(!ok){stopPreview();card.textContent='演出を開始できませんでした。ページを再読み込みしてください。';}
+  }
+
+  for(const [id,kind,label] of effects){
+    const button=document.createElement('button');
+    button.type='button';button.className='nexusVfxTestItem '+(kind==='RON'?'ron':'tsumo');
+    const name=document.createElement('span');name.textContent=label;
+    const tag=document.createElement('small');tag.textContent=kind;
+    button.append(name,tag);
+    button.addEventListener('click',()=>{panel.hidden=true;playEffect(id,kind,label);});
+    list.append(button);
+  }
+
+  const stop=document.createElement('button');
+  stop.type='button';stop.className='nexusVfxTestStop';stop.textContent='演出を停止して閉じる';
+  stop.addEventListener('click',stopPreview);
+  panel.append(header,note,list,stop);
+  document.body.append(trigger,panel);
+  trigger.addEventListener('click',()=>{panel.hidden=!panel.hidden;});
+  close.addEventListener('click',()=>{panel.hidden=true;});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){panel.hidden=true;if(window.__nexusVfxTestActive)stopPreview();}});
+  window.NexusVfxTester=Object.freeze({stop:stopPreview,play:(id)=>{const item=effects.find(x=>x[0]===id);if(item)playEffect(...item);}});
+})();
