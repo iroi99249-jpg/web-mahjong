@@ -24,6 +24,10 @@ const PENDING_TIMEOUT_MS = timeoutFromEnv('PENDING_TIMEOUT_MS', 15000); // call 
 const TURN_TIMEOUT_MS = timeoutFromEnv('TURN_TIMEOUT_MS', 60000); // one human turn to discard
 const AWAY_AFTER_MS = timeoutFromEnv('AWAY_AFTER_MS', 10000); // no poll for this long = away (auto-play)
 const TIMEOUT_SWEEP_MS = 1000; // periodic server-side sweep interval
+// Admin accounts (by player code) may preview special win effects from the
+// account screen, including effects they have not unlocked. Comma-separated
+// player codes in ADMIN_PLAYER_CODES; empty/unset means nobody is an admin.
+const ADMIN_PLAYER_CODES = new Set(String(process.env.ADMIN_PLAYER_CODES || '').split(',').map(s => s.trim()).filter(Boolean));
 
 // ---------------------------------------------------------------- tiles
 // Tile type: 0-8 manzu(1-9), 9-17 pinzu(1-9), 18-26 souzu(1-9),
@@ -1386,6 +1390,7 @@ const server = http.createServer(async (req, res) => {
         if (!perksRes.ok) return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
         return sendJSON(res, 200, {
           player_code: r.account.playerCode, name: r.account.name, is_guest: r.account.isGuest, username: r.account.username,
+          is_admin: ADMIN_PLAYER_CODES.has(r.account.playerCode),
           perks: perksRes.perks.map(id => PERKS_BY_ID.get(id)).filter(Boolean),
           equipped: r.account.equipped || { ron: null, tsumo: null },
           catalog: accountDb.PERK_CATALOG || [],
