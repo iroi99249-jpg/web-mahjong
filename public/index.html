@@ -147,18 +147,27 @@
   .friendsBtn { position:absolute; top:calc(168px + env(safe-area-inset-top)); left:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; font-size:13px; transition:transform .08s ease; }
   .friendsBtn:active { transform:scale(.95); }
   .friendsBtn .fbadge { background:#ff5d5d; color:#fff; border-radius:999px; font-size:11px; padding:1px 7px; font-weight:bold; }
-  #panelFriends { position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; background:rgba(2,10,7,0); transition:background .18s ease; }
-  #panelFriends.open { background:rgba(2,10,7,.55); }
-  .friendsWindow { position:relative; width:88%; max-width:480px; height:60dvh; max-height:640px; display:flex; flex-direction:column; background:rgba(7,26,19,.92); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border:1px solid rgba(85,214,245,.6); border-radius:18px; box-shadow:0 0 18px rgba(85,214,245,.25), 0 18px 44px rgba(0,0,0,.55); opacity:0; transform:scale(.95); transition:opacity .18s ease, transform .18s ease; }
-  #panelFriends.open .friendsWindow { opacity:1; transform:scale(1); }
-  #panelFriends.closing .friendsWindow { opacity:0; transform:scale(.95); }
+  .modalOv { position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; background:rgba(2,10,7,0); transition:background .18s ease; }
+  .modalOv.open { background:rgba(2,10,7,.55); }
+  .modalWin { position:relative; width:88%; max-width:480px; height:60dvh; max-height:640px; display:flex; flex-direction:column; background:rgba(7,26,19,.92); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border:1px solid rgba(85,214,245,.6); border-radius:18px; box-shadow:0 0 18px rgba(85,214,245,.25), 0 18px 44px rgba(0,0,0,.55); opacity:0; transform:scale(.95); transition:opacity .18s ease, transform .18s ease; }
+  .modalOv.open .modalWin { opacity:1; transform:scale(1); }
+  .modalOv.closing .modalWin { opacity:0; transform:scale(.95); }
+  .gachaBtn { position:absolute; top:calc(222px + env(safe-area-inset-top)); left:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(32,26,4,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,215,80,.65); color:#ffedb0; font-size:13px; transition:transform .08s ease; }
+  .gachaBtn:active { transform:scale(.95); }
+  .gachaBtn .fbadge { background:#ff5d5d; color:#fff; border-radius:999px; font-size:11px; padding:1px 7px; font-weight:bold; }
+  #gachaModal .modalWin { border-color:rgba(255,215,80,.65); box-shadow:0 0 18px rgba(255,205,60,.28), 0 18px 44px rgba(0,0,0,.55); height:auto; max-height:76dvh; }
+  .gachaBig { width:100%; min-height:58px; font-size:19px; font-weight:bold; color:#2a2002; background:linear-gradient(180deg, #ffe98a, #ffd94d 55%, #f0b429); border:none; border-radius:14px; box-shadow:0 0 16px rgba(255,205,60,.4); }
+  .gachaBig:disabled { opacity:.45; box-shadow:none; }
+  .gachaBig:active { transform:scale(.97); }
+  #gachaResult { min-height:86px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; padding:10px 6px; }
+  #gachaResultName { font-size:21px; font-weight:bold; color:#ffedb0; text-shadow:0 0 14px rgba(255,205,60,.5); }
   .friendsHead { display:flex; align-items:center; justify-content:space-between; padding:14px 16px 6px; }
   .friendsHead h2 { margin:0; }
   .friendsClose { width:40px; height:40px; min-height:40px; padding:0; border-radius:50%; font-size:20px; line-height:1; background:rgba(9,30,22,.6); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; }
   .friendsClose:active { transform:scale(.92); }
   .friendsScroll { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:4px 16px 16px; }
-  body.noanim #panelFriends, body.noanim .friendsWindow { transition:none; }
-  @media (prefers-reduced-motion: reduce) { #panelFriends, .friendsWindow { transition:none; } }
+  body.noanim .modalOv, body.noanim .modalWin { transition:none; }
+  @media (prefers-reduced-motion: reduce) { .modalOv, .modalWin { transition:none; } }
   .lockerBtn { position:absolute; top:calc(118px + env(safe-area-inset-top)); right:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,217,77,.5); color:#ffe9a8; font-size:13px; transition:transform .08s ease; }
   .lockerBtn:active { transform:scale(.95); }
   .perkRow .pdesc { display:block; font-size:11px; color:#9fb3ab; margin-top:1px; }
@@ -417,6 +426,9 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         <span>フレンド</span><span class="fbadge" id="friendsBadge" style="display:none"></span>
       </button>
+      <button class="gachaBtn" onclick="openGacha()" aria-label="ガチャ">
+        <span>🎰</span><span>ガチャ</span><span class="fbadge" id="gachaBadge" style="display:none"></span>
+      </button>
       <button class="helpBtn" onclick="showHomePanel('help')" aria-label="遊び方">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
         <span>遊び方</span>
@@ -513,8 +525,8 @@
       </div>
       <button class="sub" onclick="showHomePanel('menu')">戻る</button>
     </div>
-    <div id="panelFriends" style="display:none" onclick="if(event.target===this)closeFriends()">
-      <div class="friendsWindow" role="dialog" aria-modal="true" aria-label="フレンド">
+    <div id="panelFriends" class="modalOv" style="display:none" onclick="if(event.target===this)closeFriends()">
+      <div class="modalWin friendsWindow" role="dialog" aria-modal="true" aria-label="フレンド">
         <div class="friendsHead">
           <h2>フレンド</h2>
           <button class="friendsClose" onclick="closeFriends()" aria-label="閉じる">×</button>
@@ -542,6 +554,23 @@
       <div class="card" id="friendUnavailable" style="display:none">
         <p class="muted">アカウント情報がありません。部屋を作成するか参加すると自動で作成されます。</p>
       </div>
+        </div>
+      </div>
+    </div>
+    <div id="gachaModal" class="modalOv" style="display:none" onclick="if(event.target===this)closeGacha()">
+      <div class="modalWin" role="dialog" aria-modal="true" aria-label="ガチャ">
+        <div class="friendsHead">
+          <h2>ガチャ</h2>
+          <button class="friendsClose" onclick="closeGacha()" aria-label="閉じる">×</button>
+        </div>
+        <div class="friendsScroll">
+          <p class="muted">対局で和了すると「ガチャ券」が1枚もらえます。券を使って、まだ持っていない特別演出を当てよう。</p>
+          <p style="margin:8px 0">ガチャ券：<b id="gachaTickets">0</b> 枚</p>
+          <p class="muted" id="gachaOdds"></p>
+          <div id="gachaResult"><div id="gachaResultName">何が出るかな？</div><div id="gachaResultSub" class="muted"></div></div>
+          <button class="gachaBig" id="gachaPullBtn">ガチャを回す</button>
+          <p class="muted" id="gachaMsg"></p>
+          <p class="muted">外れるたびに確率が+4%上がります。最大24回目までに必ず当たります。当たった演出はロッカーで装備できます。</p>
         </div>
       </div>
     </div>
@@ -826,14 +855,12 @@ async function copyTextToClipboard(text, msgEl) {
 }
 const PERK_NAMES = { ron_lightning: 'ライトニング', ron_dragon: 'ドラゴン', ron_meteor: 'メテオ', ron_sakura: 'サクラ', ron_wave: 'ビッグウェーブ', ron_eclipse: 'エクリプス', tsumo_moon: 'ムーンライト', tsumo_nexus: 'ネクサス', tsumo_rainbow: 'レインボー', tsumo_flame: 'フレイム', tsumo_star: 'シューティングスター', tsumo_snow: 'スノー', tsumo_gold: 'ゴールデン', tsumo_forest: 'フォレスト' };
 let dropToastTimer = null;
-function showDropToast(perkId){
+function showTicketToast(){
   const el = $('dropToast'); if (!el) return;
-  const name = PERK_NAMES[perkId] || perkId;
-  el.textContent = `🎉 演出「${name}」をゲット！ ロッカーで装備できます`;
+  el.textContent = '🎟 ガチャ券をゲット！ ホームの「ガチャ」から回せます';
   el.style.display = '';
-  playSfx('ron');
   if (dropToastTimer) clearTimeout(dropToastTimer);
-  dropToastTimer = setTimeout(() => { el.style.display = 'none'; }, 5000);
+  dropToastTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
   loadAccount();
 }
 function setStatusCard(name, idText, fxText){
@@ -853,8 +880,10 @@ async function loadAccount(){
     $('acctName').value = d.name;
     acctPerks = { catalog: d.catalog || [], perks: d.perks || [], equipped: d.equipped || { ron: null, tsumo: null } };
     acctTitles = { titles: d.titles || [], equipped: d.title || null, stats: d.stats || null };
+    acctGacha = d.gacha || null;
+    renderGacha();
     const gi = $('gachaInfo');
-    if (gi) gi.textContent = d.gacha ? (d.gacha.unowned > 0 ? `ガチャ：和了すると抽選（現在 ${d.gacha.rate}%／あと最大 ${Math.max(0, 24 - d.gacha.pity)} 回の和了で必ず当たります）。未所持は残り ${d.gacha.unowned} 種です` : 'ガチャ：演出を全部集めました！') : '';
+    if (gi) gi.textContent = d.gacha ? (d.gacha.unowned > 0 ? `ガチャ券：${d.gacha.tickets} 枚（和了で1枚もらえます）。ホームの「ガチャ」から回せます` : 'ガチャ：演出を全部集めました！') : '';
     acctIsAdmin = !!d.is_admin;
     renderPerks();
     renderTitles();
@@ -976,27 +1005,77 @@ async function equipPerk(slot, perkId){
     renderPerks();
   } catch(e) { $('lockerMsg').textContent = e.message; }
 }
+let acctGacha = null;
+let gachaSpinning = false;
+function openGacha(){ openModalEl($('gachaModal')); loadAccount(); }
+function closeGacha(){ closeModalEl($('gachaModal')); }
+function renderGacha(){
+  const badge = $('gachaBadge');
+  const tickets = acctGacha ? acctGacha.tickets : 0;
+  if (badge) { badge.style.display = tickets > 0 ? '' : 'none'; badge.textContent = tickets; }
+  const t = $('gachaTickets'); if (t) t.textContent = tickets;
+  const odds = $('gachaOdds');
+  if (odds) odds.textContent = acctGacha ? (acctGacha.unowned > 0 ? `現在の確率：${acctGacha.rate}% ／ あと最大 ${Math.max(1, 24 - acctGacha.pity)} 回で必ず当たります ／ 未所持：残り ${acctGacha.unowned} 種` : '演出を全部集めました！') : '';
+  const btn = $('gachaPullBtn');
+  if (btn && !gachaSpinning) btn.disabled = !(acctGacha && acctGacha.tickets > 0 && acctGacha.unowned > 0);
+}
+async function pullGacha(){
+  if (gachaSpinning || !acctGacha || acctGacha.tickets < 1) return;
+  gachaSpinning = true;
+  const btn = $('gachaPullBtn'); btn.disabled = true;
+  $('gachaMsg').textContent = '';
+  const nameEl = $('gachaResultName'), subEl = $('gachaResultSub');
+  subEl.textContent = '';
+  const names = Object.values(PERK_NAMES);
+  const spin = setInterval(() => { nameEl.textContent = names[Math.floor(Math.random() * names.length)]; }, 70);
+  try {
+    const d = await friendPost('/api/gacha/pull', {});
+    await new Promise(r => setTimeout(r, document.body.classList.contains('noanim') ? 60 : 900));
+    clearInterval(spin);
+    acctGacha = { tickets: d.tickets, pity: d.pity, rate: Math.min(100, 8 + d.pity * 4), unowned: d.unowned != null ? d.unowned : acctGacha.unowned - (d.drop ? 1 : 0), total: acctGacha.total };
+    if (d.allOwned) {
+      nameEl.textContent = 'コンプリート！';
+      subEl.textContent = '演出を全部集めました';
+    } else if (d.drop) {
+      const nm = PERK_NAMES[d.drop] || d.drop;
+      nameEl.textContent = `🎉 ${nm}`;
+      subEl.innerHTML = `演出「${escapeHtml(nm)}」をゲット！ <button class="pstate" id="gachaPreviewBtn">演出を見る</button>`;
+      playSfx('ron');
+      const pv = $('gachaPreviewBtn');
+      if (pv) pv.onclick = () => { closeGacha(); previewPerk(d.drop.startsWith('ron_') ? 'ron' : 'tsumo', d.drop); };
+    } else {
+      nameEl.textContent = 'はずれ…';
+      subEl.textContent = `でも確率が上がりました（次は ${acctGacha.rate}%）`;
+    }
+    loadAccount();
+  } catch(e) {
+    clearInterval(spin);
+    nameEl.textContent = '何が出るかな？';
+    $('gachaMsg').textContent = e.message;
+  }
+  gachaSpinning = false;
+  renderGacha();
+}
+$('gachaPullBtn').onclick = pullGacha;
 let friendsData = null;
-let friendsCloseTimer = null;
-function openFriends(){
-  const ov = $('panelFriends');
+function openModalEl(ov){
   if (!ov) return;
-  if (friendsCloseTimer) { clearTimeout(friendsCloseTimer); friendsCloseTimer = null; }
+  if (ov._closeTimer) { clearTimeout(ov._closeTimer); ov._closeTimer = null; }
   ov.classList.remove('closing');
   ov.style.display = 'flex';
   // Next frame so the open transition actually plays.
   requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('open')));
-  loadFriends();
 }
-function closeFriends(){
-  const ov = $('panelFriends');
+function closeModalEl(ov){
   if (!ov || ov.style.display === 'none') return;
   ov.classList.remove('open');
   ov.classList.add('closing');
-  const hide = () => { ov.style.display = 'none'; ov.classList.remove('closing'); friendsCloseTimer = null; };
+  const hide = () => { ov.style.display = 'none'; ov.classList.remove('closing'); ov._closeTimer = null; };
   if (document.body.classList.contains('noanim')) { hide(); return; }
-  friendsCloseTimer = setTimeout(hide, 190);
+  ov._closeTimer = setTimeout(hide, 190);
 }
+function openFriends(){ openModalEl($('panelFriends')); loadFriends(); }
+function closeFriends(){ closeModalEl($('panelFriends')); }
 function friendStatusText(f){
   if (f.status === 'lobby') return 'ロビーで待機中';
   if (f.status === 'playing') return '対局中';
@@ -1127,7 +1206,7 @@ async function poll(){
     const s = await api(`/api/state?code=${encodeURIComponent(c)}&playerId=${encodeURIComponent(p)}${ep != null ? `&epoch=${ep}` : ''}`);
     if (gen !== viewGen) return; // stale response from a previous view/room
     state = s;
-    if (s.gachaDrop) showDropToast(s.gachaDrop);
+    if (s.ticketPlus) showTicketToast();
     render();
   } catch(e) {
     if (gen !== viewGen) return;

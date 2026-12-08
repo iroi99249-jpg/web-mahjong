@@ -907,11 +907,11 @@ function endHand(room, result, dealerTenpai) {
         ippatsu: !!(wp && wp.riichi && wp.ippatsu),
       }).catch(() => {});
     }
-    // Gacha: every win rolls once for a random unowned effect. The
-    // drop is delivered to the winner's client on its next poll.
-    if (m && m.accountId && accountDb.gachaRoll) {
-      accountDb.gachaRoll(m.accountId).then(r => {
-        if (r && r.ok && r.drop) m.gachaDrop = r.drop;
+    // Gacha: every win grants one gacha ticket. The winner's client
+    // is told once, on its next poll, so it can show a small notice.
+    if (m && m.accountId && accountDb.grantGachaTicket) {
+      accountDb.grantGachaTicket(m.accountId).then(r => {
+        if (r && r.ok) m.ticketPlus = true;
       }).catch(() => {});
     }
   }
@@ -1040,9 +1040,9 @@ function publicState(room, playerId) {
     isHost: room.members.length > 0 && room.members[0].id === playerId,
     mySeat,
   };
-  // One-shot delivery of a gacha drop to the winning member only.
+  // One-shot notice that the winning member earned a gacha ticket.
   const meMember = room.members.find(m => m.id === playerId);
-  if (meMember && meMember.gachaDrop) { base.gachaDrop = meMember.gachaDrop; meMember.gachaDrop = null; }
+  if (meMember && meMember.ticketPlus) { base.ticketPlus = true; meMember.ticketPlus = false; }
   if (!g) return base;
   const winds = ['東', '南', '西', '北'];
   base.game = {
@@ -1438,7 +1438,7 @@ const server = http.createServer(async (req, res) => {
           title: titlesRes.ok ? titlesRes.equipped : (r.account.title || null),
           titles: titlesRes.ok ? titlesRes.titles : [],
           stats: titlesRes.ok ? titlesRes.stats : null,
-          gacha: gachaRes.ok ? { pity: gachaRes.pity, rate: gachaRes.rate, unowned: gachaRes.unowned, total: gachaRes.total } : null,
+          gacha: gachaRes.ok ? { pity: gachaRes.pity, tickets: gachaRes.tickets, rate: gachaRes.rate, unowned: gachaRes.unowned, total: gachaRes.total } : null,
         });
       }
       if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
@@ -1539,6 +1539,24 @@ const server = http.createServer(async (req, res) => {
       }
       for (const room of rooms.values()) for (const m of room.members) if (m.accountId === auth.account.id) m.title = titleNameOf(r.title);
       return sendJSON(res, 200, { ok: true, title: r.title });
+    }
+    if (url.pathname === '/api/gacha/pull' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      touchAccountSeen(auth.account.id);
+      const r = await accountDb.pullGacha(auth.account.id);
+      if (!r.ok) {
+        if (r.category === 'no-tickets') return sendJSON(res, 400, { error: 'ガチャ券がありません', code: 'no-tickets' });
+        return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      }
+      const st = await accountDb.gachaState(auth.account.id).catch(() => null);
+      return sendJSON(res, 200, { ok: true, drop: r.drop, allOwned: !!r.allOwned, rate: r.rate, pity: r.pity, tickets: r.tickets, unowned: st && st.ok ? st.unowned : null });
     }
     if (url.pathname === '/api/friends' && req.method === 'GET') {
       const token = parseCookies(req)[SESSION_COOKIE];

@@ -169,6 +169,7 @@ const SCHEMA = [
      stat_riichi INTEGER NOT NULL DEFAULT 0,
      stat_ippatsu INTEGER NOT NULL DEFAULT 0,
      gacha_pity INTEGER NOT NULL DEFAULT 0,
+     gacha_tickets INTEGER NOT NULL DEFAULT 0,
      updated_at INTEGER NOT NULL
    )`,
   `CREATE TABLE IF NOT EXISTS friends (
@@ -1072,57 +1073,70 @@ function createDb(options) {
   }
 
   /*
-   * Gacha roll for one win. Base rate 8%, +4% for every win since the
-   * last drop (pity counter), so a drop is guaranteed within 24 wins.
-   * The prize is a random effect the account does not own yet; codes
-   * remain a separate acquisition path. rng is injectable for tests.
+   * Gacha. Winning a hand grants one ticket (grantGachaTicket). A pull
+   * consumes one ticket and rolls: base rate 8%, +4% for every pull
+   * since the last drop (pity counter), so a drop is guaranteed
+   * within 24 pulls. The prize is a random effect the account does
+   * not own yet; codes remain a separate acquisition path. rng is
+   * injectable for tests.
    */
   const GACHA_BASE_RATE = 8;
   const GACHA_PITY_STEP = 4;
-  async function gachaRoll(accountId, rng) {
+  async function gachaSettings(accountId) {
+    const ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
+    const s = await exec('SELECT gacha_pity, gacha_tickets FROM account_settings WHERE account_id = ?', [accountId]);
+    const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
+    const row = s.rows.length ? s.rows[0] : [0, 0];
+    return { owned, pity: row[0] || 0, tickets: row[1] || 0 };
+  }
+  async function grantGachaTicket(accountId) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
-    const rand = typeof rng === 'function' ? rng : Math.random;
-    let ownedRows, s;
     try {
-      ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
-      s = await exec('SELECT gacha_pity FROM account_settings WHERE account_id = ?', [accountId]);
+      await exec('INSERT INTO account_settings (account_id, gacha_tickets, updated_at) VALUES (?, 1, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_tickets = account_settings.gacha_tickets + 1, updated_at = excluded.updated_at', [accountId, now()]);
     } catch (e) {
       return { ok: false, category: 'unavailable' };
     }
-    const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
-    const unowned = PERK_CATALOG.filter(p => !owned.has(p.id));
-    const pity = s.rows.length ? (s.rows[0][0] || 0) : 0;
-    if (!unowned.length) return { ok: true, drop: null, allOwned: true, rate: 100, pity };
-    const rate = Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP);
+    return { ok: true };
+  }
+  async function pullGacha(accountId, rng) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    let st;
+    try {
+      st = await gachaSettings(accountId);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    const unowned = PERK_CATALOG.filter(p => !st.owned.has(p.id));
+    if (!unowned.length) return { ok: true, drop: null, allOwned: true, rate: 100, pity: st.pity, tickets: st.tickets };
+    if (st.tickets < 1) return { ok: false, category: 'no-tickets', tickets: 0 };
+    const rate = Math.min(100, GACHA_BASE_RATE + st.pity * GACHA_PITY_STEP);
     const hit = rand() * 100 < rate;
     const ts = now();
     try {
       if (hit) {
         const prize = unowned[Math.floor(rand() * unowned.length)];
         await exec('INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, prize.id, ts]);
-        await exec('INSERT INTO account_settings (account_id, gacha_pity, updated_at) VALUES (?, 0, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = 0, updated_at = excluded.updated_at', [accountId, ts]);
-        return { ok: true, drop: prize.id, rate, pity: 0 };
+        await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, 0, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = 0, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.tickets - 1, ts]);
+        return { ok: true, drop: prize.id, rate, pity: 0, tickets: st.tickets - 1 };
       }
-      await exec('INSERT INTO account_settings (account_id, gacha_pity, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = excluded.gacha_pity, updated_at = excluded.updated_at', [accountId, pity + 1, ts]);
+      await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = excluded.gacha_pity, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.pity + 1, st.tickets - 1, ts]);
     } catch (e) {
       return { ok: false, category: 'unavailable' };
     }
-    return { ok: true, drop: null, rate, pity: pity + 1 };
+    return { ok: true, drop: null, rate, pity: st.pity + 1, tickets: st.tickets - 1 };
   }
 
   async function gachaState(accountId) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
-    let ownedRows, s;
+    let st;
     try {
-      ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
-      s = await exec('SELECT gacha_pity FROM account_settings WHERE account_id = ?', [accountId]);
+      st = await gachaSettings(accountId);
     } catch (e) {
       return { ok: false, category: 'unavailable' };
     }
-    const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
-    const pity = s.rows.length ? (s.rows[0][0] || 0) : 0;
-    const rate = Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP);
-    return { ok: true, pity, rate, unowned: PERK_CATALOG.length - owned.size, total: PERK_CATALOG.length };
+    const rate = Math.min(100, GACHA_BASE_RATE + st.pity * GACHA_PITY_STEP);
+    return { ok: true, pity: st.pity, tickets: st.tickets, rate, unowned: PERK_CATALOG.length - st.owned.size, total: PERK_CATALOG.length };
   }
 
   // ---- Friends ----
@@ -1253,6 +1267,7 @@ function createDb(options) {
       'ALTER TABLE account_settings ADD COLUMN stat_riichi INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN stat_ippatsu INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN gacha_pity INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE account_settings ADD COLUMN gacha_tickets INTEGER NOT NULL DEFAULT 0',
     ]) {
       try { await exec(ddl); } catch (e) { /* already migrated */ }
     }
@@ -1366,7 +1381,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the three operations below (A2), so callers can
   // never compose their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, gachaRoll, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -1391,7 +1406,8 @@ module.exports = {
   listTitles: (accountId, opts) => defaultDb.listTitles(accountId, opts),
   equipTitle: (accountId, titleId, opts) => defaultDb.equipTitle(accountId, titleId, opts),
   recordWinStats: (accountId, delta) => defaultDb.recordWinStats(accountId, delta),
-  gachaRoll: (accountId, rng) => defaultDb.gachaRoll(accountId, rng),
+  grantGachaTicket: (accountId) => defaultDb.grantGachaTicket(accountId),
+  pullGacha: (accountId, rng) => defaultDb.pullGacha(accountId, rng),
   gachaState: (accountId) => defaultDb.gachaState(accountId),
   findAccountByPlayerCode: (code) => defaultDb.findAccountByPlayerCode(code),
   sendFriendRequest: (fromId, code) => defaultDb.sendFriendRequest(fromId, code),
