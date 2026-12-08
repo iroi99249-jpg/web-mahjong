@@ -1539,7 +1539,7 @@ function showWinOverlay(g){
   timers.push(setTimeout(() => closeWinOverlay(), 4500));
   woState = { key, timers, raf: 0, done: false, delta, yakuCount: (r.han || []).length, since: Date.now(), deferTimer: 0 };
   if (r.fx === 'ron_lightning' && window.NexusVFX) window.NexusVFX.play({ eventId: key, duration: 4500 });
-  else if (r.fx && r.fx.startsWith('ron_') && window.NexusRonVFX) window.NexusRonVFX.play(r.fx, { eventId: key });
+  else if (r.fx && /^(ron_|tsumo_)/.test(r.fx) && window.NexusRonVFX) window.NexusRonVFX.play(r.fx, { eventId: key });
 }
 function skipWinOverlay(){
   if (!woState) return;
@@ -1562,11 +1562,12 @@ function closeWinOverlay(force){
   // immediate.
   if (woState && !force) {
     const activeFx = window.NexusVFX ? window.NexusVFX.getState() : null;
+    const activeRonFx = window.NexusRonVFX ? window.NexusRonVFX.getState() : null;
     const isLightning = activeFx && activeFx.effectId === 'ron_lightning';
-    // Use the VFX clock for lightning so time spent in a background tab
-    // does not consume its minimum visible presentation window.
-    const elapsed = isLightning ? activeFx.elapsed : Date.now() - (woState.since || 0);
-    const minVisibleMs = isLightning ? 4500 : WO_MIN_MS;
+    const isCanvasFx = !!(activeRonFx && activeRonFx.effectId);
+    // Use the animation clock so background-tab time does not shorten VFX.
+    const elapsed = isLightning ? activeFx.elapsed : isCanvasFx ? activeRonFx.elapsed : Date.now() - (woState.since || 0);
+    const minVisibleMs = (isLightning || isCanvasFx) ? 4500 : WO_MIN_MS;
     if (elapsed < minVisibleMs) {
       if (!woState.deferTimer) {
         woState.deferTimer = setTimeout(() => {
