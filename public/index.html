@@ -109,6 +109,26 @@
   @keyframes woFly { 0% { transform:translate(0,0) scale(1); opacity:1; } 100% { transform:translate(var(--dx), var(--dy)) scale(.3); opacity:0; } }
   .woTitle { font-size:64px; font-weight:900; letter-spacing:.05em; line-height:1.1; color:#ffe9a8; text-shadow:0 0 24px rgba(255,190,60,.75), 0 0 64px rgba(255,150,40,.45); animation:woTitleIn .45s cubic-bezier(.2,1.6,.4,1); }
   .woTitle.tsumo { color:#b8f4ff; text-shadow:0 0 24px rgba(85,214,245,.85), 0 0 64px rgba(85,214,245,.45); }
+  /* ---- 特別演出バリエーション（PHASE 2.4-A5）: 骨格は通常演出と共通 ---- */
+  .woDeco { position:absolute; left:50%; top:44px; width:190px; height:190px; margin-left:-95px; pointer-events:none; }
+  #winOverlay[data-fx="ron_lightning"] .woTitle { color:#fff7ae; text-shadow:0 0 26px rgba(255,235,90,.95), 0 0 70px rgba(255,200,30,.6); }
+  #winOverlay[data-fx="ron_lightning"] .woDeco { background:radial-gradient(circle, rgba(255,240,130,.34) 0%, rgba(255,220,60,.12) 45%, transparent 70%); }
+  .woParticle.bolt { width:10px; height:16px; border-radius:0; clip-path:polygon(58% 0, 100% 0, 68% 40%, 100% 40%, 32% 100%, 46% 60%, 12% 60%); }
+  #winOverlay[data-fx="ron_dragon"] .woTitle { color:#ffd9a8; text-shadow:0 0 26px rgba(255,110,50,.9), 0 0 70px rgba(230,60,30,.55); }
+  #winOverlay[data-fx="ron_dragon"] .woDeco { border:3px solid rgba(255,130,60,.55); border-radius:50%; box-shadow:0 0 34px rgba(255,90,40,.45), inset 0 0 34px rgba(255,90,40,.3); animation:woDecoPulse 1.6s ease-in-out infinite; }
+  .woParticle.ember { border-radius:50% 50% 50% 4px; }
+  #winOverlay[data-fx="tsumo_moon"] .woTitle { color:#eef3ff; text-shadow:0 0 26px rgba(190,205,255,.95), 0 0 70px rgba(140,160,255,.5); }
+  #winOverlay[data-fx="tsumo_moon"] .woDeco { border-radius:50%; box-shadow:34px 10px 0 0 rgba(225,233,255,.8); transform:rotate(-24deg); width:120px; height:120px; margin-left:-60px; top:64px; }
+  .woParticle.orb { box-shadow:0 0 9px 2px rgba(200,218,255,.85); }
+  #winOverlay[data-fx="tsumo_nexus"] .woTitle { color:#d9f7ff; text-shadow:0 0 26px rgba(85,214,245,.95), 0 0 70px rgba(119,120,245,.6); }
+  #winOverlay[data-fx="tsumo_nexus"] .woDeco { border:2px solid rgba(85,214,245,.6); border-radius:50%; box-shadow:0 0 0 10px rgba(119,120,245,.14), 0 0 36px rgba(85,214,245,.4); animation:woDecoSpin 7s linear infinite; }
+  .woParticle.ring { background:transparent !important; border:2px solid rgba(85,214,245,.9); width:10px; height:10px; }
+  @keyframes woDecoPulse { 0%,100% { transform:scale(1); opacity:.85; } 50% { transform:scale(1.07); opacity:1; } }
+  @keyframes woDecoSpin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .woDeco { animation:none !important; } }
+  .perkRow { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.07); }
+  .perkRow .pname { font-size:14px; }
+  .perkRow .pstate { font-size:12px; white-space:nowrap; }
   @keyframes woTitleIn { 0% { transform:scale(2.4); opacity:0; } 60% { transform:scale(.94); opacity:1; } 100% { transform:scale(1); } }
   .woWinner { font-size:17px; color:#eaf6f8; margin-top:4px; }
   .woFade { opacity:0; transform:translateY(8px); transition:opacity .3s, transform .3s; }
@@ -171,6 +191,15 @@
         <button id="acctNameBtn">名前を変更</button>
       </div>
       <p class="muted" id="acctMsg"></p>
+      <div id="perkSection" style="display:none">
+        <h3 style="margin:14px 0 6px">特別演出</h3>
+        <div class="row">
+          <label>特別コード <input id="perkCode" maxlength="19" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" style="text-transform:uppercase"></label>
+          <button id="perkRedeemBtn">コードを使う</button>
+        </div>
+        <p class="muted" id="perkMsg"></p>
+        <div id="perkCollection"></div>
+      </div>
     </div>
     <p id="homeError" style="color:#ffb3b3"></p>
   </section>
@@ -288,17 +317,69 @@ $('joinBtn').onclick = async () => {
     code = data.code; playerId = data.playerId; nameDefaultedNote = !!data.nameDefaulted; enterLobby();
   } catch(e){ $('homeError').textContent = e.message; }
 };
+let acctPerks = null; // { catalog, perks, equipped } from /api/account/me (A5)
 async function loadAccount(){
   try {
     const r = await fetch('/api/account/me');
-    if (!r.ok) { $('accountCard').style.display = 'none'; return; }
+    if (!r.ok) { $('accountCard').style.display = 'none'; acctPerks = null; return; }
     const d = await r.json();
     $('acctCode').textContent = d.player_code;
     $('acctKind').textContent = d.is_guest ? 'ゲスト' : (d.username || '');
     $('acctName').value = d.name;
+    acctPerks = { catalog: d.catalog || [], perks: d.perks || [], equipped: d.equipped || { ron: null, tsumo: null } };
+    renderPerks();
     $('accountCard').style.display = '';
-  } catch(e) { $('accountCard').style.display = 'none'; }
+  } catch(e) { $('accountCard').style.display = 'none'; acctPerks = null; }
 }
+function perkRowHtml(slot, id, name, state) {
+  const right = state === 'equipped' ? '<span class="pstate muted">装備中</span>'
+    : state === 'owned' ? `<button class="pstate" data-equip="1" data-slot="${slot}" data-perk="${id || ''}">装備する</button>`
+    : '<span class="pstate muted">未解放</span>';
+  return `<div class="perkRow"><span class="pname">${escapeHtml(name)}</span>${right}</div>`;
+}
+function renderPerks(){
+  const sec = $('perkSection'); const box = $('perkCollection');
+  if (!acctPerks || !acctPerks.catalog.length) { sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  const owned = new Set(acctPerks.perks.map(p => p.id));
+  let html = '';
+  for (const slot of ['ron', 'tsumo']) {
+    html += `<p class="muted" style="margin:10px 0 2px">${slot === 'ron' ? 'ロン演出' : 'ツモ演出'}</p>`;
+    const eq = acctPerks.equipped[slot];
+    html += perkRowHtml(slot, null, '通常演出', eq === null ? 'equipped' : 'owned');
+    for (const p of acctPerks.catalog.filter(p => p.type === slot)) {
+      html += perkRowHtml(slot, p.id, p.name, eq === p.id ? 'equipped' : (owned.has(p.id) ? 'owned' : 'locked'));
+    }
+  }
+  box.innerHTML = html;
+  box.querySelectorAll('button[data-equip]').forEach(btn => {
+    btn.onclick = () => equipPerk(btn.getAttribute('data-slot'), btn.getAttribute('data-perk') || null);
+  });
+}
+async function equipPerk(slot, perkId){
+  try {
+    const r = await fetch('/api/account/equip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot, perkId }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || '装備できませんでした');
+    if (acctPerks) acctPerks.equipped = d.equipped;
+    $('perkMsg').textContent = '装備を変更しました';
+    renderPerks();
+  } catch(e) { $('perkMsg').textContent = e.message; }
+}
+$('perkRedeemBtn').onclick = async () => {
+  const code = $('perkCode').value;
+  if (!code.trim()) { $('perkMsg').textContent = 'コードを入力してください'; return; }
+  try {
+    const r = await fetch('/api/account/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'コードを使えませんでした');
+    $('perkCode').value = '';
+    $('perkMsg').textContent = d.alreadyOwned
+      ? `「${d.perk.name}」はすでに所有しています（コードは消費されていません）`
+      : `「${d.perk.name}」を解放しました！`;
+    loadAccount();
+  } catch(e) { $('perkMsg').textContent = e.message; }
+};
 $('acctNameBtn').onclick = async () => {
   try {
     const r = await fetch('/api/account/name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('acctName').value }) });
@@ -391,6 +472,16 @@ function startCountUp(target){
   };
   woState.raf = requestAnimationFrame(step);
 }
+// A5: visual variants for special win effects. The effect id itself is
+// decided by the server and arrives inside the result (result.fx);
+// this table only maps a known id to its palette / particle shape.
+// Unknown or missing ids fall back to the default presentation.
+const FX_VISUAL = {
+  ron_lightning: { colors: ['#fff36b', '#ffe93d', '#ffffff'], shape: 'bolt' },
+  ron_dragon: { colors: ['#ff5a3d', '#ffb03d', '#ffd94d'], shape: 'ember' },
+  tsumo_moon: { colors: ['#dfe9ff', '#aebfff', '#ffffff'], shape: 'orb' },
+  tsumo_nexus: { colors: ['#55D6F5', '#7778F5', '#ffffff'], shape: 'ring' },
+};
 function showWinOverlay(g){
   const r = g.result; if (!r || r.winner == null) return;
   const key = (r.message || '') + '|' + g.scores.join(',');
@@ -399,14 +490,17 @@ function showWinOverlay(g){
   const winner = g.players[r.winner];
   const delta = (prevSnap && prevSnap.scores) ? g.scores[r.winner] - prevSnap.scores[r.winner] : (r.total || 0);
   const isRon = r.type === 'ron';
+  const fxv = FX_VISUAL[r.fx] || null;
   const handTiles = (r.hand || []).map(t => tileHTML(t, false, r.winTile && t.id === r.winTile.id ? 'winTile' : '')).join('');
   const melds = winner.melds.map(m => `<span class="meld">${m.tiles.map(t => tileHTML(t)).join('')}</span>`).join('');
+  const palette = fxv ? fxv.colors : ['#ffd94d', '#55D6F5', '#ffffff'];
   const particles = Array.from({ length: 26 }, (_, i) => {
     const a = (Math.PI * 2 * i) / 26 + Math.random() * 0.4, d = 90 + Math.random() * 130;
-    const col = ['#ffd94d', '#55D6F5', '#ffffff'][i % 3];
-    return `<span class="woParticle" style="--dx:${(Math.cos(a) * d).toFixed(0)}px; --dy:${(Math.sin(a) * d).toFixed(0)}px; --dur:${(0.9 + Math.random() * 0.7).toFixed(2)}s; background:${col}"></span>`;
+    const col = palette[i % palette.length];
+    return `<span class="woParticle${fxv ? ' ' + fxv.shape : ''}" style="--dx:${(Math.cos(a) * d).toFixed(0)}px; --dy:${(Math.sin(a) * d).toFixed(0)}px; --dur:${(0.9 + Math.random() * 0.7).toFixed(2)}s; background:${col}"></span>`;
   }).join('');
-  $('woCard').innerHTML = `<div class="woFx">${particles}</div><div class="woTitle ${isRon ? '' : 'tsumo'}">${isRon ? 'RON!' : 'TSUMO!'}</div><div class="woWinner woFade" id="woStage1">${winner.wind} ${escapeHtml(winner.name)}</div><div class="woHand woFade" id="woStage2">${handTiles}${melds}</div><div class="woYaku">${(r.han || []).map((h, i) => `<div class="yk" id="yk${i}">${escapeHtml(h.name)} <b>${h.han}翻</b></div>`).join('')}</div><div class="woScoreLine woFade" id="woStage3">${r.hanTotal}翻${r.fu}符 ${escapeHtml(String(r.points))}点</div><div class="woPoints woFade" id="woPoints">+0点</div><div class="woHint">タップでスキップ</div>`;
+  $('winOverlay').dataset.fx = fxv ? r.fx : '';
+  $('woCard').innerHTML = `<div class="woFx">${particles}</div>${fxv ? '<div class="woDeco"></div>' : ''}<div class="woTitle ${isRon ? '' : 'tsumo'}">${isRon ? 'RON!' : 'TSUMO!'}</div><div class="woWinner woFade" id="woStage1">${winner.wind} ${escapeHtml(winner.name)}</div><div class="woHand woFade" id="woStage2">${handTiles}${melds}</div><div class="woYaku">${(r.han || []).map((h, i) => `<div class="yk" id="yk${i}">${escapeHtml(h.name)} <b>${h.han}翻</b></div>`).join('')}</div><div class="woScoreLine woFade" id="woStage3">${r.hanTotal}翻${r.fu}符 ${escapeHtml(String(r.points))}点</div><div class="woPoints woFade" id="woPoints">+0点</div><div class="woHint">タップでスキップ</div>`;
   $('winOverlay').classList.remove('woHidden');
   playThump();
   const timers = [];
@@ -430,7 +524,7 @@ function skipWinOverlay(){
 }
 function closeWinOverlay(){
   if (woState) { woState.timers.forEach(clearTimeout); if (woState.raf) cancelAnimationFrame(woState.raf); woState = null; }
-  const o = $('winOverlay'); if (o) o.classList.add('woHidden');
+  const o = $('winOverlay'); if (o) { o.classList.add('woHidden'); o.dataset.fx = ''; }
 }
 function playWin(mine){ (mine ? [523, 659, 784, 1047] : [392, 523, 659]).forEach((fr, i) => tone(fr, i * 0.11, 0.24, 'triangle', 0.13)); }
 function toggleSound(){

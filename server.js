@@ -720,8 +720,31 @@ function exhaustHand(room) {
     message: `流局（テンパイ：${tenpaiSeats.map(i => g.players[i].name).join('、') || 'なし'}）`,
   }, dealerTenpai);
 }
+const PERKS_BY_ID = new Map((accountDb.PERK_CATALOG || []).map(p => [p.id, p]));
+
+// Decide the winning effect for a hand (A5, method B). Reads ONLY
+// server memory: the seat's member record carries the equipment that
+// was loaded from the DB when the member attached (and kept in sync
+// by the equip endpoint). No DB access here or in state polling.
+// Anything missing or invalid resolves to null = the default effect.
+function resolveWinFx(room, seat, type) {
+  const g = room.game;
+  const m = g && g.seats ? g.seats[seat] : null;
+  const v = m && m.fx ? m.fx[type] : null;
+  if (typeof v !== 'string') return null;
+  const p = PERKS_BY_ID.get(v);
+  return p && p.type === type ? v : null;
+}
+
 function endHand(room, result, dealerTenpai) {
   const g = room.game;
+  // Stamp the winner's equipped effect id onto the result so every
+  // participant's client plays the same effect. Only the perk id is
+  // added — never an account id or any other account information.
+  result.fx = null;
+  if (result.winner != null && (result.type === 'ron' || result.type === 'tsumo')) {
+    result.fx = resolveWinFx(room, result.winner, result.type);
+  }
   g.result = result;
   g.phase = 'handEnd';
   g.turnStartedAt = null; g.turnDeadline = null;
@@ -1007,6 +1030,39 @@ function guestIssueAllowed(key) {
   return true;
 }
 
+// --- Redeem attempt guard (A5) ---------------------------------------
+// Failed special-code redemption attempts are counted per account and
+// per client key (same IP determination as the issuance guard) in
+// memory only. Only failures count; a successful redemption never
+// consumes budget. State resets on restart, like the issuance guard.
+const REDEEM_FAIL_LIMIT = 10;
+const REDEEM_FAIL_WINDOW_MS = 60 * 60 * 1000;
+const REDEEM_FAIL_MAX_KEYS = 1000;
+const redeemFails = new Map(); // key -> { count, windowStart }
+
+function redeemFailEntry(key, t, create) {
+  let e = redeemFails.get(key);
+  if (e && t - e.windowStart >= REDEEM_FAIL_WINDOW_MS) { redeemFails.delete(key); e = null; }
+  if (!e && create) {
+    if (redeemFails.size >= REDEEM_FAIL_MAX_KEYS) {
+      let oldestKey; let oldestStart = Infinity;
+      for (const [k, v] of redeemFails) if (v.windowStart < oldestStart) { oldestStart = v.windowStart; oldestKey = k; }
+      if (oldestKey !== undefined) redeemFails.delete(oldestKey);
+    }
+    e = { count: 0, windowStart: t };
+    redeemFails.set(key, e);
+  }
+  return e || null;
+}
+function redeemThrottled(keys) {
+  const t = Date.now();
+  return keys.some(k => { const e = redeemFailEntry(k, t, false); return !!e && e.count >= REDEEM_FAIL_LIMIT; });
+}
+function redeemRecordFail(keys) {
+  const t = Date.now();
+  for (const k of keys) { const e = redeemFailEntry(k, t, true); if (e) e.count += 1; }
+}
+
 // Ensure the caller has an account: reuse a valid session, otherwise
 // issue a guest account and hand back the Set-Cookie value. Returns
 // { account, setCookie, nameDefaulted }; account is null whenever the
@@ -1048,7 +1104,7 @@ const server = http.createServer(async (req, res) => {
       const length = b.length === 'east-south' ? 'east-south' : 'east';
       const room = createRoom(String(b.name || 'プレイヤー').slice(0, 16), numPlayers, length);
       const acc = await ensureAccount(req, room.members[0].name);
-      if (acc.account) room.members[0].accountId = acc.account.id;
+      if (acc.account) { room.members[0].accountId = acc.account.id; room.members[0].fx = acc.account.equipped || { ron: null, tsumo: null }; }
       const createdBody = { code: room.code, playerId: room.members[0].id };
       if (acc.nameDefaulted) createdBody.nameDefaulted = true;
       return sendJSON(res, 200, createdBody, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
@@ -1061,7 +1117,7 @@ const server = http.createServer(async (req, res) => {
       if (room.members.length >= room.numPlayers) return sendJSON(res, 400, { error: '満員です' });
       const p = newPlayer(String(b.name || 'プレイヤー').slice(0, 16), false);
       const acc = await ensureAccount(req, p.name);
-      if (acc.account) p.accountId = acc.account.id;
+      if (acc.account) { p.accountId = acc.account.id; p.fx = acc.account.equipped || { ron: null, tsumo: null }; }
       room.members.push(p);
       const joinedBody = { code: room.code, playerId: p.id };
       if (acc.nameDefaulted) joinedBody.nameDefaulted = true;
@@ -1132,8 +1188,17 @@ const server = http.createServer(async (req, res) => {
       const r = await accountDb.getAccountBySession(token);
       if (r.ok) {
         // Only public profile fields. Never the token, its hash, the
-        // password hash, or any internal DB detail.
-        return sendJSON(res, 200, { player_code: r.account.playerCode, name: r.account.name, is_guest: r.account.isGuest, username: r.account.username });
+        // password hash, or any internal DB detail. A5 adds the
+        // account's own perk ownership / equipment and the public
+        // catalog — all information belonging to the caller.
+        const perksRes = await accountDb.listPerks(r.account.id);
+        if (!perksRes.ok) return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 200, {
+          player_code: r.account.playerCode, name: r.account.name, is_guest: r.account.isGuest, username: r.account.username,
+          perks: perksRes.perks.map(id => PERKS_BY_ID.get(id)).filter(Boolean),
+          equipped: r.account.equipped || { ron: null, tsumo: null },
+          catalog: accountDb.PERK_CATALOG || [],
+        });
       }
       if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
       return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
@@ -1160,6 +1225,58 @@ const server = http.createServer(async (req, res) => {
       // Reflect the new name in rooms this account is currently in.
       for (const room of rooms.values()) for (const m of room.members) if (m.accountId === auth.account.id) m.name = u.name;
       return sendJSON(res, 200, { ok: true, name: u.name });
+    }
+    if (url.pathname === '/api/account/redeem' && req.method === 'POST') {
+      // Cookie-authenticated mutation: strict Origin check first.
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const failKeys = ['acct:' + auth.account.id, 'ip:' + clientIpKey(req)];
+      if (redeemThrottled(failKeys)) return sendJSON(res, 429, { error: '試行回数が上限に達しました。しばらく時間をおいてください', code: 'too-many-attempts' });
+      const b = await readBody(req);
+      const r = await accountDb.redeemCode(auth.account.id, typeof b.code === 'string' ? b.code : '');
+      if (r.ok) return sendJSON(res, 200, { ok: true, perk: r.perk });
+      if (r.category === 'already-owned') return sendJSON(res, 200, { ok: true, alreadyOwned: true, perk: r.perk });
+      if (r.category === 'invalid') {
+        redeemRecordFail(failKeys);
+        // One generic message: never reveals whether a code exists
+        // or has been used.
+        return sendJSON(res, 400, { error: 'このコードは使えません', code: 'invalid-code' });
+      }
+      return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+    }
+    if (url.pathname === '/api/account/equip' && req.method === 'POST') {
+      // Cookie-authenticated mutation: strict Origin check first.
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const b = await readBody(req);
+      const perkId = b.perkId === undefined ? null : b.perkId;
+      if (perkId !== null && typeof perkId !== 'string') return sendJSON(res, 400, { error: '演出の指定が不正です', code: 'invalid-perk' });
+      const r = await accountDb.equipPerk(auth.account.id, b.slot, perkId);
+      if (!r.ok) {
+        if (r.category === 'invalid-slot') return sendJSON(res, 400, { error: 'スロットの指定が不正です', code: 'invalid-slot' });
+        if (r.category === 'invalid-perk') return sendJSON(res, 400, { error: '演出の指定が不正です', code: 'invalid-perk' });
+        if (r.category === 'type-mismatch') return sendJSON(res, 400, { error: 'その演出はこのスロットには装備できません', code: 'type-mismatch' });
+        if (r.category === 'not-owned') return sendJSON(res, 403, { error: '所有していない演出です', code: 'not-owned' });
+        return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      }
+      // M1 step 3: the DB write and the session-cache update already
+      // happened inside equipPerk; now sync every live room member of
+      // this account before responding. Takes effect from the next
+      // hand end onward.
+      for (const room of rooms.values()) for (const m of room.members) if (m.accountId === auth.account.id) m.fx = { ...r.equipped };
+      return sendJSON(res, 200, { ok: true, equipped: r.equipped });
     }
     if (url.pathname === '/api/state' && req.method === 'GET') {
       const room = rooms.get((url.searchParams.get('code') || '').toUpperCase());
@@ -1205,5 +1322,5 @@ if (require.main === module) {
 // Testability only: lets unit tests require() the scoring logic without
 // starting the HTTP server. No runtime behavior changes.
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { evaluateHand, isWinningCounts, canWinWith, countsOf, decomposeClosed, rooms, createRoom, startGame };
+  module.exports = { evaluateHand, isWinningCounts, canWinWith, countsOf, decomposeClosed, rooms, createRoom, startGame, endHand, resolveWinFx };
 }

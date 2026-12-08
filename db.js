@@ -158,6 +158,12 @@ const SCHEMA = [
      granted_at INTEGER NOT NULL,
      PRIMARY KEY (account_id, perk_id)
    )`,
+  `CREATE TABLE IF NOT EXISTS account_settings (
+     account_id TEXT PRIMARY KEY,
+     equipped_ron TEXT,
+     equipped_tsumo TEXT,
+     updated_at INTEGER NOT NULL
+   )`,
   `CREATE TABLE IF NOT EXISTS meta (
      key TEXT PRIMARY KEY,
      boots INTEGER NOT NULL DEFAULT 0,
@@ -167,6 +173,32 @@ const SCHEMA = [
 
 function sha256Hex(s) {
   return crypto.createHash('sha256').update(s).digest('hex');
+}
+
+/*
+ * Special-effect perk catalog (A5). The single source of truth for
+ * perk ids, their slot type and display names. Ids are immutable once
+ * issued: codes and account_perks rows reference them. 'default' is
+ * NOT a perk — it is the absence of an equipped perk (NULL).
+ */
+const PERK_CATALOG = [
+  { id: 'ron_lightning', type: 'ron', name: 'ライトニング' },
+  { id: 'ron_dragon', type: 'ron', name: 'ドラゴン' },
+  { id: 'tsumo_moon', type: 'tsumo', name: 'ムーンライト' },
+  { id: 'tsumo_nexus', type: 'tsumo', name: 'ネクサス' },
+];
+const PERKS_BY_ID = new Map(PERK_CATALOG.map(p => [p.id, p]));
+
+function perkById(id) {
+  return typeof id === 'string' ? PERKS_BY_ID.get(id) || null : null;
+}
+
+// Defensive read of stored equipment: only catalog ids whose type
+// matches the slot survive; anything else (unknown id, wrong type,
+// non-string) becomes null, i.e. the default effect.
+function sanitizeEquipped(ron, tsumo) {
+  const pick = (v, t) => { const p = perkById(v); return p && p.type === t ? p.id : null; };
+  return { ron: pick(ron, 'ron'), tsumo: pick(tsumo, 'tsumo') };
 }
 
 function generatePlayerCode() {
@@ -577,7 +609,7 @@ function createDb(options) {
       };
       const res = await runTransaction(steps, verify);
       if (res.outcome === 'committed') {
-        const account = { id: accountId, playerCode, name, isGuest: true, username: null };
+        const account = { id: accountId, playerCode, name, isGuest: true, username: null, equipped: { ron: null, tsumo: null } };
         cachePut(tokenHash, account, expiresAt);
         // nameDefaulted tells the caller the requested display name was
         // rejected by validation and the default name was used instead,
@@ -623,7 +655,7 @@ function createDb(options) {
     if (!config.enabled) return { ok: false, reason: 'disabled' };
     let r;
     try {
-      r = await exec('SELECT a.id, a.player_code, a.name, a.is_guest, a.username, s.expires_at FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?', [tokenHash]);
+      r = await exec('SELECT a.id, a.player_code, a.name, a.is_guest, a.username, s.expires_at, st.equipped_ron, st.equipped_tsumo FROM sessions s JOIN accounts a ON a.id = s.account_id LEFT JOIN account_settings st ON st.account_id = a.id WHERE s.token_hash = ?', [tokenHash]);
     } catch (e) {
       return { ok: false, reason: 'unavailable', category: e && e.category ? e.category : 'error' };
     }
@@ -635,7 +667,8 @@ function createDb(options) {
       exec('DELETE FROM sessions WHERE token_hash = ?', [tokenHash]).catch(() => {});
       return { ok: false, reason: 'expired' };
     }
-    const account = { id: row[0], playerCode: row[1], name: row[2], isGuest: !!row[3], username: row[4] || null };
+    // A missing account_settings row means both slots are default (A5).
+    const account = { id: row[0], playerCode: row[1], name: row[2], isGuest: !!row[3], username: row[4] || null, equipped: sanitizeEquipped(row[6], row[7]) };
     cachePut(tokenHash, account, expiresAt);
     return { ok: true, account };
   }
@@ -668,6 +701,139 @@ function createDb(options) {
     if (!check.rows.length || check.rows[0][0] !== v.name) return { ok: false, reason: 'unavailable', category: 'verify' };
     for (const e of sessionCache.values()) if (e.account.id === accountId) e.account.name = v.name;
     return { ok: true, name: v.name };
+  }
+
+  /*
+   * Owned perk ids for an account (A5). Unknown ids stored in the DB
+   * (e.g. a retired perk) are filtered out here so callers only ever
+   * see catalog ids.
+   */
+  async function listPerks(accountId) {
+    if (!config.enabled) return { ok: false, reason: 'disabled' };
+    try {
+      const r = await exec('SELECT perk_id FROM account_perks WHERE account_id = ? ORDER BY granted_at', [accountId]);
+      return { ok: true, perks: r.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)) };
+    } catch (e) {
+      return { ok: false, reason: 'unavailable', category: e && e.category ? e.category : 'error' };
+    }
+  }
+
+  // Codes are 16 characters from the unambiguous player-code alphabet.
+  // Displayed grouping (spaces / hyphens) and case are normalized away.
+  function normalizeCode(raw) {
+    if (typeof raw !== 'string') return null;
+    const c = raw.replace(/[\s-]+/g, '').toUpperCase();
+    if (c.length !== 16) return null;
+    for (const ch of c) if (!PLAYER_CODE_ALPHABET.includes(ch)) return null;
+    return c;
+  }
+
+  /*
+   * Redeem a special code (A5). The plaintext code is never stored;
+   * the DB holds its SHA-256 hash (codes.code_hash). Claim and grant
+   * are one transaction: the code is marked used ONLY while unused,
+   * the perk row is inserted, and both are verified before COMMIT —
+   * any failure rolls both back, so a code is never consumed without
+   * its grant, and a grant never happens without consuming the code.
+   * A code for a perk the account already owns is NOT consumed.
+   * Categories: 'invalid' (unknown code, used by someone else, bad
+   * format, retired perk — deliberately indistinguishable),
+   * 'already-owned', 'disabled', 'unavailable', 'unknown'.
+   */
+  async function redeemCode(accountId, rawCode) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const code = normalizeCode(rawCode);
+    if (!code) return { ok: false, category: 'invalid' };
+    const codeHash = sha256Hex(code);
+    let row;
+    try {
+      const r = await exec('SELECT perk_id, used_by FROM codes WHERE code_hash = ?', [codeHash]);
+      row = r.rows[0] || null;
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    if (!row) return { ok: false, category: 'invalid' };
+    const perk = PERKS_BY_ID.get(row[0]);
+    if (!perk) return { ok: false, category: 'invalid' };
+    if (row[1] && row[1] !== accountId) return { ok: false, category: 'invalid' };
+    let owned;
+    try {
+      const own = await exec('SELECT perk_id FROM account_perks WHERE account_id = ? AND perk_id = ?', [accountId, perk.id]);
+      owned = own.rows.length > 0;
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    if (owned) return { ok: false, category: 'already-owned', perk };
+    const ts = now();
+    const steps = [
+      { sql: 'UPDATE codes SET used_by = ?, used_at = ? WHERE code_hash = ? AND used_by IS NULL', args: [accountId, ts, codeHash] },
+      { sql: 'INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', args: [accountId, perk.id, ts] },
+      { sql: 'SELECT (SELECT COUNT(*) FROM codes WHERE code_hash = ? AND used_by = ?), (SELECT COUNT(*) FROM account_perks WHERE account_id = ? AND perk_id = ?)', args: [codeHash, accountId, accountId, perk.id] },
+    ];
+    const verify = (results) => {
+      const bad = results.find(r => !r || !r.ok);
+      if (bad) return { action: 'rollback', outcome: 'failed', why: 'step-error', classification: isPermanentSqlError(bad.errorMessage) ? 'sql-permanent' : 'sql' };
+      const counts = results[2].rows[0] || [0, 0];
+      if (counts[0] === 1 && counts[1] === 1) return { action: 'commit', classification: 'perk-granted' };
+      return { action: 'rollback', outcome: 'failed', why: 'verify-counts' };
+    };
+    const res = await runTransaction(steps, verify);
+    if (res.outcome === 'committed') return { ok: true, perk };
+    if (res.outcome === 'unknown') return { ok: false, category: 'unknown' };
+    // Lost a race: re-read the ownership state and report what holds.
+    try {
+      const own = await exec('SELECT perk_id FROM account_perks WHERE account_id = ? AND perk_id = ?', [accountId, perk.id]);
+      if (own.rows.length) return { ok: false, category: 'already-owned', perk };
+    } catch (e) { /* fall through to invalid */ }
+    return { ok: false, category: 'invalid' };
+  }
+
+  /*
+   * Equip or unequip a perk for one slot (A5). The write is a
+   * single-column upsert: equipping ron never reads or rewrites the
+   * tsumo column and vice versa, so simultaneous first-time equips of
+   * different slots from two tabs cannot clobber each other (M3).
+   * On success the session cache entries for the account are updated
+   * in place (M1 step 2); the caller syncs live room members next
+   * (M1 step 3) before responding.
+   * Categories: 'invalid-slot' | 'invalid-perk' | 'type-mismatch' |
+   * 'not-owned' | 'disabled' | 'unavailable'.
+   */
+  async function equipPerk(accountId, slot, perkId) {
+    if (slot !== 'ron' && slot !== 'tsumo') return { ok: false, category: 'invalid-slot' };
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    let value = null;
+    if (perkId !== null && perkId !== undefined) {
+      const perk = PERKS_BY_ID.get(perkId);
+      if (!perk) return { ok: false, category: 'invalid-perk' };
+      if (perk.type !== slot) return { ok: false, category: 'type-mismatch' };
+      let own;
+      try {
+        own = await exec('SELECT perk_id FROM account_perks WHERE account_id = ? AND perk_id = ?', [accountId, perk.id]);
+      } catch (e) {
+        return { ok: false, category: 'unavailable' };
+      }
+      if (!own.rows.length) return { ok: false, category: 'not-owned' };
+      value = perk.id;
+    }
+    const col = slot === 'ron' ? 'equipped_ron' : 'equipped_tsumo'; // fixed pair, never user input
+    const ts = now();
+    try {
+      await exec(`INSERT INTO account_settings (account_id, ${col}, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET ${col} = excluded.${col}, updated_at = excluded.updated_at`, [accountId, value, ts]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable', detail: e && e.category ? e.category : 'error' };
+    }
+    let s;
+    try {
+      s = await exec('SELECT equipped_ron, equipped_tsumo FROM account_settings WHERE account_id = ?', [accountId]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    if (!s.rows.length) return { ok: false, category: 'unavailable', detail: 'settings-missing' };
+    const equipped = sanitizeEquipped(s.rows[0][0], s.rows[0][1]);
+    if (equipped[slot] !== value) return { ok: false, category: 'unavailable', detail: 'verify' };
+    for (const e of sessionCache.values()) if (e.account.id === accountId) e.account.equipped = equipped;
+    return { ok: true, equipped };
   }
 
   async function ensureSchema() {
@@ -785,7 +951,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the three operations below (A2), so callers can
   // never compose their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, normalizeCode };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -804,4 +970,11 @@ module.exports = {
   getAccountBySession: (token) => defaultDb.getAccountBySession(token),
   updateAccountName: (accountId, name) => defaultDb.updateAccountName(accountId, name),
   validatePlayerName: (raw) => validatePlayerName(raw),
+  listPerks: (accountId) => defaultDb.listPerks(accountId),
+  redeemCode: (accountId, rawCode) => defaultDb.redeemCode(accountId, rawCode),
+  equipPerk: (accountId, slot, perkId) => defaultDb.equipPerk(accountId, slot, perkId),
+  normalizeCode: (raw) => defaultDb.normalizeCode(raw),
+  PERK_CATALOG,
+  perkById,
+  sanitizeEquipped,
 };
