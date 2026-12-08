@@ -79,8 +79,11 @@
   .discZone .tile.lastDisc { outline:2px solid #55D6F5; outline-offset:-1px; }
   @keyframes discardIn { from { transform:translateY(45%) scale(.85); opacity:.15; } to { transform:translateY(0) scale(1); opacity:1; } }
   .discZone .tile.justDiscarded { animation:discardIn .3s ease; }
-  .meldCorner { position:absolute; right:1%; bottom:8.8%; display:flex; }
-  .meldCorner .meld { display:inline-flex; gap:1px; margin-left:4px; }
+  .meldCorner { position:absolute; right:1%; bottom:8.8%; display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+  .meldCorner .meld { display:inline-flex; gap:1px; }
+  .sideLayer.me .meldCorner { bottom:6.4%; }
+  .sideLayer.hasMelds .discZone { left:45%; }
+  .sideLayer.me.hasMelds .discZone { left:44%; }
   .meldCorner .tile { width:5.6cqw; height:7.8cqw; font-size:3.4cqw; margin:0; border-radius:2px; }
   .plate { position:absolute; z-index:5; display:flex; align-items:center; gap:1.4cqw; background:rgba(3,18,12,.85); border:1px solid rgba(199,208,214,.4); border-radius:1.6cqw; padding:0.9cqw 2cqw; font-size:3.3cqw; color:#eaf6f8; line-height:1.3; white-space:nowrap; }
   .pava { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; width:4.8cqw; height:4.8cqw; border-radius:50%; font-weight:bold; font-size:3.2cqw; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.4); box-shadow:inset 0 -2px 4px rgba(0,0,0,.35), 0 0 0 1.5px rgba(255,255,255,.35); }
@@ -228,7 +231,7 @@
   .myHand .tile:active { transform:translateY(2px); }
   .myHand { display:flex; gap:0; margin-top:4px; }
   .myHand .tile { flex:1 1 0; min-width:0; height:54px; font-size:19px; margin:0; border-radius:4px; padding:0; box-shadow:inset 0 -4px 0 rgba(120,100,60,.22), inset 0 2px 0 #ffffff, inset 0 7px 6px -5px rgba(255,255,255,.95), inset 0 0 0 1px rgba(255,255,255,.35), 0 5px 0 #c9b78e, 0 10px 11px rgba(0,0,0,.5); }
-  .myHand .tile.drawn { margin-left:6px; }
+  .myHand .tile.drawn { margin-left:12px; }
   .myHand.armed { outline:2px dashed #e8b93e; outline-offset:2px; }
   .meldRow { margin-top:4px; }
 </style>
@@ -1194,7 +1197,7 @@ function renderTableReal(g){
     const plate = ''; // プレートは回転させず、卓の各辺に横向きで別途表示する
     const handRow = isMe ? '' : `<div class="handRow">${Array.from({ length: p.handCount }, () => '<span class="tile back hback"></span>').join('')}</div>`;
     const stick = p.riichi ? `<div class="riichiStick ${justRiichi.has(p.seat) ? 'just' : ''}"></div>` : '';
-    return `<div class="sideLayer ${isMe ? 'me' : ''}" style="transform: rotate(${rots[k]}deg)"><div class="wallStrip">${wbacks(wallShares[k])}</div>${handRow}<div class="discZone">${discTiles}</div>${melds}${stick}</div>`;
+    return `<div class="sideLayer ${isMe ? 'me' : ''} ${p.melds.length ? 'hasMelds' : ''}" style="transform: rotate(${rots[k]}deg)"><div class="wallStrip">${wbacks(wallShares[k])}</div>${handRow}<div class="discZone">${discTiles}</div>${melds}${stick}</div>`;
   };
   const platePos = ['left:1%; bottom:1%', 'right:1%; bottom:1%', 'right:1%; top:1%', 'left:1%; top:1%'];
   const PAVA = ['linear-gradient(145deg,#e0658a,#a03a5e)', 'linear-gradient(145deg,#4f9de0,#2b5ea8)', 'linear-gradient(145deg,#f0b04a,#c47b1e)', 'linear-gradient(145deg,#58c98a,#2b7a4e)'];
@@ -1208,7 +1211,14 @@ function renderTableReal(g){
   const edgeOn = pos => (n === 4 ? curRel === pos : pos === 0 ? curRel === 0 : pos === 1 ? curRel === 1 : pos === 3 ? curRel === 2 : false) ? 'on' : '';
   const center = `<div class="centerPanel"><div class="edgeLight b ${edgeOn(0)}"></div><div class="edgeLight r ${edgeOn(1)}"></div><div class="edgeLight t ${edgeOn(2)}"></div><div class="edgeLight l ${edgeOn(3)}"></div><div class="wind">${g.roundWind}</div><div>${['一','二','三','四','五','六','七','八'][g.handNumber - 1] || g.handNumber}局 ${g.honba}本場</div><div class="doraC">${g.doraIndicators.map(t => tileHTML(t)).join('')}</div></div>`;
   const me = rel(0);
-  const handBtns = me.hand ? me.hand.map((t, i) => `<button class="tile ${tileClass(t.t)} ${t.red ? 'red' : ''} ${t.id === confirmSel ? 'sel' : ''} ${me.hand.length % 3 === 2 && i === me.hand.length - 1 ? 'drawn' : ''}" ${g.myTurn ? `onclick="discard(${t.id})"` : ''} ${g.myTurn ? '' : 'disabled'}>${tileFace(t.t)}</button>`).join('') : '';
+  const drawnTile = me.drawnId != null && me.hand ? me.hand.find(t => t.id === me.drawnId) || null : null;
+  const handTiles = drawnTile ? me.hand.filter(t => t.id !== drawnTile.id) : (me.hand || []);
+  const tileBtn = (t, extra) => {
+    const locked = me.riichi && !(drawnTile && t.id === drawnTile.id);
+    const active = g.myTurn && !locked;
+    return `<button class="tile ${tileClass(t.t)} ${t.red ? 'red' : ''} ${t.id === confirmSel ? 'sel' : ''} ${extra || ''}" ${active ? `onclick="discard(${t.id})"` : ''} ${active ? '' : 'disabled'}>${tileFace(t.t)}</button>`;
+  };
+  const handBtns = me.hand ? handTiles.map(t => tileBtn(t)).join('') + (drawnTile ? tileBtn(drawnTile, 'drawn') : '') : '';
   $('playersArea').innerHTML = `<div class="rtWrap"><div class="rtable"><div class="felt">${layers}${center}${plates}</div></div><div class="myHand ${riichiArmed ? 'armed' : ''}">${handBtns}</div></div>`;
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }

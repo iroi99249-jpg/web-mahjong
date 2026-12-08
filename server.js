@@ -627,6 +627,7 @@ function doDiscard(room, seat, tileId, declareRiichi) {
   const p = g.players[seat];
   const idx = p.hand.findIndex(t => t.id === tileId);
   if (idx === -1) return { error: 'その牌は手牌にありません' };
+  if (p.riichi && p.drawn && tileId !== p.drawn.id) return { error: 'リーチ中はツモった牌しか捨てられません' };
   if (declareRiichi && !p.riichi) {
     if (g.scores[seat] < 1000) return { error: '1000点未満ではリーチできません' };
     if (p.melds.some(m => m.open)) return { error: '鳴いているとリーチできません' };
@@ -634,7 +635,11 @@ function doDiscard(room, seat, tileId, declareRiichi) {
     p.riichi = true; p.ippatsu = true;
     g.scores[seat] -= 1000; g.riichiSticks++;
     g.log.push(`${p.name} がリーチ`);
-  } else if (p.ippatsu && seat !== g.current) { /* keep */ }
+  } else if (p.ippatsu) {
+    // ippatsu covers only the rest of this round: the riichi player
+    // has drawn (and not won) and now discards, so the window closes
+    p.ippatsu = false;
+  }
   const [tile] = p.hand.splice(idx, 1);
   p.drawn = null;
   p.discards.push(tile);
@@ -651,11 +656,13 @@ function doDiscard(room, seat, tileId, declareRiichi) {
     // least one yaku. Use the exact same evaluation as doRon so the ron
     // button never appears for a yaku-less hand and a real ron never fails.
     if (!furiten && evaluateHand(room, i, tile.t, false)) opts.push('ron');
-    const same = q.hand.filter(t => t.t === tile.t).length;
-    if (same >= 3) opts.push('kan');
-    if (same >= 2) opts.push('pon');
-    if (i === nextSeat(room, seat) && room.numPlayers === 4) {
-      if (chiOptions(q, tile.t).length) opts.push('chi');
+    if (!q.riichi) {
+      const same = q.hand.filter(t => t.t === tile.t).length;
+      if (same >= 3) opts.push('kan');
+      if (same >= 2) opts.push('pon');
+      if (i === nextSeat(room, seat) && room.numPlayers === 4) {
+        if (chiOptions(q, tile.t).length) opts.push('chi');
+      }
     }
     if (opts.length) candidates[i] = opts;
   }
@@ -932,9 +939,9 @@ function cpuTakeTurn(room) {
     const ev = evaluateHand(room, seat, null, true);
     if (ev) { doTsumo(room, seat); return; }
   }
-  // ankan (closed kan) if four of a kind
+  // ankan (closed kan) if four of a kind (never while in riichi)
   const c = countsOf(p.hand);
-  for (let t = 0; t < 34; t++) {
+  for (let t = 0; t < 34 && !p.riichi; t++) {
     if (c[t] === 4) {
       const taken = [];
       for (let i = 0; i < 4; i++) { const idx = p.hand.findIndex(x => x.t === t); taken.push(p.hand.splice(idx, 1)[0]); }
@@ -1012,6 +1019,7 @@ function publicState(room, playerId) {
       wind: winds[(i - g.dealer + room.numPlayers) % room.numPlayers],
       handCount: p.hand.length,
       hand: i === mySeat ? p.hand : null, // only own hand is visible
+      drawnId: i === mySeat && p.drawn ? p.drawn.id : null,
       melds: p.melds, discards: p.discards, riichi: p.riichi,
       isDealer: i === g.dealer, isCurrent: i === g.current,
     })),
@@ -1030,7 +1038,7 @@ function publicState(room, playerId) {
       base.game.canTsumo = isWinningCounts(countsOf(me.hand), me.melds.length) && !!evaluateHand(room, mySeat, null, true);
       base.game.canRiichi = !me.riichi && !me.melds.some(m => m.open) && g.scores[mySeat] >= 1000 && isTenpaiAfterDiscard(me);
       const c = countsOf(me.hand);
-      base.game.canKan = c.some(n => n === 4);
+      base.game.canKan = !me.riichi && c.some(n => n === 4);
     }
     if (g.pending && g.pending.candidates[mySeat] && !(mySeat in g.pending.responses)) {
       base.game.pendingForMe = { tile: g.pending.tile, fromSeat: g.pending.fromSeat, options: g.pending.candidates[mySeat] };
@@ -1343,6 +1351,7 @@ const server = http.createServer(async (req, res) => {
       } else if (b.action === 'kan') {
         if (g.current !== seat || g.pending) return sendJSON(res, 400, { error: 'カンできません' });
         const p = g.players[seat];
+        if (p.riichi) return sendJSON(res, 400, { error: 'リーチ中はカンできません' });
         const c = countsOf(p.hand);
         const t = c.findIndex(n => n === 4);
         if (t === -1) return sendJSON(res, 400, { error: 'カンできる牌がありません' });
