@@ -147,6 +147,18 @@
   .friendsBtn { position:absolute; top:calc(168px + env(safe-area-inset-top)); left:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; font-size:13px; transition:transform .08s ease; }
   .friendsBtn:active { transform:scale(.95); }
   .friendsBtn .fbadge { background:#ff5d5d; color:#fff; border-radius:999px; font-size:11px; padding:1px 7px; font-weight:bold; }
+  #panelFriends { position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; background:rgba(2,10,7,0); transition:background .18s ease; }
+  #panelFriends.open { background:rgba(2,10,7,.55); }
+  .friendsWindow { position:relative; width:88%; max-width:480px; height:60dvh; max-height:640px; display:flex; flex-direction:column; background:rgba(7,26,19,.92); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border:1px solid rgba(85,214,245,.6); border-radius:18px; box-shadow:0 0 18px rgba(85,214,245,.25), 0 18px 44px rgba(0,0,0,.55); opacity:0; transform:scale(.95); transition:opacity .18s ease, transform .18s ease; }
+  #panelFriends.open .friendsWindow { opacity:1; transform:scale(1); }
+  #panelFriends.closing .friendsWindow { opacity:0; transform:scale(.95); }
+  .friendsHead { display:flex; align-items:center; justify-content:space-between; padding:14px 16px 6px; }
+  .friendsHead h2 { margin:0; }
+  .friendsClose { width:40px; height:40px; min-height:40px; padding:0; border-radius:50%; font-size:20px; line-height:1; background:rgba(9,30,22,.6); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; }
+  .friendsClose:active { transform:scale(.92); }
+  .friendsScroll { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:4px 16px 16px; }
+  body.noanim #panelFriends, body.noanim .friendsWindow { transition:none; }
+  @media (prefers-reduced-motion: reduce) { #panelFriends, .friendsWindow { transition:none; } }
   .lockerBtn { position:absolute; top:calc(118px + env(safe-area-inset-top)); right:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,217,77,.5); color:#ffe9a8; font-size:13px; transition:transform .08s ease; }
   .lockerBtn:active { transform:scale(.95); }
   .perkRow .pdesc { display:block; font-size:11px; color:#9fb3ab; margin-top:1px; }
@@ -310,7 +322,7 @@
         <span id="menuProfileFx" class="statusFx">アカウント未設定</span>
         <span class="statusHint">タップでアカウント・演出</span>
       </button>
-      <button class="friendsBtn" onclick="showHomePanel('friends')" aria-label="フレンド">
+      <button class="friendsBtn" onclick="openFriends()" aria-label="フレンド">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         <span>フレンド</span><span class="fbadge" id="friendsBadge" style="display:none"></span>
       </button>
@@ -409,8 +421,13 @@
       </div>
       <button class="sub" onclick="showHomePanel('menu')">戻る</button>
     </div>
-    <div id="panelFriends" style="display:none">
-      <h2>フレンド</h2>
+    <div id="panelFriends" style="display:none" onclick="if(event.target===this)closeFriends()">
+      <div class="friendsWindow" role="dialog" aria-modal="true" aria-label="フレンド">
+        <div class="friendsHead">
+          <h2>フレンド</h2>
+          <button class="friendsClose" onclick="closeFriends()" aria-label="閉じる">×</button>
+        </div>
+        <div class="friendsScroll">
       <div id="friendsBody">
         <div class="row">
           <label>プレイヤーコード <input id="friendCode" maxlength="8" placeholder="8文字のコード" autocomplete="off" style="text-transform:uppercase"></label>
@@ -432,7 +449,8 @@
       <div class="card" id="friendUnavailable" style="display:none">
         <p class="muted">アカウント情報がありません。部屋を作成するか参加すると自動で作成されます。</p>
       </div>
-      <button class="sub" onclick="showHomePanel('menu')">戻る</button>
+        </div>
+      </div>
     </div>
     <div id="panelCreate" style="display:none">
       <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
@@ -685,13 +703,12 @@ function showHomePanel(name){
   const panelChanged = homePanel !== name;
   homePanel = name;
   const target = 'panel' + name[0].toUpperCase() + name.slice(1);
-  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings', 'panelLocker', 'panelFriends']) {
+  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings', 'panelLocker']) {
     $(p).style.display = p === target ? '' : 'none';
   }
   const pb = $('panelBack'); if (pb) pb.style.display = name === 'menu' ? 'none' : '';
   if (name === 'account') loadAccount();
   if (name === 'locker') { loadAccount(); showLockerCat(lockerCat); }
-  if (name === 'friends') loadFriends();
   if (name === 'settings') { renderSettings(); showSettingsCat(settingsCat); }
   if (panelChanged) playSfx('whoosh');
   window.scrollTo(0, 0);
@@ -833,6 +850,26 @@ async function equipPerk(slot, perkId){
   } catch(e) { $('lockerMsg').textContent = e.message; }
 }
 let friendsData = null;
+let friendsCloseTimer = null;
+function openFriends(){
+  const ov = $('panelFriends');
+  if (!ov) return;
+  if (friendsCloseTimer) { clearTimeout(friendsCloseTimer); friendsCloseTimer = null; }
+  ov.classList.remove('closing');
+  ov.style.display = 'flex';
+  // Next frame so the open transition actually plays.
+  requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('open')));
+  loadFriends();
+}
+function closeFriends(){
+  const ov = $('panelFriends');
+  if (!ov || ov.style.display === 'none') return;
+  ov.classList.remove('open');
+  ov.classList.add('closing');
+  const hide = () => { ov.style.display = 'none'; ov.classList.remove('closing'); friendsCloseTimer = null; };
+  if (document.body.classList.contains('noanim')) { hide(); return; }
+  friendsCloseTimer = setTimeout(hide, 190);
+}
 function friendStatusText(f){
   if (f.status === 'lobby') return 'ロビーで待機中';
   if (f.status === 'playing') return '対局中';
@@ -856,7 +893,7 @@ function renderFriends(){
   $('friendIncoming').querySelectorAll('button[data-faccept]').forEach(b => { b.onclick = () => respondFriend(b.getAttribute('data-faccept'), true); });
   $('friendIncoming').querySelectorAll('button[data-fdecline]').forEach(b => { b.onclick = () => respondFriend(b.getAttribute('data-fdecline'), false); });
   $('friendList').querySelectorAll('button[data-fremove]').forEach(b => { b.onclick = () => removeFriend(b.getAttribute('data-fremove')); });
-  $('friendList').querySelectorAll('button[data-fjoin]').forEach(b => { b.onclick = () => { $('joinCode').value = b.getAttribute('data-fjoin'); $('joinBtn').onclick(); }; });
+  $('friendList').querySelectorAll('button[data-fjoin]').forEach(b => { b.onclick = () => { closeFriends(); $('joinCode').value = b.getAttribute('data-fjoin'); $('joinBtn').onclick(); }; });
 }
 async function loadFriends(){
   try {
