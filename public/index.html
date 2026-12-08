@@ -23,14 +23,14 @@
   button.sub { background:#1c2f2a; color:#d7e6ea; border:1px solid rgba(199,208,214,.55); }
   button.danger { background:#d9534f; color:#fff; }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
-  .tile { display:inline-flex; align-items:center; justify-content:center; width:38px; height:52px; background:linear-gradient(180deg,#fffef8,#f1e8cf); color:#20302a; border-radius:5px; border:1px solid #b3a888; box-shadow:inset 0 -4px 0 rgba(120,100,60,.22), inset 0 2px 0 #ffffff, 0 2px 3px rgba(0,0,0,.4); font-size:17px; font-weight:bold; margin:1px; user-select:none; position:relative; }
+  .tile { display:inline-flex; align-items:center; justify-content:center; width:38px; height:52px; background:linear-gradient(180deg,#fffef9 0%,#fdf6e0 52%,#f3e9cd 84%,#e7d9b8 100%); color:#20302a; border-radius:5px; border:1px solid #b3a888; box-shadow:inset 0 -4px 0 rgba(120,100,60,.22), inset 0 2px 0 #ffffff, inset 0 7px 6px -5px rgba(255,255,255,.95), inset 0 0 0 1px rgba(255,255,255,.35), 0 2px 3px rgba(0,0,0,.4); font-size:17px; font-weight:bold; margin:1px; user-select:none; position:relative; }
   .tile svg { width:96%; height:96%; display:block; }
-  .faceTxt { display:flex; flex-direction:column; align-items:center; line-height:1.02; }
+  .faceTxt { display:flex; flex-direction:column; align-items:center; line-height:1.02; font-family:"Hiragino Mincho ProN", "YuMincho", "Yu Mincho", serif; text-shadow:0 1px 0 rgba(255,255,255,.7), 0 -1px 1px rgba(30,30,20,.22); }
   .faceWrap { position:relative; display:inline-flex; align-items:center; justify-content:center; width:100%; height:100%; }
   .souNum { position:absolute; right:1%; bottom:0; font-size:.68em; font-weight:bold; color:#14532d; background:rgba(255,255,255,.9); border:1px solid rgba(20,83,45,.35); border-radius:3px; padding:0 2px; line-height:1.25; }
   .souNum.pin { color:#1c46a8; border-color:rgba(28,70,168,.35); }
-  .faceTxt .ftNum { font-size:1.02em; }
-  .faceTxt .ftSuit { font-size:.7em; color:#b03a3a; }
+  .faceTxt .ftNum { font-size:1.02em; color:#1d2f6e; }
+  .faceTxt .ftSuit { font-size:.72em; color:#c62f2f; }
   .faceTxt.honor { font-size:1.12em; }
   .tile.red::after { content:''; position:absolute; top:4%; right:5%; width:20%; height:14%; background:#d23c3c; border-radius:50%; box-shadow:0 0 0 1.5px #fff inset; }
   .tile.back { background:radial-gradient(circle at 50% 36%, rgba(255,255,255,.28) 0 16%, rgba(255,255,255,0) 17%), linear-gradient(180deg,#14a05c,#0a5c36); border-color:#084a2c; box-shadow:inset 0 0 0 3px rgba(255,255,255,.14), inset 0 -3px 0 rgba(0,0,0,.25), 0 2px 3px rgba(0,0,0,.4); }
@@ -401,21 +401,33 @@ const PIN_POS = {
   9: [[9,12,'b'],[20,12,'b'],[31,12,'b'],[9,28,'g'],[20,28,'g'],[31,28,'g'],[9,44,'r'],[20,44,'r'],[31,44,'r']],
 };
 const SUIT_COLOR = { b: '#1c46a8', g: '#0f8a3d', r: '#c62f2f' };
-function pinSVG(n){
-  if (n === 1) return `<svg viewBox="0 0 40 56"><circle cx="20" cy="28" r="14" fill="none" stroke="#1c46a8" stroke-width="5"/><circle cx="20" cy="28" r="8.4" fill="none" stroke="#0f8a3d" stroke-width="4.4"/><circle cx="20" cy="28" r="4.6" fill="#c62f2f"/></svg>`;
-  const r = n <= 3 ? 8.4 : n <= 6 ? 7.8 : 6.9;
-  return `<svg viewBox="0 0 40 56">${PIN_POS[n].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${SUIT_COLOR[c]}" fill-opacity="0.3" stroke="${SUIT_COLOR[c]}" stroke-width="4.6"/><circle cx="${x}" cy="${y}" r="${r * 0.46}" fill="${SUIT_COLOR[c]}"/>`).join('')}</svg>`;
+const PIN_DEFS = `<defs><radialGradient id="pgB" cx="38%" cy="32%" r="82%"><stop offset="0%" stop-color="#5b83e0"/><stop offset="55%" stop-color="#1c46a8"/><stop offset="100%" stop-color="#122e6e"/></radialGradient><radialGradient id="pgG" cx="38%" cy="32%" r="82%"><stop offset="0%" stop-color="#3ecf6e"/><stop offset="55%" stop-color="#0f8a3d"/><stop offset="100%" stop-color="#0a5c29"/></radialGradient><radialGradient id="pgR" cx="38%" cy="32%" r="82%"><stop offset="0%" stop-color="#f08383"/><stop offset="55%" stop-color="#c62f2f"/><stop offset="100%" stop-color="#8c1d1d"/></radialGradient></defs>`;
+const PIN_GRAD = { b: 'pgB', g: 'pgG', r: 'pgR' };
+const PIN_RING = { b: '#0f8a3d', g: '#1c46a8', r: '#0f8a3d' };
+function pinCircle(x, y, r, c){
+  return `<g><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${PIN_GRAD[c]})"/><circle cx="${x}" cy="${y}" r="${(r * 0.8).toFixed(1)}" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="0.9"/><circle cx="${x}" cy="${y}" r="${(r * 0.6).toFixed(1)}" fill="none" stroke="${PIN_RING[c]}" stroke-width="${(r * 0.3).toFixed(1)}"/><circle cx="${x}" cy="${y}" r="${(r * 0.26).toFixed(1)}" fill="url(#${PIN_GRAD[c]})" stroke="rgba(255,255,255,.45)" stroke-width="0.7"/></g>`;
 }
+function pinSVG(n){
+  if (n === 1) {
+    const dots = Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4; return `<circle cx="${(20 + 11.9 * Math.cos(a)).toFixed(1)}" cy="${(28 + 11.9 * Math.sin(a)).toFixed(1)}" r="1.8" fill="${k % 2 ? '#0f8a3d' : '#1c46a8'}"/>`; }).join('');
+    return `<svg viewBox="0 0 40 56">${PIN_DEFS}<circle cx="20" cy="28" r="14.6" fill="none" stroke="url(#pgB)" stroke-width="3.2"/>${dots}<circle cx="20" cy="28" r="8.6" fill="none" stroke="url(#pgG)" stroke-width="3.4"/><circle cx="20" cy="28" r="4.4" fill="url(#pgR)"/></svg>`;
+  }
+  const r = n <= 3 ? 8.4 : n <= 6 ? 7.8 : 6.9;
+  return `<svg viewBox="0 0 40 56">${PIN_DEFS}${PIN_POS[n].map(([x, y, c]) => pinCircle(x, y, r, c)).join('')}</svg>`;
+}
+const BAM_DEFS = `<defs><linearGradient id="bgG" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#3cc977"/><stop offset="45%" stop-color="#12a04a"/><stop offset="100%" stop-color="#07632c"/></linearGradient><linearGradient id="bgB" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#4f8fe8"/><stop offset="45%" stop-color="#1c56b8"/><stop offset="100%" stop-color="#103a80"/></linearGradient><linearGradient id="bgR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ef8484"/><stop offset="45%" stop-color="#cf3838"/><stop offset="100%" stop-color="#8c1d1d"/></linearGradient></defs>`;
+const BAM_GRAD = { g: 'bgG', b: 'bgB', r: 'bgR' };
 function bambooSVG(n){
-  // 竹の茎として描く: 角の丸みを抑えた茎＋白い節の帯で、小さくても「竹」と分かる形にする
+  // 竹の茎：縦の質感が出る横方向グラデーション＋彫った節（暗い溝＋下の光）＋葉
   const stick = (x, y, c, h, w) => {
     const bands = h >= 20 ? [-h / 6, h / 6] : [0];
-    return `<g transform="translate(${x} ${y})"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${Math.min(3, w / 3)}" fill="${SUIT_COLOR[c]}" stroke="rgba(20,60,30,.55)" stroke-width="1.1"/>${bands.map(by => `<rect x="${-w / 2}" y="${(by - 1.1).toFixed(1)}" width="${w}" height="2.2" fill="#f7f2df"/>`).join('')}</g>`;
+    const leaf = h >= 20 ? `<path d="M${(w / 2 - 1).toFixed(1)} ${(-h / 2).toFixed(1)} q 6 -5 10 -4 q -4 5 -10 4" fill="url(#bgG)" stroke="rgba(10,70,30,.4)" stroke-width="0.6"/>` : '';
+    return `<g transform="translate(${x} ${y})"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${Math.min(3, w / 3)}" fill="url(#${BAM_GRAD[c]})" stroke="rgba(15,50,25,.55)" stroke-width="1"/>${bands.map(by => `<rect x="${-w / 2}" y="${(by - 0.9).toFixed(1)}" width="${w}" height="1.7" fill="rgba(0,40,18,.4)"/><rect x="${-w / 2}" y="${(by + 0.8).toFixed(1)}" width="${w}" height="0.9" fill="rgba(255,255,255,.5)"/>`).join('')}${leaf}</g>`;
   };
-  if (n === 1) return `<svg viewBox="0 0 40 56"><path d="M21 7 q11 -6 16 0 q-10 6 -16 0" fill="#0f8a3d"/><path d="M19 9 q-11 -6 -16 0 q10 6 16 0" fill="#0f8a3d"/><rect x="13" y="10" width="14" height="40" rx="3" fill="#0f8a3d" stroke="rgba(20,60,30,.55)" stroke-width="1.1"/><rect x="13" y="19" width="14" height="2.6" fill="#f7f2df"/><rect x="13" y="29" width="14" height="2.6" fill="#f7f2df"/><rect x="13" y="39" width="14" height="2.6" fill="#f7f2df"/></svg>`;
+  if (n === 1) return `<svg viewBox="0 0 40 56">${BAM_DEFS}<path d="M21 8 q12 -7 17 -1 q-10 6 -17 1" fill="url(#bgG)"/><path d="M19 10 q-12 -7 -17 -1 q10 6 17 1" fill="url(#bgG)"/><rect x="13" y="10" width="14" height="40" rx="3" fill="url(#bgG)" stroke="rgba(15,50,25,.55)" stroke-width="1"/>${[19, 29, 39].map(by => `<rect x="13" y="${by}" width="14" height="1.9" fill="rgba(0,40,18,.4)"/><rect x="13" y="${by + 1.9}" width="14" height="1" fill="rgba(255,255,255,.5)"/>`).join('')}</svg>`;
   const rows = new Set(PIN_POS[n].map(pos => pos[1])).size;
   const h = rows === 1 ? 30 : rows === 2 ? 21 : 14.5, w = rows === 3 ? 9 : 10.5;
-  return `<svg viewBox="0 0 40 56">${PIN_POS[n].map(([x, y, c]) => stick(x, y, c, h, w)).join('')}</svg>`;
+  return `<svg viewBox="0 0 40 56">${BAM_DEFS}${PIN_POS[n].map(([x, y, c]) => stick(x, y, c, h, w)).join('')}</svg>`;
 }
 const MAN_NUM = ['一','二','三','四','五','六','七','八','九'];
 const HONOR_TXT = { 27: ['東','#20403a'], 28: ['南','#20403a'], 29: ['西','#20403a'], 30: ['北','#20403a'], 31: ['白','#2456c8'], 32: ['發','#1a9e4b'], 33: ['中','#d23c3c'] };
