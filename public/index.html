@@ -263,6 +263,11 @@
   .myHand .tile { flex:1 1 0; min-width:0; height:54px; font-size:19px; margin:0; border-radius:4px; padding:0; box-shadow:inset 0 -4px 0 rgba(120,100,60,.22), inset 0 2px 0 #ffffff, inset 0 7px 6px -5px rgba(255,255,255,.95), inset 0 0 0 1px rgba(255,255,255,.35), 0 5px 0 #c9b78e, 0 10px 11px rgba(0,0,0,.5); touch-action:none; }
   .myHand .tile.dragging { transition:none; z-index:3; }
   .myHand .tile.swipeReady { box-shadow:0 0 0 2px #ffd94d, 0 0 18px rgba(255,210,80,.9), inset 0 -4px 0 rgba(120,100,60,.22), inset 0 2px 0 #ffffff, 0 5px 0 #c9b78e; }
+  #assistBar { margin:8px 2px 0; padding:8px 12px; border-radius:10px; background:rgba(85,214,245,.13); border:1px solid rgba(85,214,245,.45); color:#dff6ff; font-size:13px; line-height:1.5; }
+  .myHand .tile.assistPick { position:relative; box-shadow:0 0 0 2px #ffd94d, 0 0 14px rgba(255,210,80,.75), inset 0 -4px 0 rgba(120,100,60,.22), inset 0 2px 0 #ffffff, 0 5px 0 #c9b78e; }
+  .myHand .tile.assistPick::before { content:''; position:absolute; top:-8px; left:50%; margin-left:-5px; border:5px solid transparent; border-top:6px solid #ffd94d; }
+  .myHand .tile.assistRiichi { position:relative; box-shadow:0 0 0 2px #ff8a75, 0 0 16px rgba(255,120,90,.85), inset 0 -4px 0 rgba(120,100,60,.22), inset 0 2px 0 #ffffff, 0 5px 0 #c9b78e; }
+  .myHand .tile.assistRiichi::before { content:''; position:absolute; top:-8px; left:50%; margin-left:-5px; border:5px solid transparent; border-top:6px solid #ff8a75; }
   .myHand .tile.drawn { margin-left:12px; }
   .myHand.armed { outline:2px dashed #e8b93e; outline-offset:2px; }
   .meldRow { margin-top:4px; }
@@ -325,6 +330,8 @@
             <div class="setRow"><span>和了演出</span><span class="setOpts"><button id="setFxOn" onclick="setSetting('winFx', true)">オン</button><button id="setFxOff" onclick="setSetting('winFx', false)">オフ</button></span></div>
             <div class="setRow"><span>アニメーション</span><span class="setOpts"><button id="setAnimOn" onclick="setSetting('anim', true)">オン</button><button id="setAnimOff" onclick="setSetting('anim', false)">オフ</button></span></div>
             <div class="setRow"><span>牌の数字ラベル</span><span class="setOpts"><button id="setNumOn" onclick="setSetting('tileNum', true)">オン</button><button id="setNumOff" onclick="setSetting('tileNum', false)">オフ</button></span></div>
+            <div class="setRow"><span>アシストモード（初心者向け）</span><span class="setOpts"><button id="setAssistOn" onclick="setSetting('assist', true)">オン</button><button id="setAssistOff" onclick="setSetting('assist', false)">オフ</button></span></div>
+            <p class="muted">オンにすると、対局中におすすめの捨て牌（金色の印）、テンパイまであと何手か、待ち牌を表示します。リーチできるときは切る牌を赤く光らせます。</p>
           </div>
           <div id="setPageSound" style="display:none">
             <div class="setRow"><span>効果音（SE）</span><span class="setOpts"><button id="setSeOn" onclick="setSetting('seEnabled', true)">オン</button><button id="setSeOff" onclick="setSetting('seEnabled', false)">オフ</button></span></div>
@@ -460,6 +467,7 @@
       <div id="voteInfo" class="voteInfo" style="display:none"></div>
     </div>
     <div id="playersArea"></div>
+    <div id="assistBar" style="display:none"></div>
     <div id="actionDock">
       <div id="resultBox"></div>
       <div class="row" id="actionBar"></div>
@@ -795,7 +803,7 @@ let logOpen = false;
 // personal settings, stored on this device only
 const SETTINGS_KEY = 'mahjong.settings.v1';
 function clampVol(v){ v = Number(v); if (!isFinite(v)) return 50; return Math.max(0, Math.min(100, Math.round(v))); }
-let settings = { seEnabled: true, seVolume: 50, bgmEnabled: true, bgmVolume: 50, winFx: true, anim: true, tileNum: true, confirmDiscard: false };
+let settings = { seEnabled: true, seVolume: 50, bgmEnabled: true, bgmVolume: 50, winFx: true, anim: true, tileNum: true, confirmDiscard: false, assist: false };
 try {
   const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
   Object.assign(settings, raw);
@@ -823,6 +831,7 @@ function renderSettings(){
     setAnimOn: settings.anim, setAnimOff: !settings.anim,
     setNumOn: settings.tileNum, setNumOff: !settings.tileNum,
     setConfOn: settings.confirmDiscard, setConfOff: !settings.confirmDiscard,
+    setAssistOn: settings.assist, setAssistOff: !settings.assist,
   };
   for (const id in map) { const el = $(id); if (el) el.classList.toggle('on', !!map[id]); }
   const sv = $('setSeVol'); if (sv) sv.value = settings.seVolume;
@@ -848,6 +857,7 @@ function setSetting(key, value){
     if (soundOn) { ensureAudio(); playTurn(); }
   }
   saveSettings(); applySettings(); renderSettings();
+  if (key === 'assist') { try { render(); } catch(e) {} }
 }
 applySettings();
 if (!soundOn) { const sb0 = $('soundBtn'); if (sb0) sb0.textContent = '音 オフ'; }
@@ -1238,6 +1248,148 @@ function tileHTMLS(tile, w, h, f, extra){
   const cls = ['tile', tileClass(tile.t)]; if (tile.red) cls.push('red'); if (extra) cls.push(extra);
   return `<span class="${cls.join(' ')}" style="width:${w}cqw;height:${h}cqw;font-size:${f}cqw">${tileFace(tile.t)}</span>`;
 }
+// ---- Assist mode (beginner aid) ----
+// Shanten and tile-efficiency analysis computed on the client from the
+// player's own hand and fully visible information only (all discards,
+// melds and dora indicators). It never reads hidden information, and any
+// failure must leave the game untouched, so callers wrap it in try/catch.
+const shantenCache = new Map();
+function countsOfTiles(tiles){ const c = new Array(34).fill(0); for (const t of tiles) c[t.t]++; return c; }
+function shantenStandard(counts, melds){
+  const key = counts.join(',') + '|' + melds;
+  const hit = shantenCache.get(key);
+  if (hit !== undefined) return hit;
+  const c = counts.slice();
+  let best = 8;
+  (function dfs(m, t, pair){
+    let i = 0; while (i < 34 && c[i] === 0) i++;
+    if (i === 34) {
+      let tt = t;
+      if (m + tt > 4) tt = 4 - m;
+      const s = 8 - 2 * m - tt - (pair ? 1 : 0);
+      if (s < best) best = s;
+      return;
+    }
+    const suit = (i / 9) | 0, rank = i % 9;
+    if (c[i] >= 3) { c[i] -= 3; dfs(m + 1, t, pair); c[i] += 3; }
+    if (suit < 3 && rank <= 6 && c[i + 1] > 0 && c[i + 2] > 0) { c[i]--; c[i + 1]--; c[i + 2]--; dfs(m + 1, t, pair); c[i]++; c[i + 1]++; c[i + 2]++; }
+    if (!pair && c[i] >= 2) { c[i] -= 2; dfs(m, t, true); c[i] += 2; }
+    if (c[i] >= 2) { c[i] -= 2; dfs(m, t + 1, pair); c[i] += 2; }
+    if (suit < 3 && rank <= 7 && c[i + 1] > 0) { c[i]--; c[i + 1]--; dfs(m, t + 1, pair); c[i]++; c[i + 1]++; }
+    if (suit < 3 && rank <= 6 && c[i + 2] > 0) { c[i]--; c[i + 2]--; dfs(m, t + 1, pair); c[i]++; c[i + 2]++; }
+    c[i]--; dfs(m, t, pair); c[i]++;
+  })(melds, 0, false);
+  shantenCache.set(key, best);
+  return best;
+}
+const YAOCHU_TYPES = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
+function shantenOfCounts(counts, melds){
+  let s = shantenStandard(counts, melds);
+  if (melds === 0) {
+    let pairs = 0, distinct = 0;
+    for (let i = 0; i < 34; i++) { if (counts[i] >= 1) distinct++; if (counts[i] >= 2) pairs++; }
+    s = Math.min(s, 6 - pairs + Math.max(0, 7 - distinct));
+    let dY = 0, pY = 0;
+    for (const i of YAOCHU_TYPES) { if (counts[i] > 0) dY++; if (counts[i] >= 2) pY = 1; }
+    s = Math.min(s, 13 - dY - pY);
+  }
+  return s;
+}
+function tileNameOf(t){
+  if (t < 9) return (t + 1) + '萬';
+  if (t < 18) return (t - 8) + '筒';
+  if (t < 27) return (t - 17) + '索';
+  return '東南西北白發中'[t - 27];
+}
+function visibleCountsOf(g, me){
+  const v = new Array(34).fill(0);
+  for (const p of g.players) {
+    for (const d of p.discards || []) v[d.t]++;
+    for (const m of p.melds || []) for (const t of m.tiles || []) v[t.t]++;
+  }
+  for (const d of g.doraIndicators || []) v[d.t]++;
+  if (me.hand) for (const t of me.hand) v[t.t]++;
+  return v;
+}
+function waitsOfCounts(counts, melds, vis){
+  const w = [];
+  for (let k = 0; k < 34; k++) {
+    const rem = 4 - vis[k];
+    if (rem <= 0) continue;
+    counts[k]++;
+    if (shantenOfCounts(counts, melds) === -1) w.push({ t: k, rem });
+    counts[k]--;
+  }
+  return w;
+}
+function ukeireOfCounts(counts, melds, vis, base){
+  let u = 0; const types = [];
+  for (let k = 0; k < 34; k++) {
+    const rem = 4 - vis[k];
+    if (rem <= 0) continue;
+    counts[k]++;
+    if (shantenOfCounts(counts, melds) < base) { u += rem; types.push(k); }
+    counts[k]--;
+  }
+  return { count: u, types };
+}
+function analyzeAssist(g, me){
+  const melds = (me.melds || []).length;
+  const vis = visibleCountsOf(g, me);
+  let handTiles = me.hand;
+  if (me.riichi && handTiles.length % 3 === 2 && me.drawnId != null) {
+    handTiles = handTiles.filter(t => t.id !== me.drawnId);
+    const counts = countsOfTiles(handTiles);
+    return { mode: 'riichi', shanten: 0, waits: waitsOfCounts(counts, melds, vis), bestTypes: [], riichiTypes: [] };
+  }
+  const counts = countsOfTiles(handTiles);
+  if (handTiles.length % 3 === 2) {
+    let bestS = 99; const cand = []; const seen = new Set();
+    for (const tile of handTiles) {
+      if (seen.has(tile.t)) continue; seen.add(tile.t);
+      counts[tile.t]--;
+      const s = shantenOfCounts(counts, melds);
+      counts[tile.t]++;
+      cand.push({ t: tile.t, s });
+      if (s < bestS) bestS = s;
+    }
+    let bestU = -1; const bestTypes = [];
+    for (const cd of cand) {
+      if (cd.s !== bestS) continue;
+      counts[cd.t]--;
+      const u = ukeireOfCounts(counts, melds, vis, cd.s).count;
+      counts[cd.t]++;
+      if (u > bestU) { bestU = u; bestTypes.length = 0; bestTypes.push(cd.t); }
+      else if (u === bestU) bestTypes.push(cd.t);
+    }
+    let waits = [];
+    if (bestS === 0 && bestTypes.length) {
+      counts[bestTypes[0]]--;
+      waits = waitsOfCounts(counts, melds, vis);
+      counts[bestTypes[0]]++;
+    }
+    return { mode: 'discard', shanten: bestS, ukeire: bestU, bestTypes,
+             riichiTypes: g.canRiichi && bestS === 0 ? bestTypes.slice() : [], waits };
+  }
+  const s = shantenOfCounts(counts, melds);
+  const info = { mode: 'wait', shanten: s, waits: [], bestTypes: [], riichiTypes: [] };
+  if (s === 0) info.waits = waitsOfCounts(counts, melds, vis);
+  else if (s > 0) { const u = ukeireOfCounts(counts, melds, vis, s); info.ukeire = u.count; info.ukeireTypes = u.types; }
+  return info;
+}
+function assistBarText(info){
+  const names = ts => ts.map(tileNameOf).join('・');
+  const waitText = info.waits && info.waits.length ? `待ち： ${info.waits.map(w => `${tileNameOf(w.t)}（残り${w.rem}）`).join('・')}` : '';
+  if (info.mode === 'riichi') return `アシスト： リーチ中！ ${waitText}`;
+  if (info.mode === 'discard') {
+    if (info.riichiTypes && info.riichiTypes.length) return `アシスト： ${names(info.bestTypes)} を切るとテンパイ！ リーチできます ${waitText}`;
+    if (info.shanten === 0) return `アシスト： ${names(info.bestTypes)} を切るとテンパイ ${waitText}`;
+    return `アシスト： おすすめは ${names(info.bestTypes)}（テンパイまであと${info.shanten}・受け入れ${info.ukeire}枚）`;
+  }
+  if (info.shanten === 0) return `アシスト： テンパイ！ ${waitText}`;
+  if (info.shanten === -1) return 'アシスト： 和了の形が完成しています';
+  return `アシスト： テンパイまであと${info.shanten}（受け入れ${info.ukeire}枚）`;
+}
 function renderTableReal(g){
   // REAL TABLE DESIGN: 真上視点の卓を、状態から算出して描画する
   const n = g.players.length;
@@ -1280,15 +1432,24 @@ function renderTableReal(g){
   const edgeOn = pos => (n === 4 ? curRel === pos : pos === 0 ? curRel === 0 : pos === 1 ? curRel === 1 : pos === 3 ? curRel === 2 : false) ? 'on' : '';
   const center = `<div class="centerPanel"><div class="edgeLight b ${edgeOn(0)}"></div><div class="edgeLight r ${edgeOn(1)}"></div><div class="edgeLight t ${edgeOn(2)}"></div><div class="edgeLight l ${edgeOn(3)}"></div><div class="wind">${g.roundWind}</div><div>${['一','二','三','四','五','六','七','八'][g.handNumber - 1] || g.handNumber}局 ${g.honba}本場</div><div class="doraC">${g.doraIndicators.map(t => tileHTML(t)).join('')}</div></div>`;
   const me = rel(0);
+  let assistInfo = null;
+  if (settings.assist && g.phase === 'playing' && me.hand) { try { assistInfo = analyzeAssist(g, me); } catch(e) { assistInfo = null; } }
   const drawnTile = me.drawnId != null && me.hand ? me.hand.find(t => t.id === me.drawnId) || null : null;
   const handTiles = drawnTile ? me.hand.filter(t => t.id !== drawnTile.id) : (me.hand || []);
   const tileBtn = (t, extra) => {
     const locked = me.riichi && !(drawnTile && t.id === drawnTile.id);
     const active = g.myTurn && !locked;
-    return `<button class="tile ${tileClass(t.t)} ${t.red ? 'red' : ''} ${t.id === confirmSel ? 'sel' : ''} ${extra || ''}" data-tid="${t.id}" ${active ? `onclick="discard(${t.id})"` : ''} ${active ? '' : 'disabled'}>${tileFace(t.t)}</button>`;
+    let ex = extra || '';
+    if (assistInfo && assistInfo.bestTypes && assistInfo.bestTypes.includes(t.t)) ex += assistInfo.riichiTypes && assistInfo.riichiTypes.length ? ' assistRiichi' : ' assistPick';
+    return `<button class="tile ${tileClass(t.t)} ${t.red ? 'red' : ''} ${t.id === confirmSel ? 'sel' : ''} ${ex}" data-tid="${t.id}" ${active ? `onclick="discard(${t.id})"` : ''} ${active ? '' : 'disabled'}>${tileFace(t.t)}</button>`;
   };
   const handBtns = me.hand ? handTiles.map(t => tileBtn(t)).join('') + (drawnTile ? tileBtn(drawnTile, 'drawn') : '') : '';
   $('playersArea').innerHTML = `<div class="rtWrap"><div class="rtable"><div class="felt">${layers}${center}${plates}</div></div><div class="myHand ${riichiArmed ? 'armed' : ''}">${handBtns}</div></div>`;
+  const ab = $('assistBar');
+  if (ab) {
+    if (assistInfo) { ab.style.display = ''; ab.textContent = assistBarText(assistInfo); }
+    else ab.style.display = 'none';
+  }
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 async function discard(tileId){
