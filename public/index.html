@@ -143,6 +143,11 @@
   .setOpts button { min-height:36px; padding:6px 15px; border-radius:999px; background:rgba(255,255,255,.06); color:#8fa89d; border:1px solid rgba(255,255,255,.20); font-weight:normal; }
   .setOpts button.on { background:#55D6F5; border-color:#55D6F5; color:#06222b; font-weight:bold; }
   .setRow.dim { opacity:.4; }
+  .setSlider { display:flex; align-items:center; gap:10px; }
+  .setSlider input[type=range] { width:138px; height:34px; padding:0; border:none; background:transparent; accent-color:#55D6F5; }
+  .setSlider span { min-width:42px; text-align:right; color:#d7f3fb; font-size:14px; }
+  .setOpts button:disabled { opacity:.45; }
+  .setSlider input:disabled { opacity:.45; }
   .setLayout { display:flex; gap:12px; align-items:flex-start; }
   .setSide { display:flex; flex-direction:column; gap:4px; width:92px; flex:none; }
   .setCat { background:transparent; border:1px solid transparent; color:#9fb3ab; text-align:left; padding:10px 12px; border-radius:10px; font-weight:normal; min-height:44px; font-size:15px; }
@@ -284,9 +289,12 @@
             <div class="setRow"><span>牌の数字ラベル</span><span class="setOpts"><button id="setNumOn" onclick="setSetting('tileNum', true)">オン</button><button id="setNumOff" onclick="setSetting('tileNum', false)">オフ</button></span></div>
           </div>
           <div id="setPageSound" style="display:none">
-            <div class="setRow"><span>効果音</span><span class="setOpts"><button id="setSoundOn" onclick="setSetting('sound', true)">オン</button><button id="setSoundOff" onclick="setSetting('sound', false)">オフ</button></span></div>
+            <div class="setRow"><span>効果音（SE）</span><span class="setOpts"><button id="setSeOn" onclick="setSetting('seEnabled', true)">オン</button><button id="setSeOff" onclick="setSetting('seEnabled', false)">オフ</button></span></div>
+            <div class="setRow" id="setSeVolRow"><span>SE音量</span><span class="setSlider"><input type="range" id="setSeVol" min="0" max="100" step="1" value="50" oninput="setSetting('seVolume', Number(this.value))" onchange="if (soundOn) playTurn()"><span id="setSeVolVal">50%</span></span></div>
             <p class="muted">iPhoneの消音モードでも音が出ます（効果音オンのとき）。</p>
-            <div class="setRow" id="setVolRow"><span>音量</span><span class="setOpts"><button id="setVolLow" onclick="setSetting('volume', 'low')">小</button><button id="setVolMid" onclick="setSetting('volume', 'mid')">中</button><button id="setVolHigh" onclick="setSetting('volume', 'high')">大</button></span></div>
+            <div class="setRow"><span>BGM</span><span class="setOpts"><button id="setBgmOn" disabled>オン</button><button id="setBgmOff" disabled>オフ</button></span></div>
+            <div class="setRow"><span>BGM音量</span><span class="setSlider"><input type="range" id="setBgmVol" min="0" max="100" step="1" value="50" disabled><span id="setBgmVolVal">50%</span></span></div>
+            <p class="muted">BGMは現在収録されていません（設定値だけ保存されます）。</p>
           </div>
           <div id="setPageControl" style="display:none">
             <div class="setRow"><span>打牌の確認（誤タップ防止）</span><span class="setOpts"><button id="setConfOn" onclick="setSetting('confirmDiscard', true)">オン</button><button id="setConfOff" onclick="setSetting('confirmDiscard', false)">オフ</button></span></div>
@@ -531,6 +539,7 @@ $('joinBtn').onclick = async () => {
 let acctPerks = null; // { catalog, perks, equipped } from /api/account/me (A5)
 let toastTimer = null;
 function showHomeError(msg){
+  playSfx('error');
   const t = $('homeError');
   t.textContent = msg;
   t.classList.add('show');
@@ -539,6 +548,7 @@ function showHomeError(msg){
 }
 let homePanel = 'menu';
 function showHomePanel(name){
+  const panelChanged = homePanel !== name;
   homePanel = name;
   const target = 'panel' + name[0].toUpperCase() + name.slice(1);
   for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings']) {
@@ -546,6 +556,7 @@ function showHomePanel(name){
   }
   if (name === 'account') loadAccount();
   if (name === 'settings') { renderSettings(); showSettingsCat(settingsCat); }
+  if (panelChanged) playSfx('whoosh');
   window.scrollTo(0, 0);
 }
 function setStatusCard(name, idText, fxText){
@@ -696,6 +707,7 @@ async function goHome(){
   $('gameView').style.display = 'none';
   $('lobbyView').style.display = 'none';
   $('homeView').style.display = '';
+  playSfx('whoosh');
   showHomePanel('menu');
   $('roomInfo').textContent = '';
   loadAccount();
@@ -705,7 +717,7 @@ async function toggleEndVote(){
   if (!state || !state.game) return;
   const mine = !!(state.game.endVotes && state.game.endVotes.mine);
   try { await api('/api/vote-end', { code, playerId, epoch: myEpoch, agree: !mine }); }
-  catch(e) { const vi = $('voteInfo'); vi.style.display = ''; vi.textContent = e.message; }
+  catch(e) { playSfx('error'); const vi = $('voteInfo'); vi.style.display = ''; vi.textContent = e.message; }
   poll();
 }
 async function rematch(){
@@ -716,28 +728,42 @@ let logOpen = false;
 // PHASE 2.4: 効果音（Web Audioで生成、ファイル不要）
 // personal settings, stored on this device only
 const SETTINGS_KEY = 'mahjong.settings.v1';
-let settings = { sound: true, volume: 'mid', winFx: true, anim: true, tileNum: true, confirmDiscard: false };
-try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch(e) {}
-let soundOn = settings.sound;
-const VOLS = { low: 0.5, mid: 1, high: 1.6 };
-let volScale = VOLS[settings.volume] || 1;
+function clampVol(v){ v = Number(v); if (!isFinite(v)) return 50; return Math.max(0, Math.min(100, Math.round(v))); }
+let settings = { seEnabled: true, seVolume: 50, bgmEnabled: true, bgmVolume: 50, winFx: true, anim: true, tileNum: true, confirmDiscard: false };
+try {
+  const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+  Object.assign(settings, raw);
+  // migrate the earlier shape ({sound, volume:'low'|'mid'|'high'})
+  if (raw && raw.seVolume == null) {
+    if (typeof raw.sound === 'boolean') settings.seEnabled = raw.sound;
+    if (raw.volume) settings.seVolume = { low: 25, mid: 50, high: 80 }[raw.volume] ?? 50;
+  }
+} catch(e) {}
+settings.seVolume = clampVol(settings.seVolume);
+settings.bgmVolume = clampVol(settings.bgmVolume);
+let soundOn = settings.seEnabled;
+let volScale = settings.seVolume / 50;
 function saveSettings(){ try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch(e) {} }
 function applySettings(){
   document.body.classList.toggle('noanim', !settings.anim);
   document.body.classList.toggle('nolabel', !settings.tileNum);
-  volScale = VOLS[settings.volume] || 1;
+  volScale = settings.seVolume / 50;
 }
 function renderSettings(){
   const map = {
-    setSoundOn: settings.sound, setSoundOff: !settings.sound,
-    setVolLow: settings.volume === 'low', setVolMid: settings.volume === 'mid', setVolHigh: settings.volume === 'high',
+    setSeOn: settings.seEnabled, setSeOff: !settings.seEnabled,
+    setBgmOn: settings.bgmEnabled, setBgmOff: !settings.bgmEnabled,
     setFxOn: settings.winFx, setFxOff: !settings.winFx,
     setAnimOn: settings.anim, setAnimOff: !settings.anim,
     setNumOn: settings.tileNum, setNumOff: !settings.tileNum,
     setConfOn: settings.confirmDiscard, setConfOff: !settings.confirmDiscard,
   };
   for (const id in map) { const el = $(id); if (el) el.classList.toggle('on', !!map[id]); }
-  const vr = $('setVolRow'); if (vr) vr.classList.toggle('dim', !settings.sound);
+  const sv = $('setSeVol'); if (sv) sv.value = settings.seVolume;
+  const svv = $('setSeVolVal'); if (svv) svv.textContent = settings.seVolume + '%';
+  const bv = $('setBgmVol'); if (bv) bv.value = settings.bgmVolume;
+  const bvv = $('setBgmVolVal'); if (bvv) bvv.textContent = settings.bgmVolume + '%';
+  const vr = $('setSeVolRow'); if (vr) vr.classList.toggle('dim', !settings.seEnabled);
 }
 let settingsCat = 'general';
 function showSettingsCat(cat){
@@ -748,13 +774,13 @@ function showSettingsCat(cat){
   for (const k in cats) { const b = $(cats[k]); if (b) b.classList.toggle('on', k === cat); }
 }
 function setSetting(key, value){
+  if (key === 'seVolume' || key === 'bgmVolume') value = clampVol(value);
   settings[key] = value;
-  if (key === 'sound') {
+  if (key === 'seEnabled') {
     soundOn = value;
     const sb = $('soundBtn'); if (sb) sb.textContent = soundOn ? '音 オン' : '音 オフ';
     if (soundOn) { ensureAudio(); playTurn(); }
   }
-  if (key === 'volume' && soundOn) { applySettings(); playTurn(); }
   saveSettings(); applySettings(); renderSettings();
 }
 applySettings();
@@ -775,10 +801,21 @@ function ensureAudio(){
 // the silent switch. If rendering is unavailable, the same events are
 // scheduled live on an AudioContext as a fallback.
 function toneEv(freq, delay, dur, type, vol, freqEnd){ return { kind: 'tone', freq, delay, dur, type, vol, freqEnd }; }
+function knockEv(delay, vol, f0){ return { kind: 'noise', delay, dur: 0.035, vol, filter: 'lowpass', f0: f0 || 1300 }; }
 const SFX = {
-  click: [ { kind: 'noise', delay: 0, dur: 0.06, vol: 0.22, hp: 1200 }, toneEv(170, 0, 0.05, 'triangle', 0.09) ],
+  click: [ { kind: 'noise', delay: 0, dur: 0.04, vol: 0.20, hp: 1100 }, toneEv(205, 0, 0.06, 'triangle', 0.13) ],
+  ui: [ { kind: 'noise', delay: 0, dur: 0.025, vol: 0.10, hp: 2000 }, toneEv(920, 0, 0.03, 'triangle', 0.045) ],
+  whoosh: [ { kind: 'noise', delay: 0, dur: 0.20, vol: 0.07, filter: 'bandpass', f0: 500, f1: 1900 } ],
+  draw: [ knockEv(0, 0.16, 900), toneEv(300, 0, 0.045, 'sine', 0.10) ],
+  chi: [ knockEv(0, 0.13), knockEv(0.055, 0.11), toneEv(520, 0.05, 0.05, 'triangle', 0.06) ],
+  pon: [ knockEv(0, 0.20), knockEv(0.06, 0.18), toneEv(340, 0.05, 0.06, 'triangle', 0.10) ],
+  kan: [ toneEv(120, 0, 0.30, 'sine', 0.42, 55), knockEv(0, 0.26, 700), toneEv(210, 0.02, 0.10, 'triangle', 0.12) ],
   turn: [ toneEv(660, 0, 0.09, 'sine', 0.11), toneEv(880, 0.07, 0.13, 'sine', 0.11) ],
-  riichi: [ toneEv(523, 0, 0.1, 'square', 0.05), toneEv(784, 0.09, 0.17, 'square', 0.05) ],
+  riichi: [ toneEv(440, 0, 0.15, 'triangle', 0.075), toneEv(446, 0, 0.15, 'triangle', 0.05), toneEv(659, 0.03, 0.13, 'sine', 0.05) ],
+  ron: [ toneEv(105, 0, 0.34, 'sine', 0.5, 46), knockEv(0, 0.22, 900), toneEv(880, 0.05, 0.16, 'triangle', 0.10), toneEv(1174.7, 0.09, 0.18, 'triangle', 0.09), toneEv(1568, 0.13, 0.22, 'triangle', 0.08) ],
+  tsumo: [ toneEv(659, 0, 0.16, 'sine', 0.10), toneEv(784, 0.05, 0.18, 'sine', 0.10), toneEv(1046, 0.10, 0.26, 'triangle', 0.11) ],
+  finish: [ toneEv(523, 0, 0.42, 'sine', 0.085), toneEv(784, 0.16, 0.5, 'sine', 0.07) ],
+  error: [ toneEv(164, 0, 0.16, 'sine', 0.09), toneEv(155, 0, 0.16, 'sine', 0.07) ],
   thump: [ toneEv(130, 0, 0.38, 'sine', 0.5, 42), toneEv(880, 0.06, 0.3, 'triangle', 0.1), toneEv(1174.7, 0.13, 0.3, 'triangle', 0.1), toneEv(1568, 0.2, 0.34, 'triangle', 0.1) ],
   winMine: [523, 659, 784, 1047].map((fr, i) => toneEv(fr, i * 0.11, 0.24, 'triangle', 0.13)),
   winOther: [392, 523, 659].map((fr, i) => toneEv(fr, i * 0.11, 0.24, 'triangle', 0.13)),
@@ -790,9 +827,11 @@ function scheduleSfxEvent(ctx, ev, volMul){
     const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
     const srcB = ctx.createBufferSource(); srcB.buffer = buf;
-    const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = ev.hp || 1200;
+    const f = ctx.createBiquadFilter(); f.type = ev.filter || 'highpass';
+    if (ev.f1 != null) { f.frequency.setValueAtTime(ev.f0 || 400, t0); f.frequency.exponentialRampToValueAtTime(ev.f1, t0 + ev.dur); }
+    else f.frequency.value = ev.f0 || ev.hp || 1200;
     const g = ctx.createGain(); g.gain.value = ev.vol * volMul;
-    srcB.connect(f); f.connect(g); g.connect(ctx.destination); srcB.start(t0);
+    srcB.connect(f); f.connect(g); g.connect(ctx.__master || ctx.destination); srcB.start(t0);
     return;
   }
   const o = ctx.createOscillator(), g = ctx.createGain();
@@ -801,12 +840,18 @@ function scheduleSfxEvent(ctx, ev, volMul){
   if (ev.freqEnd) o.frequency.exponentialRampToValueAtTime(ev.freqEnd, t0 + ev.dur * 0.85);
   g.gain.setValueAtTime(ev.vol * volMul, t0);
   g.gain.exponentialRampToValueAtTime(0.001, t0 + ev.dur);
-  o.connect(g); g.connect(ctx.destination);
+  o.connect(g); g.connect(ctx.__master || ctx.destination);
   o.start(t0); o.stop(t0 + ev.dur + 0.02);
+}
+function ensureMaster(ctx){
+  if (!ctx.__master) { const g = ctx.createGain(); g.connect(ctx.destination); ctx.__master = g; }
+  ctx.__master.gain.value = volScale;
+  return ctx.__master;
 }
 function playSfxLive(name){
   const ctx = ensureAudio(); if (!ctx) return;
-  for (const ev of SFX[name] || []) scheduleSfxEvent(ctx, ev, volScale);
+  ensureMaster(ctx);
+  for (const ev of SFX[name] || []) scheduleSfxEvent(ctx, ev, 1);
 }
 function wavEncode(buffer){
   const data = buffer.getChannelData(0), n = data.length;
@@ -834,21 +879,30 @@ const sfxUrls = {}, sfxPool = {};
 function initSfx(){
   for (const name of Object.keys(SFX)) sfxWavUrl(name).then(url => { if (url) sfxUrls[name] = url; });
 }
+const sfxLastAt = {};
 function playSfx(name){
-  if (!soundOn) return;
-  const url = sfxUrls[name];
-  if (url) {
-    const pool = sfxPool[name] || (sfxPool[name] = []);
-    let a = pool.find(x => x.paused || x.ended);
-    if (!a) { a = new Audio(); a.preload = 'auto'; pool.push(a); }
-    a.src = url;
-    a.volume = Math.min(1, volScale * 0.85);
-    try { a.currentTime = 0; } catch(e) {}
-    const pr = a.play();
-    if (pr && pr.catch) pr.catch(() => playSfxLive(name));
-    return;
-  }
-  playSfxLive(name);
+  try {
+    if (!soundOn || settings.seVolume <= 0) return;
+    const now = Date.now();
+    if (sfxLastAt[name] && now - sfxLastAt[name] < 50) return; // same-sound retrigger guard
+    sfxLastAt[name] = now;
+    const url = sfxUrls[name];
+    if (url) {
+      const pool = sfxPool[name] || (sfxPool[name] = []);
+      let a = pool.find(x => x.paused || x.ended);
+      if (!a) {
+        if (pool.length >= 3) a = pool[0]; // cap concurrent elements per sound
+        else { a = new Audio(); a.preload = 'auto'; pool.push(a); }
+      }
+      a.src = url;
+      a.volume = Math.min(1, settings.seVolume / 100 * 1.7);
+      try { a.currentTime = 0; } catch(e) {}
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(() => playSfxLive(name));
+      return;
+    }
+    playSfxLive(name);
+  } catch(e) { /* sound must never break the game */ }
 }
 function playClick(){ playSfx('click'); }
 function playTurn(){ playSfx('turn'); }
@@ -933,15 +987,29 @@ function closeWinOverlay(force){
   if (woState) { woState.timers.forEach(clearTimeout); if (woState.deferTimer) clearTimeout(woState.deferTimer); if (woState.raf) cancelAnimationFrame(woState.raf); woState = null; }
   const o = $('winOverlay'); if (o) { o.classList.add('woHidden'); o.dataset.fx = ''; }
 }
-function playWin(mine){ playSfx(mine ? 'winMine' : 'winOther'); }
-function toggleSound(){ setSetting('sound', !soundOn); }
+let lastWinSfxAt = 0;
+function playWin(mine){
+  lastWinSfxAt = Date.now();
+  const t = state && state.game && state.game.result ? state.game.result.type : null;
+  if (t === 'ron') playSfx('ron');
+  else if (t === 'tsumo') playSfx('tsumo');
+  else playSfx(mine ? 'winMine' : 'winOther');
+}
+function toggleSound(){ setSetting('seEnabled', !soundOn); }
+if (document.addEventListener) document.addEventListener('click', e => {
+  const b = e.target && e.target.closest ? e.target.closest('button') : null;
+  if (!b) return;
+  if (b.closest('.myHand, .rtable, #winOverlay, .setOpts, .setSide')) return;
+  playSfx('ui');
+});
+if (document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) ensureAudio(); });
 let sfxPrimed = false;
 if (document.addEventListener) document.addEventListener('pointerdown', () => {
   ensureAudio();
   if (!sfxPrimed && sfxUrls.click) {
     sfxPrimed = true;
     const a = new Audio(); a.src = sfxUrls.click; a.volume = 0;
-    a.play().then(() => { a.pause(); a.volume = Math.min(1, volScale * 0.85); (sfxPool.click = sfxPool.click || []).push(a); }).catch(() => {});
+    a.play().then(() => { a.pause(); a.volume = Math.min(1, settings.seVolume / 100 * 1.7); (sfxPool.click = sfxPool.click || []).push(a); }).catch(() => {});
   }
 });
 // 演出用の前回状態
@@ -975,8 +1043,10 @@ function render(){
     prevSnap = null; prevDiscCounts = null; prevRiichiSeats = new Set();
     return;
   }
+  const enteringGame = $('gameView').style.display === 'none';
   $('lobbyView').style.display = 'none';
   $('gameView').style.display = '';
+  if (enteringGame) playSfx('whoosh');
   const g = state.game;
   // Rematch transition (finished -> playing): reset the win-effect
   // and result de-duplication state so the new game's first result
@@ -991,8 +1061,12 @@ function render(){
   if (prevSnap && prevSnap.phase === 'playing' && g.phase === 'playing'){
     const totalDisc = g.players.reduce((a, p) => a + p.discards.length, 0);
     if (totalDisc > prevSnap.totalDisc) playClick();
-    if (!prevSnap.myTurn && g.myTurn) playTurn();
+    if (!prevSnap.myTurn && g.myTurn) { playSfx('draw'); playTurn(); }
     if (g.riichiSticks > prevSnap.riichiSticks) playRiichi();
+    if (prevSnap.meldCounts) for (let i = 0; i < g.players.length; i++) {
+      const before = prevSnap.meldCounts[i] || 0;
+      if (g.players[i].melds.length > before) { const m = g.players[i].melds[before]; if (m) playSfx(m.type); }
+    }
   }
   // A fresh game's first hand (hand 1, no honba, no result yet) means
   // any shown-key still held belongs to a previous game: clear it so
@@ -1079,7 +1153,11 @@ function render(){
   $('callBar').innerHTML = cb.join('');
   renderTableReal(g);
   $('log').textContent = (g.log||[]).join('\n');
-  prevSnap = { phase: g.phase, totalDisc: g.players.reduce((a, p) => a + p.discards.length, 0), myTurn: g.myTurn, riichiSticks: g.riichiSticks, scores: g.scores.slice() };
+  if (prevSnap && prevSnap.phase !== 'finished' && g.phase === 'finished') {
+    const wait = Date.now() - lastWinSfxAt < 1500 ? 650 : 0;
+    setTimeout(() => playSfx('finish'), wait);
+  }
+  prevSnap = { phase: g.phase, totalDisc: g.players.reduce((a, p) => a + p.discards.length, 0), myTurn: g.myTurn, riichiSticks: g.riichiSticks, scores: g.scores.slice(), meldCounts: g.players.map(p => p.melds.length) };
 }
 function tileHTMLS(tile, w, h, f, extra){
   const cls = ['tile', tileClass(tile.t)]; if (tile.red) cls.push('red'); if (extra) cls.push(extra);
@@ -1135,16 +1213,16 @@ async function discard(tileId){
   if (settings.confirmDiscard && confirmSel !== tileId) { confirmSel = tileId; render(); return; }
   confirmSel = null;
   try { await api('/api/action', { code, playerId, epoch: myEpoch, action:'discard', tileId, riichi: riichiArmed }); riichiArmed = false; poll(); }
-  catch(e){ alert(e.message); riichiArmed = false; }
+  catch(e){ playSfx('error'); alert(e.message); riichiArmed = false; }
 }
 function armRiichi(){ riichiArmed = true; render(); }
 async function doAction(action){
   try { await api('/api/action', { code, playerId, epoch: myEpoch, action }); poll(); }
-  catch(e){ alert(e.message); }
+  catch(e){ playSfx('error'); alert(e.message); }
 }
 async function nextHand(){
   try { await api('/api/next', { code, playerId, epoch: myEpoch }); poll(); }
-  catch(e){ alert(e.message); }
+  catch(e){ playSfx('error'); alert(e.message); }
 }
 </script>
 
