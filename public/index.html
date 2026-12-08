@@ -433,7 +433,6 @@
       <div class="row" id="actionBar"></div>
       <div class="row" id="callBar"></div>
     </div>
-    <div id="winOverlay" class="woHidden" onclick="skipWinOverlay()"><div class="woCard" id="woCard"></div></div>
     <div id="logWrap">
       <button id="logToggle" class="sub mini" onclick="toggleLog()">進行ログ ▸</button>
       <div id="logPanel" style="display:none">
@@ -443,6 +442,7 @@
     </div>
   </section>
 </main>
+  <div id="winOverlay" class="woHidden" onclick="skipWinOverlay()"><div class="woCard" id="woCard"></div></div>
 <script>
 const $ = id => document.getElementById(id);
 let code = null, playerId = null, state = null, riichiArmed = false, timer = null;
