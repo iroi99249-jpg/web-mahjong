@@ -573,6 +573,8 @@
           <div id="gachaResult"><div id="gachaResultName">何が出るかな？</div><div id="gachaResultSub" class="muted"></div></div>
           <button class="gachaBig" id="gachaPullBtn">ガチャを回す</button>
           <p class="muted" id="gachaMsg"></p>
+          <button class="sub" id="gachaListBtn" style="width:100%">何が出る？（演出一覧）</button>
+          <div id="gachaList" style="display:none"></div>
           <p class="muted">外れるたびに確率が+4%上がります。最大24回目までに必ず当たります。当たった演出はロッカーで装備できます。</p>
         </div>
       </div>
@@ -890,6 +892,7 @@ async function loadAccount(){
     acctIsAdmin = !!d.is_admin;
     renderPerks();
     renderTitles();
+    renderGachaList();
     $('accountCard').style.display = '';
     $('acctUnavailable').style.display = 'none';
     $('lockerBody').style.display = '';
@@ -1060,6 +1063,22 @@ async function pullGacha(){
   renderGacha();
 }
 $('gachaPullBtn').onclick = pullGacha;
+function renderGachaList(){
+  const box = $('gachaList');
+  if (!box || !acctPerks) return;
+  const owned = new Set(acctPerks.owned || []);
+  box.innerHTML = acctPerks.catalog.map(c => {
+    const has = owned.has(c.id);
+    const canPreview = has || acctIsAdmin;
+    return `<div class="perkRow"><span>${c.slot === 'ron' ? 'ロン' : 'ツモ'}：${escapeHtml(c.name)}</span><span class="row" style="gap:6px"><span class="pstate">${has ? '所持済み' : '未所持'}</span>${canPreview ? `<button class="sub mini" onclick="previewPerk('${c.slot}','${c.id}')">見る</button>` : ''}</span></div>`;
+  }).join('');
+}
+$('gachaListBtn').onclick = () => {
+  const box = $('gachaList');
+  const show = box.style.display === 'none';
+  box.style.display = show ? '' : 'none';
+  if (show) renderGachaList();
+};
 let friendsData = null;
 function openModalEl(ov){
   if (!ov) return;
