@@ -102,57 +102,69 @@
         {x:.13,y:-.165,kx:.18,ky:-.075,ex:.205,ey:.005,px:.265,py:.025}
       ];
       for(const leg of legs){
-        c.globalAlpha=fade;c.strokeStyle='#36151d';c.lineWidth=.085;c.shadowBlur=0;
+        c.globalAlpha=fade;c.strokeStyle='#12272b';c.lineWidth=.085;c.shadowBlur=0;
         c.beginPath();c.moveTo(leg.x,leg.y);c.quadraticCurveTo(leg.kx,leg.ky,leg.ex,leg.ey);
         c.quadraticCurveTo(leg.px-.025,leg.py-.025,leg.px,leg.py);c.stroke();
-        c.strokeStyle='#ad342b';c.lineWidth=.058;c.beginPath();
+        c.strokeStyle='#397768';c.lineWidth=.058;c.beginPath();
         c.moveTo(leg.x,leg.y);c.quadraticCurveTo(leg.kx,leg.ky,leg.ex,leg.ey);
         c.quadraticCurveTo(leg.px-.025,leg.py-.025,leg.px,leg.py);c.stroke();
-        c.fillStyle='#e26a3b';c.beginPath();c.arc(leg.ex,leg.ey,.035,0,Math.PI*2);c.fill();
+        c.fillStyle='#b68c4f';c.beginPath();c.arc(leg.ex,leg.ey,.035,0,Math.PI*2);c.fill();
         // Three hooked talons, shaped as filled wedges rather than glowing strokes.
         for(let claw=0;claw<3;claw++){
           const tx=leg.px+(claw-1)*.027, ty=leg.py;
-          c.fillStyle='#f4d59a';c.beginPath();
+          c.fillStyle='#e7d49b';c.beginPath();
           c.moveTo(tx-.012,ty-.006);c.quadraticCurveTo(tx+.002,ty+.018,tx+.006,ty+.052);
           c.quadraticCurveTo(tx+.025,ty+.018,tx+.012,ty-.008);c.closePath();c.fill();
         }
       }
 
       // Broad body silhouette: dark wine contour, red muscle, muted golden ridge.
-      bodyPath();c.globalAlpha=fade;c.strokeStyle='#32131b';c.lineWidth=.225;c.stroke();
-      bodyPath();c.strokeStyle='#8f2929';c.lineWidth=.188;c.stroke();
+      bodyPath();c.globalAlpha=fade;c.strokeStyle='#101e25';c.lineWidth=.198;c.stroke();
+      bodyPath();c.strokeStyle='#28534b';c.lineWidth=.166;c.stroke();
       const bodyGrad=c.createLinearGradient(-.25,-.30,.15,.20);
-      bodyGrad.addColorStop(0,'#f18b45');bodyGrad.addColorStop(.42,'#c43b2b');bodyGrad.addColorStop(1,'#6c2026');
-      bodyPath();c.strokeStyle=bodyGrad;c.lineWidth=.151;c.stroke();
-      bodyPath();c.globalAlpha=fade*.66;c.strokeStyle='#f2b96a';c.lineWidth=.014;c.stroke();
+      bodyGrad.addColorStop(0,'#9fc18a');bodyGrad.addColorStop(.42,'#397b68');bodyGrad.addColorStop(1,'#183b3d');
+      bodyPath();c.strokeStyle=bodyGrad;c.lineWidth=.132;c.stroke();
+      bodyPath();c.globalAlpha=fade*.66;c.strokeStyle='#d9bd79';c.lineWidth=.014;c.stroke();
 
       // Segmented belly plates on the inside of the S-curve.
-      c.globalAlpha=fade*.78;c.strokeStyle='#f0c17b';c.lineWidth=.012;
+      c.globalAlpha=fade*.78;c.strokeStyle='#d7c58d';c.lineWidth=.012;
       const plates=[[-.34,-.145,-.25,-.185],[-.27,-.235,-.18,-.27],[-.18,-.255,-.095,-.225],[-.08,-.19,.005,-.145],[.005,-.095,.09,-.11],[.105,-.115,.17,-.19]];
       for(const [x1,y1,x2,y2] of plates){
         c.beginPath();c.moveTo(x1,y1);c.quadraticCurveTo((x1+x2)/2,(y1+y2)/2+.025,x2,y2);c.stroke();
       }
 
-      // Heavy dorsal armor and backward swept spines.
-      const spines=[[-.43,.12],[-.37,-.035],[-.285,-.205],[-.19,-.285],[-.085,-.275],[.015,-.17],[.12,-.18],[.205,-.27]];
-      for(let i=0;i<spines.length;i++){
-        const [x,y]=spines[i],sz=.055+(i%3)*.012;
-        c.globalAlpha=fade;c.fillStyle=i%2?'#9d302a':'#d67a42';c.strokeStyle='#38151d';c.lineWidth=.012;
-        c.beginPath();c.moveTo(x-.035,y+.028);c.quadraticCurveTo(x-.01,y-sz*.25,x+sz*.35,y-sz*1.35);
-        c.quadraticCurveTo(x+sz*.25,y-sz*.24,x+.045,y+.03);c.closePath();c.fill();c.stroke();
+      // Flowing mane: long tapered ribbons instead of toy-like triangular spikes.
+      const maneLines=[
+        [-.43,.12,-.52,.025,-.50,-.10],
+        [-.36,-.035,-.43,-.16,-.39,-.27],
+        [-.285,-.205,-.34,-.32,-.27,-.39],
+        [-.19,-.285,-.19,-.40,-.10,-.45],
+        [-.085,-.275,-.02,-.39,.08,-.42],
+        [.015,-.17,.09,-.27,.17,-.32],
+        [.12,-.18,.20,-.27,.27,-.30],
+        [.205,-.27,.27,-.32,.32,-.37]
+      ];
+      for(let i=0;i<maneLines.length;i++){
+        const [x,y,cx1,cy1,ex,ey]=maneLines[i];
+        c.globalAlpha=fade*.9;c.fillStyle=i%2?'#c8b477':'#9eb88b';
+        c.strokeStyle='#244943';c.lineWidth=.009;
+        c.beginPath();c.moveTo(x-.025,y+.025);
+        c.quadraticCurveTo(cx1-.018,cy1-.01,ex,ey);
+        c.quadraticCurveTo(ex-.025,ey+.055,x+.025,y+.035);
+        c.closePath();c.fill();c.stroke();
       }
 
       // Forked, armored tail.
-      c.globalAlpha=fade;c.fillStyle='#a9312b';c.strokeStyle='#efb66d';c.lineWidth=.018;
+      c.globalAlpha=fade;c.fillStyle='#285d56';c.strokeStyle='#dfc58b';c.lineWidth=.018;
       c.beginPath();c.moveTo(-.49,.30);c.quadraticCurveTo(-.59,.28,-.58,.145);
       c.quadraticCurveTo(-.53,.20,-.465,.255);c.quadraticCurveTo(-.53,.32,-.56,.405);
       c.quadraticCurveTo(-.47,.37,-.445,.30);c.closePath();c.fill();c.stroke();
-      c.fillStyle='#e6a15a';c.beginPath();c.moveTo(-.51,.28);c.lineTo(-.57,.17);c.lineTo(-.49,.25);c.closePath();c.fill();
+      c.fillStyle='#b5a06a';c.beginPath();c.moveTo(-.51,.28);c.lineTo(-.57,.17);c.lineTo(-.49,.25);c.closePath();c.fill();
 
       // Dragon head: smaller than the old caricature, with a long squared muzzle.
       c.save();c.translate(headX,headY);
       const headGrad=c.createLinearGradient(-.16,-.22,.38,.12);
-      headGrad.addColorStop(0,'#e6a052');headGrad.addColorStop(.38,'#b93a2e');headGrad.addColorStop(1,'#612027');
+      headGrad.addColorStop(0,'#a9c99a');headGrad.addColorStop(.38,'#397c70');headGrad.addColorStop(1,'#18383a');
       c.globalAlpha=fade;c.fillStyle=headGrad;c.strokeStyle='#f1c17a';c.lineWidth=.014;c.shadowBlur=0;
       c.beginPath();
       c.moveTo(-.15,-.055);c.quadraticCurveTo(-.17,-.17,-.065,-.205);
@@ -162,16 +174,16 @@
       c.quadraticCurveTo(-.09,.035,-.15,-.055);c.closePath();c.fill();c.stroke();
 
       // Long lower jaw, chin beard and two visible fangs.
-      c.fillStyle='#612027';c.strokeStyle='#e8b36e';c.lineWidth=.012;
+      c.fillStyle='#18383a';c.strokeStyle='#d8c18a';c.lineWidth=.012;
       c.beginPath();c.moveTo(.06,.005);c.quadraticCurveTo(.22,.095,.365,-.025);
       c.quadraticCurveTo(.30,.115,.17,.105);c.quadraticCurveTo(.07,.08,.06,.005);c.closePath();c.fill();c.stroke();
-      c.fillStyle='#e3a15b';c.beginPath();c.moveTo(.12,.075);c.lineTo(.16,.19);c.lineTo(.205,.08);c.closePath();c.fill();
+      c.fillStyle='#bca36d';c.beginPath();c.moveTo(.12,.075);c.lineTo(.16,.19);c.lineTo(.205,.08);c.closePath();c.fill();
       c.fillStyle='#fff0c5';c.beginPath();
       c.moveTo(.20,.008);c.lineTo(.215,.055);c.lineTo(.235,.008);c.closePath();c.fill();
       c.beginPath();c.moveTo(.31,-.018);c.lineTo(.30,.027);c.lineTo(.33,-.018);c.closePath();c.fill();
 
       // Branched antlers; thick roots taper into elegant tips.
-      c.strokeStyle='#f4d7a1';c.lineWidth=.026;c.beginPath();
+      c.strokeStyle='#e8d9ae';c.lineWidth=.026;c.beginPath();
       c.moveTo(-.055,-.18);c.quadraticCurveTo(-.16,-.30,-.13,-.44);
       c.quadraticCurveTo(-.095,-.32,.015,-.22);
       c.moveTo(-.12,-.32);c.quadraticCurveTo(-.22,-.34,-.25,-.42);
@@ -180,21 +192,21 @@
       c.moveTo(.17,-.31);c.quadraticCurveTo(.27,-.35,.30,-.425);c.stroke();
 
       // Brow, slit eye and nostrils, kept dark enough to read through the light.
-      c.strokeStyle='#4b1820';c.lineWidth=.027;c.beginPath();
+      c.strokeStyle='#203a36';c.lineWidth=.027;c.beginPath();
       c.moveTo(.04,-.13);c.quadraticCurveTo(.12,-.19,.205,-.135);c.stroke();
-      c.fillStyle='#f2d38c';c.beginPath();c.ellipse(.13,-.115,.027,.016,-.12,0,Math.PI*2);c.fill();
-      c.fillStyle='#241016';c.beginPath();c.ellipse(.139,-.115,.006,.015,0,0,Math.PI*2);c.fill();
-      c.fillStyle='#481a20';c.beginPath();c.ellipse(.345,-.075,.015,.009,0,0,Math.PI*2);c.fill();
+      c.fillStyle='#e6d49d';c.beginPath();c.ellipse(.13,-.115,.027,.016,-.12,0,Math.PI*2);c.fill();
+      c.fillStyle='#132b2b';c.beginPath();c.ellipse(.139,-.115,.006,.015,0,0,Math.PI*2);c.fill();
+      c.fillStyle='#1b3735';c.beginPath();c.ellipse(.345,-.075,.015,.009,0,0,Math.PI*2);c.fill();
 
       // Cheek mane swept backward in three distinct blades.
-      c.fillStyle='#d76d3b';c.strokeStyle='#592027';c.lineWidth=.01;
+      c.fillStyle='#a8bd8b';c.strokeStyle='#244943';c.lineWidth=.01;
       for(let i=0;i<3;i++){
         const y=-.12+i*.065;
         c.beginPath();c.moveTo(-.07,y);c.quadraticCurveTo(-.22,y-.08,-.31,y-.20);
         c.quadraticCurveTo(-.265,y-.045,-.17,y+.035);c.closePath();c.fill();c.stroke();
       }
       // Long whiskers curl forward but stay within the canvas.
-      c.strokeStyle='#f1d49b';c.lineWidth=.012;c.beginPath();
+      c.strokeStyle='#ead9aa';c.lineWidth=.012;c.beginPath();
       c.moveTo(.33,-.055);c.bezierCurveTo(.39,-.15,.43,-.16,.46,-.20);
       c.moveTo(.33,-.025);c.bezierCurveTo(.39,.045,.43,.085,.46,.075);c.stroke();
       c.restore();
@@ -204,9 +216,9 @@
       for(let i=0;i<17;i++){
         const x=-.405+i*.036;
         const y=.095-i*.022+Math.sin(i*.63)*.045;
-        c.strokeStyle=i%2?'#f0b86e':'#69242a';c.lineWidth=.012;
+        c.strokeStyle=i%2?'#d9c58b':'#244c47';c.lineWidth=.012;
         c.beginPath();c.arc(x,y,.025,.12,Math.PI*.92);c.stroke();
-        c.fillStyle='#f1bd76';c.globalAlpha=fade*.42;
+        c.fillStyle='#d9c58b';c.globalAlpha=fade*.42;
         c.beginPath();c.arc(x+.012,y-.008,.004,0,Math.PI*2);c.fill();
         c.globalAlpha=fade*.72;
       }
@@ -216,7 +228,7 @@
       for(let i=0;i<16;i++){
         const q=i/16, x=-.46+q*.64;
         const y=.25-q*.47+Math.sin(t*.002+i)*.018;
-        c.fillStyle=i%3===0?'#ffe3a0':'#e45c31';
+        c.fillStyle=i%3===0?'#f3e5bd':'#b89a60';
         c.beginPath();c.arc(x,y,.004+(i%3)*.002,0,Math.PI*2);c.fill();
       }
 
@@ -225,7 +237,7 @@
       if(t>420&&t<1900){
         const q=(t-420)/1480, rr=unit*(.12+q*.42);
         c.save();c.globalCompositeOperation='source-over';c.globalAlpha=fade*(1-q)*.28;
-        c.strokeStyle='#ed8d4d';c.lineWidth=2;
+        c.strokeStyle='#d6bd83';c.lineWidth=2;
         c.beginPath();c.ellipse(cx+headX*unit,cy+headY*unit,rr,rr*.38,-.22,Math.PI*1.05,Math.PI*1.95);c.stroke();c.restore();
       }
     } else if (id==='ron_meteor') {
