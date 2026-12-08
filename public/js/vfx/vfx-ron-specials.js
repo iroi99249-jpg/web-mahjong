@@ -337,7 +337,7 @@
     const handEl=id==='ron_dragon'?overlay.querySelector('.woHand'):null;
     const s={...made,id,overlay,handEl,handTarget:null,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,impactTriggered:false,shakeTimer:0};
     resize(s);refreshHandTarget(s);
-    const staticFrame=id==='ron_dragon'?900:1400;
+    const staticFrame=id==='ron_dragon'?600:1400;
     s.resize=()=>{resize(s);refreshHandTarget(s);if(reduced)draw(s,staticFrame);};
     s.visibility=()=>{
       if(document.hidden){if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;s.hiddenAt=s.hiddenAt||performance.now();}
