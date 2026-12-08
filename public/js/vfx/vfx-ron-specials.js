@@ -112,10 +112,10 @@
       blade.addColorStop(.5,'rgba(255,255,239,1)');
       blade.addColorStop(.84,'rgba(255,198,103,.96)');
       blade.addColorStop(1,'rgba(255,178,72,.08)');
-      stroke(58,blade,bladeAlpha*.34,50);
-      stroke(28,'#ffbd5c',bladeAlpha*.62,28);
-      stroke(13,'#fff0c5',bladeAlpha,13);
-      stroke(5,'#ffffff',bladeAlpha,5);
+      stroke(34,blade,bladeAlpha*.34,36);
+      stroke(17,'#ffbd5c',bladeAlpha*.62,21);
+      stroke(8,'#fff0c5',bladeAlpha,11);
+      stroke(3.5,'#ffffff',bladeAlpha,4);
       stroke(1.5,'#ffffff',bladeAlpha,2);
 
       // Full-screen flash is anchored at the winning tile, not at the screen center.
