@@ -136,6 +136,15 @@
   .statusHint { font-size:11px; color:rgba(215,243,251,.55); margin-top:2px; }
   .helpBtn { position:absolute; top:calc(10px + env(safe-area-inset-top)); right:12px; min-height:44px; display:flex; align-items:center; gap:6px; padding:8px 14px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; font-size:14px; box-shadow:0 0 10px rgba(85,214,245,.15); transition:transform .08s ease; }
   .helpBtn:active { transform:scale(.95); }
+  .setBtn { position:absolute; top:calc(66px + env(safe-area-inset-top)); right:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.28); color:#e8f4ee; font-size:13px; transition:transform .08s ease; }
+  .setBtn:active { transform:scale(.95); }
+  .setRow { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 2px; border-bottom:1px solid rgba(255,255,255,.09); font-size:15px; }
+  .setOpts { display:flex; gap:6px; flex:none; }
+  .setOpts button { min-height:36px; padding:6px 15px; border-radius:999px; }
+  .setOpts button.on { background:#55D6F5; border-color:#55D6F5; color:#06222b; font-weight:bold; }
+  body.noanim .discZone .tile.justDiscarded, body.noanim .plate.current, body.noanim .riichiStick.just, body.noanim #resultBox.celebrate, body.noanim .star, body.noanim .pt { animation:none !important; }
+  body.nolabel .souNum { display:none; }
+  .myHand .tile.sel { outline:3px solid #f5c86e; outline-offset:1px; transform:translateY(-6px); }
   .hudCenter { position:absolute; left:0; right:0; top:29%; text-align:center; pointer-events:none; padding:0 16px; }
   .menuLogo { font-size:clamp(76px, 26vw, 128px); font-weight:bold; letter-spacing:4px; margin:0; color:#eef7f9; text-shadow:0 0 22px rgba(85,214,245,.35), 0 2px 0 rgba(0,0,0,.4); }
   .menuLogo .accent { background:linear-gradient(180deg, #a5ecff, #55D6F5 55%, #2b8fd9); -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -239,6 +248,10 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
         <span>遊び方</span>
       </button>
+      <button class="setBtn" onclick="showHomePanel('settings')" aria-label="設定">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>設定</span>
+      </button>
       <div class="hudCenter">
         <div class="menuLogo">麻雀</div>
         <div class="menuTagline">オンライン対戦</div>
@@ -248,6 +261,17 @@
         <button class="createBtn2" onclick="showHomePanel('create')">部屋を作る<span>友達を招待して対局</span></button>
       </div>
       <div class="hudVersion">麻雀</div>
+    </div>
+    <div id="panelSettings" style="display:none">
+      <h2>設定</h2>
+      <div class="setRow"><span>効果音</span><span class="setOpts"><button id="setSoundOn" onclick="setSetting('sound', true)">オン</button><button id="setSoundOff" onclick="setSetting('sound', false)">オフ</button></span></div>
+      <div class="setRow"><span>音量</span><span class="setOpts"><button id="setVolLow" onclick="setSetting('volume', 'low')">小</button><button id="setVolMid" onclick="setSetting('volume', 'mid')">中</button><button id="setVolHigh" onclick="setSetting('volume', 'high')">大</button></span></div>
+      <div class="setRow"><span>和了演出</span><span class="setOpts"><button id="setFxOn" onclick="setSetting('winFx', true)">オン</button><button id="setFxOff" onclick="setSetting('winFx', false)">オフ</button></span></div>
+      <div class="setRow"><span>アニメーション</span><span class="setOpts"><button id="setAnimOn" onclick="setSetting('anim', true)">オン</button><button id="setAnimOff" onclick="setSetting('anim', false)">オフ</button></span></div>
+      <div class="setRow"><span>牌の数字ラベル</span><span class="setOpts"><button id="setNumOn" onclick="setSetting('tileNum', true)">オン</button><button id="setNumOff" onclick="setSetting('tileNum', false)">オフ</button></span></div>
+      <div class="setRow"><span>打牌の確認（誤タップ防止）</span><span class="setOpts"><button id="setConfOn" onclick="setSetting('confirmDiscard', true)">オン</button><button id="setConfOff" onclick="setSetting('confirmDiscard', false)">オフ</button></span></div>
+      <p class="muted">設定はこの端末に保存されます。打牌の確認をオンにすると、牌を1回タップで選んで、もう1回タップで打つようになります。</p>
+      <button class="sub" onclick="showHomePanel('menu')">戻る</button>
     </div>
     <div id="panelCreate" style="display:none">
       <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
@@ -383,6 +407,7 @@
 <script>
 const $ = id => document.getElementById(id);
 let code = null, playerId = null, state = null, riichiArmed = false, timer = null;
+let confirmSel = null; // tile id selected once when discard confirmation is on
 let myEpoch = null;
 // The seat identity is kept in localStorage so closing Safari does not
 // lose the seat: on the next load, /api/resume reclaims it (and bumps
@@ -492,10 +517,11 @@ let homePanel = 'menu';
 function showHomePanel(name){
   homePanel = name;
   const target = 'panel' + name[0].toUpperCase() + name.slice(1);
-  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp']) {
+  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings']) {
     $(p).style.display = p === target ? '' : 'none';
   }
   if (name === 'account') loadAccount();
+  if (name === 'settings') renderSettings();
   window.scrollTo(0, 0);
 }
 function setStatusCard(name, idText, fxText){
@@ -664,7 +690,44 @@ async function rematch(){
 }
 let logOpen = false;
 // PHASE 2.4: 効果音（Web Audioで生成、ファイル不要）
-let audioCtx = null, soundOn = true;
+// personal settings, stored on this device only
+const SETTINGS_KEY = 'mahjong.settings.v1';
+let settings = { sound: true, volume: 'mid', winFx: true, anim: true, tileNum: true, confirmDiscard: false };
+try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch(e) {}
+let soundOn = settings.sound;
+const VOLS = { low: 0.5, mid: 1, high: 1.6 };
+let volScale = VOLS[settings.volume] || 1;
+function saveSettings(){ try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch(e) {} }
+function applySettings(){
+  document.body.classList.toggle('noanim', !settings.anim);
+  document.body.classList.toggle('nolabel', !settings.tileNum);
+  volScale = VOLS[settings.volume] || 1;
+}
+function renderSettings(){
+  const map = {
+    setSoundOn: settings.sound, setSoundOff: !settings.sound,
+    setVolLow: settings.volume === 'low', setVolMid: settings.volume === 'mid', setVolHigh: settings.volume === 'high',
+    setFxOn: settings.winFx, setFxOff: !settings.winFx,
+    setAnimOn: settings.anim, setAnimOff: !settings.anim,
+    setNumOn: settings.tileNum, setNumOff: !settings.tileNum,
+    setConfOn: settings.confirmDiscard, setConfOff: !settings.confirmDiscard,
+  };
+  for (const id in map) { const el = $(id); if (el) el.classList.toggle('on', !!map[id]); }
+}
+function setSetting(key, value){
+  settings[key] = value;
+  if (key === 'sound') {
+    soundOn = value;
+    const sb = $('soundBtn'); if (sb) sb.textContent = soundOn ? '音 オン' : '音 オフ';
+    if (soundOn) { ensureAudio(); playTurn(); }
+  }
+  if (key === 'volume' && soundOn) { applySettings(); playTurn(); }
+  saveSettings(); applySettings(); renderSettings();
+}
+applySettings();
+if (!soundOn) { const sb0 = $('soundBtn'); if (sb0) sb0.textContent = '音 オフ'; }
+
+let audioCtx = null;
 function ensureAudio(){
   if (!soundOn) return null;
   try {
@@ -678,7 +741,7 @@ function tone(freq, delay, dur, type, vol){
   const t0 = ctx.currentTime + delay;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type || 'sine'; o.frequency.value = freq;
-  g.gain.setValueAtTime(vol || 0.12, t0);
+  g.gain.setValueAtTime((vol || 0.12) * volScale, t0);
   g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
   o.connect(g); g.connect(ctx.destination);
   o.start(t0); o.stop(t0 + dur);
@@ -689,7 +752,7 @@ function playClick(){
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
   const src = ctx.createBufferSource(); src.buffer = buf;
   const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1200;
-  const g = ctx.createGain(); g.gain.value = 0.22;
+  const g = ctx.createGain(); g.gain.value = 0.22 * volScale;
   src.connect(f); f.connect(g); g.connect(ctx.destination); src.start();
   tone(170, 0, 0.05, 'triangle', 0.09);
 }
@@ -700,7 +763,7 @@ function playThump(){
   const t = ctx.currentTime;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = 'sine'; o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.32);
-  g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+  g.gain.setValueAtTime(0.5 * volScale, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
   o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.4);
   tone(880, 0.06, 0.3, 'triangle', 0.1); tone(1174.7, 0.13, 0.3, 'triangle', 0.1); tone(1568, 0.2, 0.34, 'triangle', 0.1);
 }
@@ -783,11 +846,7 @@ function closeWinOverlay(force){
   const o = $('winOverlay'); if (o) { o.classList.add('woHidden'); o.dataset.fx = ''; }
 }
 function playWin(mine){ (mine ? [523, 659, 784, 1047] : [392, 523, 659]).forEach((fr, i) => tone(fr, i * 0.11, 0.24, 'triangle', 0.13)); }
-function toggleSound(){
-  soundOn = !soundOn;
-  $('soundBtn').textContent = soundOn ? '音 オン' : '音 オフ';
-  if (soundOn) ensureAudio();
-}
+function toggleSound(){ setSetting('sound', !soundOn); }
 if (document.addEventListener) document.addEventListener('pointerdown', () => ensureAudio());
 // 演出用の前回状態
 let prevSnap = null, prevDiscCounts = null, lastResultKey = '';
@@ -854,7 +913,7 @@ function render(){
     if (wk !== woShownKey){
       woShownKey = wk;
       playWin(g.result.winner === state.mySeat);
-      showWinOverlay(g);
+      if (settings.winFx) showWinOverlay(g);
     }
   }
   if (woState && g.phase !== 'handEnd') closeWinOverlay();
@@ -908,6 +967,7 @@ function render(){
     if (g.canKan) bar.push(`<button onclick="doAction('kan')">カン</button>`);
     if (g.canRiichi) bar.push(`<button onclick="armRiichi()" ${riichiArmed?'disabled':''}>${riichiArmed?'リーチ宣言中：切る牌を選んでください':'リーチ'}</button>`);
     if (!g.canRiichi) riichiArmed = false;
+    if (!g.myTurn) confirmSel = null;
   }
   $('actionBar').innerHTML = bar.join('') + (g.myTurn ? '<span class="muted">あなたの番です。手牌をタップして切ってください。</span>' : '')
     + (g.myTurn && g.turnSecondsRemaining != null ? `<span class="muted">あと${g.turnSecondsRemaining}秒で自動で切ります</span>` : '');
@@ -971,11 +1031,13 @@ function renderTableReal(g){
   const edgeOn = pos => (n === 4 ? curRel === pos : pos === 0 ? curRel === 0 : pos === 1 ? curRel === 1 : pos === 3 ? curRel === 2 : false) ? 'on' : '';
   const center = `<div class="centerPanel"><div class="edgeLight b ${edgeOn(0)}"></div><div class="edgeLight r ${edgeOn(1)}"></div><div class="edgeLight t ${edgeOn(2)}"></div><div class="edgeLight l ${edgeOn(3)}"></div><div class="wind">${g.roundWind}</div><div>${['一','二','三','四','五','六','七','八'][g.handNumber - 1] || g.handNumber}局 ${g.honba}本場</div><div class="doraC">${g.doraIndicators.map(t => tileHTML(t)).join('')}</div></div>`;
   const me = rel(0);
-  const handBtns = me.hand ? me.hand.map((t, i) => `<button class="tile ${tileClass(t.t)} ${t.red ? 'red' : ''} ${me.hand.length % 3 === 2 && i === me.hand.length - 1 ? 'drawn' : ''}" ${g.myTurn ? `onclick="discard(${t.id})"` : ''} ${g.myTurn ? '' : 'disabled'}>${tileFace(t.t)}</button>`).join('') : '';
+  const handBtns = me.hand ? me.hand.map((t, i) => `<button class="tile ${tileClass(t.t)} ${t.red ? 'red' : ''} ${t.id === confirmSel ? 'sel' : ''} ${me.hand.length % 3 === 2 && i === me.hand.length - 1 ? 'drawn' : ''}" ${g.myTurn ? `onclick="discard(${t.id})"` : ''} ${g.myTurn ? '' : 'disabled'}>${tileFace(t.t)}</button>`).join('') : '';
   $('playersArea').innerHTML = `<div class="rtWrap"><div class="rtable"><div class="felt">${layers}${center}${plates}</div></div><div class="myHand ${riichiArmed ? 'armed' : ''}">${handBtns}</div></div>`;
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 async function discard(tileId){
+  if (settings.confirmDiscard && confirmSel !== tileId) { confirmSel = tileId; render(); return; }
+  confirmSel = null;
   try { await api('/api/action', { code, playerId, epoch: myEpoch, action:'discard', tileId, riichi: riichiArmed }); riichiArmed = false; poll(); }
   catch(e){ alert(e.message); riichiArmed = false; }
 }
