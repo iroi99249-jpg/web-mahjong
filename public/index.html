@@ -109,6 +109,42 @@
   .backBtn { min-height:44px; margin-bottom:10px; }
   #panelHelp h3 { color:#d7f3fb; margin:16px 0 6px; }
   #panelHelp ul { margin:6px 0; padding-left:20px; line-height:1.7; }
+  /* ---- ロビーHUD（スマホゲーム風） ---- */
+  #panelMenu { position:fixed; inset:0; z-index:40; overflow:hidden; background:radial-gradient(120% 90% at 50% 0%, #0a2e21 0%, #04160f 45%, #010604 100%); }
+  .hudBg { position:absolute; inset:0; pointer-events:none; }
+  .hudTable { position:absolute; left:50%; top:46%; width:135vmin; height:135vmin; transform:translate(-50%,-50%); border:1px solid rgba(85,214,245,.08); border-radius:6%; box-shadow:inset 0 0 0 9vmin rgba(85,214,245,.025), inset 0 0 12vmin rgba(0,0,0,.55); }
+  .hudTile { position:absolute; font-weight:bold; color:rgba(215,243,251,.06); border:1px solid rgba(215,243,251,.05); border-radius:10px; padding:6px 12px; line-height:1; }
+  .hudTile.ht1 { font-size:88px; right:6%; top:16%; transform:rotate(10deg); }
+  .hudTile.ht2 { font-size:64px; left:4%; bottom:24%; transform:rotate(-12deg); color:rgba(255,120,120,.07); }
+  .hudTile.ht3 { font-size:52px; right:16%; bottom:8%; transform:rotate(6deg); }
+  .pt { position:absolute; width:5px; height:5px; border-radius:50%; background:rgba(140,230,255,.75); box-shadow:0 0 8px 2px rgba(85,214,245,.45); animation:ptFloat 5.5s ease-in-out infinite; }
+  .pt.p1 { left:18%; top:30%; } .pt.p2 { left:78%; top:22%; animation-delay:1.2s; width:4px; height:4px; }
+  .pt.p3 { left:64%; top:58%; animation-delay:2.1s; } .pt.p4 { left:28%; top:66%; animation-delay:.6s; width:3px; height:3px; }
+  .pt.p5 { left:88%; top:48%; animation-delay:3s; width:4px; height:4px; } .pt.p6 { left:8%; top:52%; animation-delay:1.7s; width:3px; height:3px; }
+  @keyframes ptFloat { 0%,100% { transform:translateY(0); opacity:.35; } 50% { transform:translateY(-16px); opacity:.95; } }
+  .statusCard { position:absolute; top:calc(10px + env(safe-area-inset-top)); left:12px; max-width:64vw; display:flex; flex-direction:column; align-items:flex-start; gap:1px; text-align:left; padding:10px 12px; border-radius:12px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.55); box-shadow:0 0 12px rgba(85,214,245,.18), inset 0 0 18px rgba(85,214,245,.05); color:#eaf6f8; cursor:pointer; transition:transform .08s ease; }
+  .statusCard:active { transform:scale(.97); }
+  #menuProfileMain { font-size:17px; font-weight:bold; }
+  .statusId { font-size:12px; color:#9fdcef; }
+  .statusFx { font-size:12px; color:#cfe6da; }
+  .statusHint { font-size:11px; color:rgba(215,243,251,.55); margin-top:2px; }
+  .helpBtn { position:absolute; top:calc(10px + env(safe-area-inset-top)); right:12px; min-height:44px; display:flex; align-items:center; gap:6px; padding:8px 14px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; font-size:14px; box-shadow:0 0 10px rgba(85,214,245,.15); transition:transform .08s ease; }
+  .helpBtn:active { transform:scale(.95); }
+  .hudCenter { position:absolute; left:0; right:0; top:29%; text-align:center; pointer-events:none; padding:0 16px; }
+  .menuLogo { font-size:clamp(38px, 11.5vw, 66px); font-weight:bold; letter-spacing:4px; margin:0; color:#eef7f9; text-shadow:0 0 22px rgba(85,214,245,.35), 0 2px 0 rgba(0,0,0,.4); }
+  .menuLogo .accent { background:linear-gradient(180deg, #a5ecff, #55D6F5 55%, #2b8fd9); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .menuTagline { margin-top:8px; font-size:14px; letter-spacing:6px; color:rgba(215,243,251,.65); }
+  .hudActions { position:absolute; right:14px; bottom:calc(18px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; align-items:flex-end; gap:12px; }
+  .joinBtn2 { display:flex; flex-direction:column; align-items:flex-start; gap:1px; min-height:52px; padding:10px 18px; border-radius:12px; background:rgba(9,30,22,.6); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.65); color:#eaf6f8; font-size:16px; font-weight:bold; box-shadow:0 0 10px rgba(85,214,245,.18); transition:transform .08s ease; text-align:left; }
+  .joinBtn2 span { font-size:12px; font-weight:normal; color:#9fdcef; }
+  .joinBtn2:active { transform:scale(.96); }
+  .createBtn2 { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:216px; padding:16px 24px 18px; font-size:23px; font-weight:bold; color:#03222e; background:linear-gradient(180deg, #9deeff 0%, #55D6F5 52%, #3fb2dd 53%, #1f7ea8 100%); border:none; clip-path:polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); filter:drop-shadow(0 0 14px rgba(85,214,245,.55)); transition:transform .08s ease, filter .08s ease; text-align:left; }
+  .createBtn2 span { font-size:13px; font-weight:normal; color:rgba(3,34,46,.75); }
+  .createBtn2:active { transform:translateY(3px) scale(.98); filter:drop-shadow(0 0 5px rgba(85,214,245,.5)); }
+  .hudVersion { position:absolute; left:14px; bottom:calc(18px + env(safe-area-inset-bottom)); font-size:11px; letter-spacing:3px; color:rgba(215,243,251,.4); }
+  .toast { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:50%; transform:translate(-50%, -14px); z-index:80; max-width:92vw; padding:10px 18px; border-radius:10px; background:rgba(52,14,16,.88); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); border:1px solid rgba(255,130,130,.75); color:#ffd9d9; font-size:14px; text-align:center; opacity:0; pointer-events:none; transition:opacity .25s ease, transform .25s ease; }
+  .toast.show { opacity:1; transform:translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { .pt { animation:none; } .statusCard, .helpBtn, .joinBtn2, .createBtn2, .toast { transition:none; } }
   .endBtn { min-height:44px; padding:10px 14px; flex:1 1 130px; }
   .endBtn.sub { background:#2b4a3e; color:#cfe6da; border:1px solid rgba(85,214,245,.45); }
   #resultBox .big { color:#ffe9a8; text-shadow:0 0 14px rgba(255,200,60,.35); }
@@ -173,20 +209,34 @@
 <main>
   <!-- ホーム -->
   <section id="homeView">
-    <p id="homeError" style="color:#ffb3b3"></p>
+    <div id="homeError" class="toast" role="alert"></div>
     <div id="panelMenu">
-      <div class="menuLogo">NEXUS <span class="accent">MAHJONG</span></div>
-      <div class="card" id="menuProfile" style="display:none">
-        <div id="menuProfileMain"></div>
-        <div class="muted" id="menuProfileFx"></div>
+      <div class="hudBg" aria-hidden="true">
+        <div class="hudTable"></div>
+        <span class="hudTile ht1">東</span>
+        <span class="hudTile ht2">中</span>
+        <span class="hudTile ht3">南</span>
+        <i class="pt p1"></i><i class="pt p2"></i><i class="pt p3"></i><i class="pt p4"></i><i class="pt p5"></i><i class="pt p6"></i>
       </div>
-      <div class="menuList">
-        <button class="menuBtn" onclick="showHomePanel('create')">部屋を作る<span class="menuSub">部屋を作成して友達を招待</span></button>
-        <button class="menuBtn" onclick="showHomePanel('join')">部屋に入る<span class="menuSub">部屋コードで参加する</span></button>
-        <button class="menuBtn" onclick="showHomePanel('account')">アカウント・演出<span class="menuSub">名前変更と特別演出の管理</span></button>
-        <button class="menuBtn" onclick="showHomePanel('help')">遊び方<span class="menuSub">ルールと役の一覧</span></button>
+      <button id="menuProfile" class="statusCard" onclick="showHomePanel('account')">
+        <span id="menuProfileMain">ゲスト</span>
+        <span id="menuProfileId" class="statusId">ID：—</span>
+        <span id="menuProfileFx" class="statusFx">アカウント未設定</span>
+        <span class="statusHint">タップでアカウント・演出</span>
+      </button>
+      <button class="helpBtn" onclick="showHomePanel('help')" aria-label="遊び方">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>遊び方</span>
+      </button>
+      <div class="hudCenter">
+        <div class="menuLogo">NEXUS <span class="accent">MAHJONG</span></div>
+        <div class="menuTagline">オンライン対戦麻雀</div>
       </div>
-      <p class="muted" style="text-align:center">NEXUS MAHJONG</p>
+      <div class="hudActions">
+        <button class="joinBtn2" onclick="showHomePanel('join')">部屋に入る<span>部屋コードで参加</span></button>
+        <button class="createBtn2" onclick="showHomePanel('create')">部屋を作る<span>友達を招待して対局</span></button>
+      </div>
+      <div class="hudVersion">NEXUS MAHJONG</div>
     </div>
     <div id="panelCreate" style="display:none">
       <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
@@ -386,16 +436,24 @@ $('createBtn').onclick = async () => {
     if (!$('createName').value) await loadAccount();
     const data = await api('/api/create', { name: $('createName').value || 'プレイヤー', numPlayers: Number($('createPlayers').value), length: $('createLength').value });
     code = data.code; playerId = data.playerId; nameDefaultedNote = !!data.nameDefaulted; enterLobby();
-  } catch(e){ $('homeError').textContent = e.message; }
+  } catch(e){ showHomeError(e.message); }
 };
 $('joinBtn').onclick = async () => {
   try {
     if (!$('joinName').value) await loadAccount();
     const data = await api('/api/join', { name: $('joinName').value || 'プレイヤー', code: $('joinCode').value.trim() });
     code = data.code; playerId = data.playerId; nameDefaultedNote = !!data.nameDefaulted; enterLobby();
-  } catch(e){ $('homeError').textContent = e.message; }
+  } catch(e){ showHomeError(e.message); }
 };
 let acctPerks = null; // { catalog, perks, equipped } from /api/account/me (A5)
+let toastTimer = null;
+function showHomeError(msg){
+  const t = $('homeError');
+  t.textContent = msg;
+  t.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3600);
+}
 let homePanel = 'menu';
 function showHomePanel(name){
   homePanel = name;
@@ -406,10 +464,15 @@ function showHomePanel(name){
   if (name === 'account') loadAccount();
   window.scrollTo(0, 0);
 }
+function setStatusCard(name, idText, fxText){
+  $('menuProfileMain').textContent = name;
+  $('menuProfileId').textContent = idText;
+  $('menuProfileFx').textContent = fxText;
+}
 async function loadAccount(){
   try {
     const r = await fetch('/api/account/me');
-    if (!r.ok) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('menuProfile').style.display = 'none'; acctPerks = null; return; }
+    if (!r.ok) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; return; }
     const d = await r.json();
     $('acctCode').textContent = d.player_code;
     $('acctKind').textContent = d.is_guest ? 'ゲスト' : (d.username || '');
@@ -421,10 +484,8 @@ async function loadAccount(){
     const fxName = id => id ? ((acctPerks.catalog.find(p => p.id === id) || {}).name || '通常演出') : '通常演出';
     if (!$('createName').value) $('createName').value = d.name;
     if (!$('joinName').value) $('joinName').value = d.name;
-    $('menuProfileMain').textContent = `${d.name}（${d.player_code}）`;
-    $('menuProfileFx').textContent = `ロン演出：${fxName(acctPerks.equipped.ron)}／ツモ演出：${fxName(acctPerks.equipped.tsumo)}`;
-    $('menuProfile').style.display = '';
-  } catch(e) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('menuProfile').style.display = 'none'; acctPerks = null; }
+    setStatusCard(d.name, `ID：${d.player_code}（${d.is_guest ? 'ゲスト' : (d.username || '正式')}）`, `ロン：${fxName(acctPerks.equipped.ron)}／ツモ：${fxName(acctPerks.equipped.tsumo)}`);
+  } catch(e) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; }
 }
 function perkRowHtml(slot, id, name, state) {
   const right = state === 'equipped' ? '<span class="pstate muted">装備中</span>'
