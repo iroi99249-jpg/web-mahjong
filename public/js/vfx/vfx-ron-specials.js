@@ -57,7 +57,8 @@
       left:Math.min(...rects.map(x=>x.left)),right:Math.max(...rects.map(x=>x.right)),
       top:Math.min(...rects.map(x=>x.top)),bottom:Math.max(...rects.map(x=>x.bottom))
     }:el.getBoundingClientRect();
-    return {x:(r.left+r.right)*.5-o.left,y:(r.top+r.bottom)*.5-o.top,w:r.right-r.left,h:r.bottom-r.top};
+    const left=r.left-o.left,right=r.right-o.left,top=r.top-o.top,bottom=r.bottom-o.top;
+    return {left,right,top,bottom,x:(left+right)*.5,y:(top+bottom)*.5,w:right-left,h:bottom-top};
   }
   function refreshHandTarget(s) {
     if(s.handEl)s.handTarget=measureHandTarget(s.overlay,s.handEl);
@@ -76,162 +77,113 @@
     c.clearRect(0,0,w,h); c.save(); c.globalCompositeOperation='lighter';
     const fade=Math.min(1,t/250)*Math.min(1,(DURATION-t)/650);
     if (id==='ron_dragon') {
-      // NEXUS SLASH: the strike crosses the screen and shatters the actual winning tile.
+      // NEXUS SLASH: the cut and the fractures live on the winning tiles themselves.
       const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
       const easeOut=q=>1-Math.pow(1-q,3);
-      const impactAt=430,cutStart=280,cutEnd=400,trailEnd=940;
-      const target=s.handTarget||{x:w*.5,y:h*.51,w:w*.76,h:48};
-      const hitX=target.x,hitY=target.y;
-      const p0={x:-w*.06,y:h*.79},p1={x:w*1.06,y:h*.22};
-      const control={x:2*hitX-(p0.x+p1.x)*.5,y:2*hitY-(p0.y+p1.y)*.5};
+      const impactAt=430,cutStart=280,cutEnd=400,trailEnd=760;
+      const target=s.handTarget||{left:w*.08,right:w*.92,top:h*.51-17,bottom:h*.51+17,x:w*.5,y:h*.51,w:w*.84,h:34};
+      const {left,right,top,bottom,x:hitX,y:hitY}=target;
+      const p0={x:left-7,y:bottom+4},p1={x:right+7,y:top-4};
       const dx=p1.x-p0.x,dy=p1.y-p0.y,len=Math.hypot(dx,dy)||1;
       const nx=-dy/len,ny=dx/len;
       const progress=easeOut(clamp((t-cutStart)/(cutEnd-cutStart)));
       const tail=clamp(1-(t-cutEnd)/(trailEnd-cutEnd));
-      const bladeAlpha=fade*clamp((t-cutStart)/22)*tail;
-      const point=q=>{const z=1-q;return{x:z*z*p0.x+2*z*q*control.x+q*q*p1.x,y:z*z*p0.y+2*z*q*control.y+q*q*p1.y};};
-      const stroke=(width,color,alpha,blur,offset=0)=>{
+      const bladeAlpha=fade*clamp((t-cutStart)/18)*tail;
+      const point=q=>{const z=1-q;return{x:z*z*p0.x+2*z*q*hitX+q*q*p1.x,y:z*z*p0.y+2*z*q*hitY+q*q*p1.y};};
+      const stroke=(width,color,alpha,blur)=>{
         if(alpha<=.001||progress<=0)return;
-        const a=point(0),b=point(progress),m=point(progress*.5);
+        const end=point(progress),mid=point(progress*.5);
         c.save();c.globalCompositeOperation='lighter';c.globalAlpha=alpha;
-        c.lineCap='round';c.lineJoin='round';c.lineWidth=width;c.strokeStyle=color;
-        c.shadowColor='#fff0c8';c.shadowBlur=blur;
-        c.beginPath();c.moveTo(a.x+nx*offset,a.y+ny*offset);
-        c.quadraticCurveTo(m.x+nx*offset,m.y+ny*offset,b.x+nx*offset,b.y+ny*offset);
-        c.stroke();c.restore();
+        c.lineCap='round';c.lineJoin='round';c.lineWidth=width;
+        c.strokeStyle=color;c.shadowColor='#fff0c8';c.shadowBlur=blur;
+        c.beginPath();c.moveTo(p0.x,p0.y);c.quadraticCurveTo(mid.x,mid.y,end.x,end.y);c.stroke();c.restore();
       };
 
-      // Brief anticipation before a fast, full-screen slash.
-      const anticipation=clamp((t-70)/180)*(1-clamp((t-450)/180));
-      c.save();c.globalCompositeOperation='source-over';
-      c.globalAlpha=fade*.38*anticipation;c.fillStyle='#02050a';c.fillRect(0,0,w,h);c.restore();
-
-      const blade=c.createLinearGradient(p0.x,p0.y,p1.x,p1.y);
-      blade.addColorStop(0,'rgba(255,178,72,.08)');
-      blade.addColorStop(.16,'rgba(255,190,88,.92)');
-      blade.addColorStop(.5,'rgba(255,255,239,1)');
-      blade.addColorStop(.84,'rgba(255,198,103,.96)');
-      blade.addColorStop(1,'rgba(255,178,72,.08)');
-      stroke(34,blade,bladeAlpha*.34,36);
-      stroke(17,'#ffbd5c',bladeAlpha*.62,21);
-      stroke(8,'#fff0c5',bladeAlpha,11);
-      stroke(3.5,'#ffffff',bladeAlpha,4);
-      stroke(1.5,'#ffffff',bladeAlpha,2);
-
-      // Full-screen flash is anchored at the winning tile, not at the screen center.
-      const hit=clamp(1-Math.abs(t-impactAt)/125);
-      if(hit>0){
-        c.save();c.globalCompositeOperation='screen';
-        c.globalAlpha=fade*hit*.28;c.fillStyle='#fff5df';c.fillRect(0,0,w,h);
-        const g=c.createRadialGradient(hitX,hitY,0,hitX,hitY,Math.max(w,h)*.52);
-        g.addColorStop(0,'rgba(255,255,245,.98)');
-        g.addColorStop(.14,'rgba(255,218,143,.65)');
-        g.addColorStop(.42,'rgba(255,164,66,.14)');
-        g.addColorStop(1,'rgba(255,255,255,0)');
-        c.globalAlpha=fade*hit*.9;c.fillStyle=g;c.fillRect(0,0,w,h);
-        c.restore();
+      // Very short anticipation; the hand stays visible underneath.
+      const anticipation=clamp((t-90)/150)*(1-clamp((t-390)/130));
+      if(anticipation>0){
+        c.save();c.globalAlpha=fade*anticipation*.14;
+        const glow=c.createRadialGradient(hitX,hitY,0,hitX,hitY,Math.max(target.w*.62,75));
+        glow.addColorStop(0,'rgba(255,226,166,.22)');
+        glow.addColorStop(1,'rgba(255,226,166,0)');
+        c.fillStyle=glow;c.fillRect(left-70,top-75,target.w+140,target.h+150);c.restore();
       }
 
-      // Small shock rings radiate from the winning tile.
-      const ring=(delay,duration,alpha,scale)=>{
-        const q=clamp((t-impactAt-delay)/duration);
-        if(t<impactAt+delay||q>=1)return;
-        const e=easeOut(q),rx=4+e*Math.min(w*.28,Math.max(30,target.w*4.8))*scale;
-        const ry=3+e*Math.min(h*.11,Math.max(26,target.h*1.9))*scale;
-        c.save();c.globalCompositeOperation='lighter';c.globalAlpha=fade*(1-q)*alpha;
-        c.strokeStyle='#fff0c8';c.lineWidth=4*(1-q)+1;
-        c.shadowColor='#ffbd61';c.shadowBlur=17*(1-q);
-        c.beginPath();c.ellipse(hitX,hitY,rx,ry,-.08,0,Math.PI*2);c.stroke();c.restore();
-      };
-      ring(0,520,.72,1);
-      ring(80,640,.38,.78);
+      // A sharp, compact blade travels only across the tile row.
+      const blade=c.createLinearGradient(p0.x,p0.y,p1.x,p1.y);
+      blade.addColorStop(0,'rgba(255,185,88,.05)');
+      blade.addColorStop(.25,'rgba(255,206,123,.92)');
+      blade.addColorStop(.5,'rgba(255,255,242,1)');
+      blade.addColorStop(.78,'rgba(255,202,112,.9)');
+      blade.addColorStop(1,'rgba(255,185,88,.05)');
+      stroke(24,blade,bladeAlpha*.28,22);
+      stroke(10,'#ffd17e',bladeAlpha*.72,13);
+      stroke(4,'#fff7dc',bladeAlpha,7);
+      stroke(1.5,'#ffffff',bladeAlpha,2);
 
-      // A neat, rounded glass pane wraps only the visible tiles (not the full hand container).
-      if(s.handEl&&t>=120&&t<1180){
-        const tileW=Math.max(28,target.w),tileH=Math.max(38,target.h);
-        const padX=Math.max(7,Math.min(12,tileH*.22)),padY=Math.max(6,tileH*.16);
-        const rw=tileW+padX*2,rh=tileH+padY*2;
-        const rx=hitX-rw*.5,ry=hitY-rh*.5,rad=Math.min(9,rh*.18);
-        const crackQ=clamp((t-(impactAt-82))/185);
-        const paneFade=clamp(1-(t-impactAt-40)/430);
-        const paneAlpha=fade*paneFade;
+      // Impact light stays around the hand, never whitening the entire screen.
+      const hit=clamp(1-Math.abs(t-impactAt)/105);
+      if(hit>0){
+        c.save();c.globalCompositeOperation='screen';
+        const radius=Math.max(target.w*.58,target.h*5,80);
+        const flash=c.createRadialGradient(hitX,hitY,0,hitX,hitY,radius);
+        flash.addColorStop(0,'rgba(255,255,238,.7)');
+        flash.addColorStop(.22,'rgba(255,214,141,.32)');
+        flash.addColorStop(1,'rgba(255,255,255,0)');
+        c.globalAlpha=fade*hit*.75;c.fillStyle=flash;
+        c.fillRect(left-radius,top-radius,target.w+radius*2,target.h+radius*2);c.restore();
+      }
 
-        c.save();c.globalCompositeOperation='source-over';
-        // Thin translucent glass lets the actual tile faces remain visible beneath it.
-        c.beginPath();
-        c.moveTo(rx+rad,ry);c.lineTo(rx+rw-rad,ry);c.quadraticCurveTo(rx+rw,ry,rx+rw,ry+rad);
-        c.lineTo(rx+rw,ry+rh-rad);c.quadraticCurveTo(rx+rw,ry+rh,rx+rw-rad,ry+rh);
-        c.lineTo(rx+rad,ry+rh);c.quadraticCurveTo(rx,ry+rh,rx,ry+rh-rad);
-        c.lineTo(rx,ry+rad);c.quadraticCurveTo(rx,ry,rx+rad,ry);c.closePath();
-        const glass=c.createLinearGradient(rx,ry,rx+rw,ry+rh);
-        glass.addColorStop(0,'rgba(220,239,245,.15)');
-        glass.addColorStop(.48,'rgba(95,124,143,.20)');
-        glass.addColorStop(1,'rgba(237,211,163,.13)');
-        c.globalAlpha=paneAlpha;c.fillStyle=glass;c.fill();
-        c.strokeStyle='rgba(255,247,226,.72)';c.lineWidth=1.1;
-        c.shadowColor='rgba(255,236,195,.45)';c.shadowBlur=7;c.stroke();
-        c.shadowBlur=0;
+      // The seam and its branches are clipped to the real tile-row bounds.
+      const fractureAge=t-impactAt-10;
+      if(s.handEl&&fractureAge>-70&&fractureAge<620){
+        const crackQ=clamp((fractureAge+70)/185);
+        const crackFade=clamp(1-Math.max(0,fractureAge-210)/410)*fade;
+        const pad=2,rx=left-pad,ry=top-pad,rw=target.w+pad*2,rh=target.h+pad*2;
+        c.save();c.beginPath();c.rect(rx,ry,rw,rh);c.clip();
+        // Main slash becomes a clean crack after the bright blade passes.
+        const seamAlpha=crackFade*clamp((t-(impactAt-55))/95);
+        c.globalCompositeOperation='screen';c.globalAlpha=seamAlpha;
+        c.strokeStyle='#fff9e9';c.lineWidth=1.45;c.shadowColor='#ffe4ad';c.shadowBlur=5;
+        c.beginPath();c.moveTo(p0.x,p0.y);c.quadraticCurveTo(hitX,hitY,p1.x,p1.y);c.stroke();
 
-        // Confine every fracture and shard to the rounded glass pane.
-        c.save();
-        c.beginPath();
-        c.moveTo(rx+rad,ry);c.lineTo(rx+rw-rad,ry);c.quadraticCurveTo(rx+rw,ry,rx+rw,ry+rad);
-        c.lineTo(rx+rw,ry+rh-rad);c.quadraticCurveTo(rx+rw,ry+rh,rx+rw-rad,ry+rh);
-        c.lineTo(rx+rad,ry+rh);c.quadraticCurveTo(rx,ry+rh,rx,ry+rh-rad);
-        c.lineTo(rx,ry+rad);c.quadraticCurveTo(rx,ry,rx+rad,ry);c.closePath();c.clip();
-
-        // Main bottom-left to top-right cut.
-        const x0=rx+3,y0=ry+rh-3,x1=rx+rw-3,y1=ry+3;
-        const seamProgress=clamp((t-(impactAt-95))/150);
-        c.globalAlpha=paneAlpha*(.45+crackQ*.5);
-        c.strokeStyle='#fffdf3';c.lineWidth=1.8;c.shadowColor='#ffffff';c.shadowBlur=7;
-        c.beginPath();c.moveTo(x0,y0);c.lineTo(x0+(x1-x0)*seamProgress,y0+(y1-y0)*seamProgress);c.stroke();
-
-        // Eight deliberate Y-shaped fractures distributed along the seam.
-        for(let i=0;i<8;i++){
-          const u=.09+i*.117,ox=x0+(x1-x0)*u,oy=y0+(y1-y0)*u;
-          const side=i%2?1:-1;
-          const reach=Math.min(rh*.78,rw*.075)*(1+(i%3)*.18)*crackQ;
-          const bend=(i%2?1:-1)*Math.min(5,rh*.12);
-          c.globalAlpha=paneAlpha*(.68+(i%3)*.08)*crackQ;
-          c.strokeStyle=(i===3||i===4)?'#ffffff':'rgba(255,243,216,.94)';
-          c.lineWidth=(i===3||i===4)?1.65:1.05;c.shadowBlur=5;
-          c.beginPath();c.moveTo(ox,oy);
-          c.lineTo(ox+side*reach*.48+bend,oy-side*reach*.48);
-          c.lineTo(ox+side*reach,oy-side*reach*.82);c.stroke();
-          c.globalAlpha*=.72;c.lineWidth=.72;
-          c.beginPath();c.moveTo(ox+side*reach*.48+bend,oy-side*reach*.48);
-          c.lineTo(ox+side*reach*.28+bend*1.5,oy-side*reach*.76);c.stroke();
-        }
-
-        // Compact impact star around the center tiles.
-        const starX=rx+rw*.53,starY=ry+rh*.47,starFade=clamp((t-impactAt+35)/95);
-        c.globalAlpha=paneAlpha*starFade*.95;c.strokeStyle='#fffefa';c.lineWidth=1.2;c.shadowBlur=10;
+        // Six longer fractures branch from the slash to the top or bottom tile edges.
         for(let i=0;i<6;i++){
-          const ang=i*Math.PI/3,reach=Math.min(rh*.42,13);
-          c.beginPath();c.moveTo(starX-Math.cos(ang)*reach*.25,starY-Math.sin(ang)*reach*.25);
-          c.lineTo(starX+Math.cos(ang)*reach,starY+Math.sin(ang)*reach);c.stroke();
+          const u=.13+i*.148,base=point(u),side=i%2?1:-1;
+          const edgeY=side>0?ry+rh:ry;
+          const reach=Math.abs(edgeY-base.y);
+          const bend=(i%2?1:-1)*Math.min(5,target.h*.12);
+          c.globalAlpha=crackFade*crackQ*(i===2||i===3?.82:.58);
+          c.strokeStyle=i===2||i===3?'#fffdf4':'rgba(255,237,198,.94)';
+          c.lineWidth=i===2||i===3?1.6:1;
+          c.shadowBlur=4;
+          c.beginPath();c.moveTo(base.x,base.y);
+          c.lineTo(base.x+bend,base.y+(edgeY-base.y)*.52);
+          c.lineTo(base.x+bend*1.5,edgeY);c.stroke();
+          // One small side branch gives the fracture a glass-like fork.
+          c.globalAlpha*=.72;c.lineWidth=.7;
+          c.beginPath();c.moveTo(base.x+bend,base.y+(edgeY-base.y)*.52);
+          c.lineTo(base.x+bend+side*7,base.y+(edgeY-base.y)*.68);c.stroke();
         }
-        c.restore();
 
-        // A handful of small shards lift off the hand row without filling the whole screen.
-        const shardQ=clamp((t-impactAt-24)/350);
+        // Only four small shards leave the edges of the tile row.
+        const shardQ=clamp((fractureAge-35)/300);
         if(shardQ>0){
-          for(let i=0;i<7;i++){
-            const u=.12+i*.125;
-            const x=rx+rw*u+(i%2?1:-1)*shardQ*(7+(i%3)*5);
-            const y=ry+rh*(i%2?.28:.72)-shardQ*(8+(i%4)*5);
-            const size=3.5+(i%3)*1.5;
-            c.save();c.translate(x,y);c.rotate((i-3)*.24+shardQ*(i%2?-.8:.8));
-            c.globalAlpha=paneAlpha*(1-shardQ)*.52;
-            c.fillStyle='rgba(232,241,242,.20)';c.strokeStyle='rgba(255,250,231,.8)';c.lineWidth=.8;
-            c.beginPath();c.moveTo(-size,-size*.45);c.lineTo(size*1.2,-size*.1);
-            c.lineTo(size*.12,size*1.1);c.closePath();c.fill();c.stroke();c.restore();
+          for(let i=0;i<4;i++){
+            const u=.2+i*.2,base=point(u),side=i%2?1:-1;
+            const size=3+(i%2)*1.5;
+            const x=base.x+nx*side*shardQ*(6+i*2);
+            const y=base.y+ny*side*shardQ*(6+i*2);
+            c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx)+side*.9);
+            c.globalAlpha=crackFade*(1-shardQ)*.48;
+            c.fillStyle='rgba(235,242,245,.2)';c.strokeStyle='rgba(255,250,231,.76)';c.lineWidth=.75;
+            c.beginPath();c.moveTo(-size,-size*.4);c.lineTo(size*1.2,-size*.1);
+            c.lineTo(size*.1,size);c.closePath();c.fill();c.stroke();c.restore();
           }
         }
         c.restore();
       }
-    } else if (id==='ron_meteor') {
+} else if (id==='ron_meteor') {
       for(let i=0;i<4;i++){const start=500+i*430, q=Math.max(0,Math.min(1,(t-start)/620)); if(q<=0||q>=1)continue;
         const x=w*(.18+i*.21)+(i%2?1:-1)*q*w*.25, y=-40+q*(h*.62);
         c.save(); c.translate(x,y); c.rotate(.72);
