@@ -147,6 +147,58 @@
         c.restore();
       }
 
+      // Glass fracture: radial cracks branch out from the cut, then translucent shards drift away.
+      const fractureAge=t-impactAt-34;
+      if(fractureAge>0&&fractureAge<1500){
+        const q=clamp(fractureAge/1500), fadeCrack=(1-q)*fade;
+        const ox=w*.51, oy=h*.51;
+        c.save();c.globalCompositeOperation='screen';
+        // A short white fracture flash at the origin.
+        const flash=clamp(1-fractureAge/170);
+        c.globalAlpha=fade*flash*.8;c.fillStyle='#fff9e8';
+        c.beginPath();c.arc(ox,oy,5+flash*28,0,Math.PI*2);c.fill();
+        // Main cracks with deterministic angular jitter.
+        for(let i=0;i<16;i++){
+          const a=i*Math.PI*2/16+.09*Math.sin(i*8.13);
+          const reach=Math.min(w,h)*(.24+(i%5)*.045);
+          let px=ox,py=oy;
+          c.beginPath();c.moveTo(px,py);
+          for(let k=1;k<=5;k++){
+            const d=reach*k/5, bend=Math.sin(i*4.7+k*8.1)*(.012*w);
+            px=ox+Math.cos(a)*d+Math.cos(a+Math.PI/2)*bend;
+            py=oy+Math.sin(a)*d+Math.sin(a+Math.PI/2)*bend;
+            c.lineTo(px,py);
+          }
+          c.globalAlpha=fadeCrack*(.9-(i%3)*.12);
+          c.strokeStyle=i%4===0?'#ffffff':'#ffe7b4';
+          c.lineWidth=i%4===0?2.4:1.25;
+          c.shadowColor='#fff0c8';c.shadowBlur=9;c.stroke();
+          // Small branching fractures.
+          for(let b=0;b<2;b++){
+            const k=2+b*2, bx=ox+Math.cos(a)*reach*k/5, by=oy+Math.sin(a)*reach*k/5;
+            const ba=a+(b===0?1:-1)*(.55+(i%4)*.12), bl=reach*(.13+(i%3)*.025);
+            c.globalAlpha=fadeCrack*.62;c.lineWidth=1;
+            c.beginPath();c.moveTo(bx,by);
+            c.lineTo(bx+Math.cos(ba)*bl,by+Math.sin(ba)*bl);c.stroke();
+          }
+        }
+        // Glass-like triangular pieces separate after the cracks spread.
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI*2/12+.17*Math.sin(i*3.2);
+          const dist=(18+q*q*(45+(i%4)*22));
+          const x=ox+Math.cos(a)*dist,y=oy+Math.sin(a)*dist;
+          const size=9+(i%4)*5;
+          c.save();c.translate(x,y);c.rotate(a+q*(i%2?1.2:-1.1));
+          c.globalAlpha=fade*(1-q)*.42;
+          c.fillStyle=i%3===0?'rgba(255,255,255,.22)':'rgba(255,218,150,.13)';
+          c.strokeStyle='rgba(255,248,225,.75)';c.lineWidth=1;
+          c.beginPath();c.moveTo(-size,-size*.5);c.lineTo(size*1.2,-size*.25);
+          c.lineTo(size*.2,size*1.15);c.closePath();c.fill();c.stroke();
+          c.restore();
+        }
+        c.restore();
+      }
+
       // Bright fragments are thrown away from the cut at the instant of impact.
       if(t>impactAt&&t<impactAt+1050){
         const age=clamp((t-impactAt)/1050);
