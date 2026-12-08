@@ -123,18 +123,19 @@ body.nexusSlashHit > main {
   position:relative;
   z-index:2;
 }
-#winOverlay .woHand .tile.nexusTileObscured {
+#winOverlay .woHand.nexusHandObscured {
   opacity:0 !important;
 }
-#winOverlay .woHand .tile.nexusTileRevealed {
-  animation:nexusWinningTileReveal 520ms cubic-bezier(.14,.85,.24,1) both;
+#winOverlay .woHand.nexusHandRevealed {
+  transform-origin:center;
+  animation:nexusHandReveal 480ms cubic-bezier(.14,.85,.24,1) both;
 }
-@keyframes nexusWinningTileReveal {
-  0% { opacity:0; transform:translateY(-6px) scale(.68); filter:brightness(2.4) blur(3px); }
-  52% { opacity:1; transform:translateY(-11px) scale(1.2); filter:brightness(1.9) blur(0); }
-  76% { transform:translateY(-4px) scale(.96); filter:brightness(1.2); }
-  100% { opacity:1; transform:translateY(-6px) scale(1); filter:none; }
+@keyframes nexusHandReveal {
+  0% { opacity:0; transform:translateY(9px) scale(.94); filter:brightness(2.2) blur(3px); }
+  54% { opacity:1; transform:translateY(-2px) scale(1.045); filter:brightness(1.65) blur(0); }
+  78% { transform:translateY(1px) scale(.99); filter:brightness(1.15); }
+  100% { opacity:1; transform:translateY(0) scale(1); filter:none; }
 }
 @media (prefers-reduced-motion:reduce) {
-  #winOverlay .woHand .tile.nexusTileRevealed { animation:none; }
+  #winOverlay .woHand.nexusHandRevealed { animation:none; }
 }
