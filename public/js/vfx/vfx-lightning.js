@@ -303,7 +303,6 @@
       raf: 0
     };
     resize(current);
-    current.resizeHandler = () => resize(current);
     current.visibilityHandler = () => {
       if (state !== current) return;
       if (document.hidden) {
