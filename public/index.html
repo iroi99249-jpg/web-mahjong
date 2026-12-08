@@ -708,6 +708,7 @@
 </main>
   <div id="winOverlay" class="woHidden" onclick="skipWinOverlay()"><div class="woCard" id="woCard"></div></div>
 <script src="/js/vfx/vfx-lightning.js"></script>
+<script src="/js/vfx/vfx-ron-specials.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let code = null, playerId = null, state = null, riichiArmed = false, timer = null;
@@ -1538,6 +1539,7 @@ function showWinOverlay(g){
   timers.push(setTimeout(() => closeWinOverlay(), 4500));
   woState = { key, timers, raf: 0, done: false, delta, yakuCount: (r.han || []).length, since: Date.now(), deferTimer: 0 };
   if (r.fx === 'ron_lightning' && window.NexusVFX) window.NexusVFX.play({ eventId: key, duration: 4500 });
+  else if (r.fx && r.fx.startsWith('ron_') && window.NexusRonVFX) window.NexusRonVFX.play(r.fx, { eventId: key });
 }
 function skipWinOverlay(){
   if (!woState) return;
@@ -1550,6 +1552,7 @@ function skipWinOverlay(){
   const pw = $('woPoints'); if (pw) pw.textContent = '+' + woState.delta.toLocaleString() + '点';
   woState.done = true;
   if (window.NexusVFX) window.NexusVFX.skip();
+  if (window.NexusRonVFX) window.NexusRonVFX.skip();
 }
 function closeWinOverlay(force){
   // A5-FX: a non-forced close (phase moved on) is deferred until the
@@ -1575,6 +1578,7 @@ function closeWinOverlay(force){
     }
   }
   if (window.NexusVFX) window.NexusVFX.stop('overlay-closed');
+  if (window.NexusRonVFX) window.NexusRonVFX.stop('overlay-closed');
   if (woState) { woState.timers.forEach(clearTimeout); if (woState.deferTimer) clearTimeout(woState.deferTimer); if (woState.raf) cancelAnimationFrame(woState.raf); woState = null; }
   const o = $('winOverlay'); if (o) { o.classList.add('woHidden'); o.dataset.fx = ''; }
 }
