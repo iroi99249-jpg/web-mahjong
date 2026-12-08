@@ -383,12 +383,14 @@ async function api(path, body){
 let nameDefaultedNote = false;
 $('createBtn').onclick = async () => {
   try {
+    if (!$('createName').value) await loadAccount();
     const data = await api('/api/create', { name: $('createName').value || 'プレイヤー', numPlayers: Number($('createPlayers').value), length: $('createLength').value });
     code = data.code; playerId = data.playerId; nameDefaultedNote = !!data.nameDefaulted; enterLobby();
   } catch(e){ $('homeError').textContent = e.message; }
 };
 $('joinBtn').onclick = async () => {
   try {
+    if (!$('joinName').value) await loadAccount();
     const data = await api('/api/join', { name: $('joinName').value || 'プレイヤー', code: $('joinCode').value.trim() });
     code = data.code; playerId = data.playerId; nameDefaultedNote = !!data.nameDefaulted; enterLobby();
   } catch(e){ $('homeError').textContent = e.message; }
@@ -417,6 +419,8 @@ async function loadAccount(){
     $('accountCard').style.display = '';
     $('acctUnavailable').style.display = 'none';
     const fxName = id => id ? ((acctPerks.catalog.find(p => p.id === id) || {}).name || '通常演出') : '通常演出';
+    if (!$('createName').value) $('createName').value = d.name;
+    if (!$('joinName').value) $('joinName').value = d.name;
     $('menuProfileMain').textContent = `${d.name}（${d.player_code}）`;
     $('menuProfileFx').textContent = `ロン演出：${fxName(acctPerks.equipped.ron)}／ツモ演出：${fxName(acctPerks.equipped.tsumo)}`;
     $('menuProfile').style.display = '';
