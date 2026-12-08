@@ -73,3 +73,35 @@ body.nexusSlashHit > main {
 @media (prefers-reduced-motion:reduce) {
   #winOverlay[data-fx="ron_dragon"].nexusSlashImpact #woCard { animation:none; }
 }
+
+/* NEXUS SLASH: score breaks through after the glass fracture. */
+#winOverlay[data-fx="ron_dragon"].nexusScoreReveal #woStage3 {
+  color:#fff0c4;
+  font-size:clamp(19px,5vw,25px);
+  font-weight:800;
+  text-shadow:0 0 12px rgba(255,214,130,.85),0 2px 8px rgba(0,0,0,.95);
+}
+#winOverlay[data-fx="ron_dragon"].nexusScoreReveal #woStage3.in {
+  animation:nexusScoreBreakIn 520ms cubic-bezier(.12,.86,.22,1) both;
+}
+#winOverlay[data-fx="ron_dragon"].nexusScoreReveal #woPoints.in {
+  animation:nexusPointsImpact 620ms cubic-bezier(.12,.9,.25,1) both;
+  color:#fff4c8;
+  font-size:clamp(48px,13vw,68px);
+  text-shadow:0 0 10px #fff,0 0 28px rgba(255,196,76,.95),0 4px 16px rgba(0,0,0,.9);
+}
+@keyframes nexusScoreBreakIn {
+  0% { opacity:0; transform:translateY(18px) scale(.55); filter:blur(9px); }
+  62% { opacity:1; transform:translateY(-3px) scale(1.13); filter:blur(0); }
+  100% { opacity:1; transform:translateY(0) scale(1); filter:none; }
+}
+@keyframes nexusPointsImpact {
+  0% { opacity:0; transform:scale(.35); filter:blur(12px); }
+  58% { opacity:1; transform:scale(1.18); filter:blur(0); }
+  78% { transform:scale(.94); }
+  100% { opacity:1; transform:scale(1); }
+}
+@media (prefers-reduced-motion:reduce) {
+  #winOverlay[data-fx="ron_dragon"].nexusScoreReveal #woStage3.in,
+  #winOverlay[data-fx="ron_dragon"].nexusScoreReveal #woPoints.in { animation:none; }
+}
