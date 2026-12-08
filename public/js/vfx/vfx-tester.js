@@ -68,7 +68,7 @@
         const tile=document.createElement('span');
         tile.className='tile'+(index===sample.length-1?' winTile':'');
         tile.textContent=value;
-        tile.style.cssText='display:inline-flex;align-items:center;justify-content:center;width:min(25px,6.4vw);height:min(35px,8.9vw);margin:0 1px;border-radius:4px;background:linear-gradient(145deg,#fffdf5,#e7dcc1);color:#17242b;font-weight:900;font-size:min(16px,3.4vw);box-shadow:inset 0 -3px 0 rgba(120,100,60,.22),0 3px 5px rgba(0,0,0,.4)';
+        tile.style.cssText='display:inline-flex;align-items:center;justify-content:center;width:min(30px,6.2vw);height:min(42px,8.7vw);margin:0 .5px;border-radius:4px;background:linear-gradient(145deg,#fffdf5,#e7dcc1);color:#17242b;font-weight:900;font-size:min(16px,3.4vw);box-shadow:inset 0 -3px 0 rgba(120,100,60,.22),0 3px 5px rgba(0,0,0,.4)';
         hand.append(tile);
       });
     }
