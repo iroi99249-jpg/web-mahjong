@@ -140,10 +140,10 @@
     s.visibility=()=>{if(document.hidden){if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;s.hiddenAt=s.hiddenAt||performance.now();}
       else if(s.hiddenAt){s.startedAt+=performance.now()-s.hiddenAt;s.hiddenAt=0;if(!reduced&&!s.raf)s.raf=requestAnimationFrame(frame);}};
     addEventListener('resize',s.resize,{passive:true});document.addEventListener('visibilitychange',s.visibility);
-    active=s;overlay.classList.add('hasNexusRonVFX');
+    active=s;overlay.classList.add('hasNexusCanvasVFX');
     if(reduced){draw(s,1400);s.timer=setTimeout(stop,DURATION);}else s.raf=requestAnimationFrame(frame);
     return true;
   }
-  function getState(){return active?{effectId:active.id,elapsed:performance.now()-active.startedAt}:null;}
+  function getState(){if(!active)return null;const now=performance.now();const hidden=active.hiddenAt?now-active.hiddenAt:0;return{effectId:active.id,elapsed:Math.max(0,now-active.startedAt-hidden)};}
   window.NexusRonVFX=Object.freeze({play,stop,skip:stop,getState});
 })();
