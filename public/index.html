@@ -444,6 +444,7 @@
           <h3 style="margin:14px 0 6px">申請中</h3>
           <div id="friendOutgoing"></div>
         </div>
+        <p class="muted">あなたのコード：<span id="myFriendCode">—</span> <button class="pstate" id="copyMyCodeBtn">コピー</button> <span id="copyMyCodeMsg"></span></p>
         <p class="muted">フレンドのプレイヤーコードは、その人のアカウント画面で確認できます。フレンドがロビーで待っているときは、ここからそのまま部屋に参加できます。</p>
       </div>
       <div class="card" id="friendUnavailable" style="display:none">
@@ -484,7 +485,7 @@
       <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
     <div class="card" id="accountCard" style="display:none">
       <h2>アカウント</h2>
-      <p class="muted">プレイヤーコード：<span id="acctCode"></span>（<span id="acctKind">ゲスト</span>）</p>
+      <p class="muted">プレイヤーコード：<span id="acctCode"></span>（<span id="acctKind">ゲスト</span>） <button class="pstate" id="copyCodeBtn">コピー</button> <span id="copyCodeMsg"></span></p>
       <div class="row">
         <label>表示名 <input id="acctName" maxlength="16"></label>
         <button id="acctNameBtn">名前を変更</button>
@@ -713,6 +714,23 @@ function showHomePanel(name){
   if (panelChanged) playSfx('whoosh');
   window.scrollTo(0, 0);
 }
+let myPlayerCode = '';
+async function copyTextToClipboard(text, msgEl) {
+  if (!text) { if (msgEl) msgEl.textContent = 'コードがありません'; return; }
+  try {
+    await navigator.clipboard.writeText(text);
+    if (msgEl) msgEl.textContent = 'コピーしました';
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    document.body.removeChild(ta);
+    if (msgEl) msgEl.textContent = ok ? 'コピーしました' : 'コピーできませんでした';
+  }
+  if (msgEl) setTimeout(() => { msgEl.textContent = ''; }, 2500);
+}
 function setStatusCard(name, idText, fxText){
   $('menuProfileMain').textContent = name;
   $('menuProfileId').textContent = idText;
@@ -724,6 +742,8 @@ async function loadAccount(){
     if (!r.ok) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; return; }
     const d = await r.json();
     $('acctCode').textContent = d.player_code;
+    myPlayerCode = d.player_code || '';
+    const mfc = $('myFriendCode'); if (mfc) mfc.textContent = myPlayerCode || '—';
     $('acctKind').textContent = d.is_guest ? 'ゲスト' : (d.username || '');
     $('acctName').value = d.name;
     acctPerks = { catalog: d.catalog || [], perks: d.perks || [], equipped: d.equipped || { ron: null, tsumo: null } };
@@ -919,6 +939,8 @@ async function removeFriend(code){
   try { await friendPost('/api/friends/remove', { code }); $('friendMsg').textContent = 'フレンドを削除しました'; loadFriends(); }
   catch(e) { $('friendMsg').textContent = e.message; }
 }
+$('copyCodeBtn').onclick = () => copyTextToClipboard(myPlayerCode || $('acctCode').textContent, $('copyCodeMsg'));
+$('copyMyCodeBtn').onclick = () => copyTextToClipboard(myPlayerCode, $('copyMyCodeMsg'));
 $('friendAddBtn').onclick = async () => {
   const code = $('friendCode').value.trim();
   if (!code) { $('friendMsg').textContent = 'プレイヤーコードを入力してください'; return; }
