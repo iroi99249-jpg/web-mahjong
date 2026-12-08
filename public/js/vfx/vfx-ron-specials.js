@@ -280,10 +280,11 @@
     if(s.timer)clearTimeout(s.timer);
     if(s.shakeTimer)clearTimeout(s.shakeTimer);
     if(document.body)document.body.classList.remove('nexusSlashHit');
+    if(s.tileEl)s.tileEl.classList.remove('nexusTileObscured','nexusTileRevealed');
     removeEventListener('resize',s.resize);
     document.removeEventListener('visibilitychange',s.visibility);
-    const overlay=document.getElementById('winOverlay');
-    if(overlay)overlay.classList.remove('hasNexusCanvasVFX','nexusSlashImpact');
+    const overlay=s.overlay||document.getElementById('winOverlay');
+    if(overlay)overlay.classList.remove('hasNexusCanvasVFX','nexusSlashImpact','nexusTileBreak');
     s.canvas.width=0;s.canvas.height=0;
     if(s.canvas.parentNode)s.canvas.remove();
   }
@@ -305,6 +306,7 @@
     if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
     const elapsed=now-s.startedAt;
     if(s.id==='ron_dragon'&&elapsed>=430)triggerImpactShake(s);
+    if(s.id==='ron_dragon'&&elapsed>=850)revealTile(s);
     draw(s,elapsed);s.frames++;
     if(now-s.fpsAt>=1200){const fps=s.frames*1000/(now-s.fpsAt);s.lowPower=fps<48;s.frames=0;s.fpsAt=now;}
     if(elapsed>=DURATION){stop();return;}
@@ -318,10 +320,14 @@
     const made=setupCanvas(overlay);if(!made)return false;
     const reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const now=performance.now();
-    const s={...made,id,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,impactTriggered:false,shakeTimer:0};
-    resize(s);
+    const tileEl=id==='ron_dragon'
+      ? (overlay.querySelector('.woHand > .tile.winTile')||overlay.querySelector('.woHand > .tile:last-of-type'))
+      : null;
+    const s={...made,id,overlay,tileEl,tileTarget:null,tileRevealDone:false,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,impactTriggered:false,shakeTimer:0};
+    resize(s);refreshTileTarget(s);
+    if(tileEl)tileEl.classList.add('nexusTileObscured');
     const staticFrame=id==='ron_dragon'?900:1400;
-    s.resize=()=>{resize(s);if(reduced)draw(s,staticFrame);};
+    s.resize=()=>{resize(s);refreshTileTarget(s);if(reduced)draw(s,staticFrame);};
     s.visibility=()=>{
       if(document.hidden){if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;s.hiddenAt=s.hiddenAt||performance.now();}
       else if(s.hiddenAt){s.startedAt+=performance.now()-s.hiddenAt;s.hiddenAt=0;if(!reduced&&!s.raf)s.raf=requestAnimationFrame(frame);}
@@ -329,7 +335,8 @@
     addEventListener('resize',s.resize,{passive:true});
     document.addEventListener('visibilitychange',s.visibility);
     active=s;overlay.classList.add('hasNexusCanvasVFX');
-    if(reduced){draw(s,staticFrame);s.timer=setTimeout(stop,DURATION);}
+    if(id==='ron_dragon'&&tileEl)overlay.classList.add('nexusTileBreak');
+    if(reduced){revealTile(s);draw(s,staticFrame);s.timer=setTimeout(stop,DURATION);}
     else s.raf=requestAnimationFrame(frame);
     return true;
   }
