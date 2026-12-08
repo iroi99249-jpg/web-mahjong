@@ -1187,7 +1187,7 @@ function renderTableReal(g){
   const layerFor = (p, k) => {
     const isMe = p.seat === state.mySeat;
     const rows = Math.max(1, Math.ceil(p.discards.length / 6));
-    const scale = rows <= 3 ? 1 : rows === 4 ? 0.78 : rows === 5 ? 0.66 : 0.58;
+    const scale = rows <= 2 ? 1 : rows === 3 ? 0.92 : rows === 4 ? 0.66 : rows === 5 ? 0.53 : rows === 6 ? 0.43 : 0.35;
     const tw = ((isMe ? 7.0 : 6.1) * scale).toFixed(2), th = ((isMe ? 9.7 : 8.5) * scale).toFixed(2), tf = (tw * 0.58).toFixed(2);
     const discTiles = p.discards.map((t, i) => {
       const extra = p.seat === lastDiscarder && i === p.discards.length - 1 ? (p.seat === jdSeat ? 'lastDisc justDiscarded' : 'lastDisc') : '';
@@ -1197,7 +1197,7 @@ function renderTableReal(g){
     const plate = ''; // プレートは回転させず、卓の各辺に横向きで別途表示する
     const handRow = isMe ? '' : `<div class="handRow">${Array.from({ length: p.handCount }, () => '<span class="tile back hback"></span>').join('')}</div>`;
     const stick = p.riichi ? `<div class="riichiStick ${justRiichi.has(p.seat) ? 'just' : ''}"></div>` : '';
-    return `<div class="sideLayer ${isMe ? 'me' : ''} ${p.melds.length ? 'hasMelds' : ''}" style="transform: rotate(${rots[k]}deg)"><div class="wallStrip">${wbacks(wallShares[k])}</div>${handRow}<div class="discZone">${discTiles}</div>${melds}${stick}</div>`;
+    return `<div class="sideLayer ${isMe ? 'me' : ''} ${p.melds.length ? 'hasMelds' : ''}" style="transform: rotate(${rots[k]}deg)"><div class="wallStrip">${wbacks(wallShares[k])}</div>${handRow}<div class="discZone" style="width:calc(${(tw * 6).toFixed(2)}cqw + 10px + 2cqw)">${discTiles}</div>${melds}${stick}</div>`;
   };
   const platePos = ['left:1%; bottom:1%', 'right:1%; bottom:1%', 'right:1%; top:1%', 'left:1%; top:1%'];
   const PAVA = ['linear-gradient(145deg,#e0658a,#a03a5e)', 'linear-gradient(145deg,#4f9de0,#2b5ea8)', 'linear-gradient(145deg,#f0b04a,#c47b1e)', 'linear-gradient(145deg,#58c98a,#2b7a4e)'];
