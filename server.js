@@ -365,6 +365,7 @@ function createRoom(hostName, numPlayers, length) {
     code, numPlayers, length, // length: 'east' | 'east-south'
     phase: 'lobby', // lobby | playing | finished
     members: [newPlayer(hostName, false)], // lobby members (humans), seat order = join order then CPUs
+    endVotes: new Set(), // playerIds voting to end the game early
     game: null,
     createdAt: Date.now(),
   };
@@ -481,7 +482,23 @@ function sweepTimeouts() {
   }
 }
 
+function endVotesNeeded(room) {
+  // half of the human players, rounded up; CPUs never vote and are
+  // not counted. One human alone can always end a CPU game.
+  return Math.max(1, Math.ceil(room.members.length / 2));
+}
+function endGameByVote(room) {
+  const g = room.game;
+  if (!g) return;
+  g.pending = null;
+  g.turnStartedAt = null; g.turnDeadline = null;
+  g.result = { type: 'vote', winner: null, text: '投票により対局を終了しました' };
+  g.phase = 'finished';
+  room.phase = 'finished';
+  g.log.push('投票により対局を終了しました');
+}
 function startGame(room) {
+  room.endVotes = new Set();
   // fill empty seats with CPU
   const seats = room.members.slice(0, room.numPlayers);
   let cpuN = 1;
@@ -923,6 +940,12 @@ function publicState(room, playerId) {
       isDealer: i === g.dealer, isCurrent: i === g.current,
     })),
     pendingForMe: null, myTurn: false, canTsumo: false, canRiichi: false, canKan: false,
+    endVotes: {
+      count: room.endVotes.size,
+      needed: endVotesNeeded(room),
+      mine: room.endVotes.has(playerId),
+      voters: [...room.endVotes].map(id => { const m = room.members.find(m => m.id === id); return m ? m.name : ''; }).filter(Boolean),
+    },
   };
   const me = g.players[mySeat];
   if (me && g.phase === 'playing') {
@@ -1377,6 +1400,30 @@ const server = http.createServer(async (req, res) => {
         room.game.log.push(`${member.name} が復帰しました`);
       }
       return sendJSON(res, 200, { ok: true, epoch: member.epoch, phase: room.phase });
+    }
+    // Vote to end the game early: when the agreeing humans reach half
+    // of the human players (rounded up), the game finishes at once
+    // with the current scores. Votes can be retracted until then.
+    if (url.pathname === '/api/vote-end' && req.method === 'POST') {
+      const b = await readBody(req);
+      const room = findRoom(b);
+      if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      const member = room.members.find(m => m.id === b.playerId);
+      if (!member) return sendJSON(res, 403, { error: 'この部屋のメンバーではありません' });
+      if (epochStale(member, b.epoch)) return sendJSON(res, 403, { error: '別の画面で再開されたため、この画面からは操作できません' });
+      if (room.phase !== 'playing' || !room.game) return sendJSON(res, 400, { error: '対局中ではありません' });
+      touchMember(member);
+      const before = room.endVotes.has(member.id);
+      if (b.agree === false) room.endVotes.delete(member.id); else room.endVotes.add(member.id);
+      const nowIn = room.endVotes.has(member.id);
+      if (before !== nowIn) {
+        room.game.log.push(nowIn
+          ? `${member.name} が終了に賛成しました（${room.endVotes.size}/${endVotesNeeded(room)}）`
+          : `${member.name} が終了の賛成を取り消しました（${room.endVotes.size}/${endVotesNeeded(room)}）`);
+      }
+      let ended = false;
+      if (room.endVotes.size >= endVotesNeeded(room)) { endGameByVote(room); ended = true; }
+      return sendJSON(res, 200, { ok: true, count: room.endVotes.size, needed: endVotesNeeded(room), ended });
     }
     if (url.pathname === '/api/state' && req.method === 'GET') {
       const room = rooms.get((url.searchParams.get('code') || '').toUpperCase());

@@ -60,6 +60,8 @@
   .rtWrap { width:min(100%, 60dvh); margin:0 auto; }
   #topBar { padding:6px 14px; }
   #topBar .infoRow { flex-wrap:nowrap; font-size:13px; gap:8px; margin:0; }
+  #voteBtn.voted { background:#e8b93e; border-color:#e8b93e; color:#231a04; font-weight:bold; }
+  .voteInfo { font-size:12px; color:#f5c86e; padding-top:3px; }
   #doraInfo .tile.small { width:22px; height:30px; font-size:13px; }
   .rtable { position:relative; width:100%; aspect-ratio:1/1; container-type:size; border-radius:18px; background:radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.09), rgba(255,255,255,0) 55%), repeating-conic-gradient(from -90deg at 50% -20%, rgba(255,255,255,.028) 0deg 7deg, rgba(255,255,255,0) 7deg 16deg), radial-gradient(ellipse at 50% 42%, #156a74, #0a4453 58%, #052631 88%); box-shadow:inset 0 0 0 10px #2a1c11, inset 0 0 0 12px rgba(206,164,92,.6), inset 0 0 0 16px #1a110a, 0 4px 16px rgba(0,0,0,.5); }
   .felt { position:absolute; inset:13px; }
@@ -357,7 +359,9 @@
         <span>ドラ <span id="doraInfo"></span></span>
         <span class="spacer"></span>
         <button id="soundBtn" class="sub mini" onclick="toggleSound()">音 オン</button>
+        <button id="voteBtn" class="sub mini" onclick="toggleEndVote()">終了投票 0/1</button>
       </div>
+      <div id="voteInfo" class="voteInfo" style="display:none"></div>
     </div>
     <div id="playersArea"></div>
     <div id="actionDock">
@@ -646,6 +650,13 @@ async function goHome(){
   loadAccount();
   if (c && p) { try { await api('/api/leave', { code: c, playerId: p, epoch: ep }); } catch(e) { /* already left or room gone */ } }
 }
+async function toggleEndVote(){
+  if (!state || !state.game) return;
+  const mine = !!(state.game.endVotes && state.game.endVotes.mine);
+  try { await api('/api/vote-end', { code, playerId, epoch: myEpoch, agree: !mine }); }
+  catch(e) { const vi = $('voteInfo'); vi.style.display = ''; vi.textContent = e.message; }
+  poll();
+}
 async function rematch(){
   try { await api('/api/rematch', { code, playerId, epoch: myEpoch }); } catch(e) { /* next poll shows the current state */ }
   poll();
@@ -846,6 +857,16 @@ function render(){
     }
   }
   if (woState && g.phase !== 'handEnd') closeWinOverlay();
+  const ev = g.endVotes || { count: 0, needed: 1, mine: false, voters: [] };
+  const vb = $('voteBtn');
+  vb.textContent = `終了投票 ${ev.count}/${ev.needed}`;
+  vb.classList.toggle('voted', !!ev.mine);
+  vb.style.display = state.phase === 'playing' ? '' : 'none';
+  const vi = $('voteInfo');
+  if (state.phase === 'playing' && ev.count > 0) {
+    vi.style.display = '';
+    vi.textContent = `賛成：${ev.voters.join('、')}（あと${Math.max(0, ev.needed - ev.count)}票で対局が終了します）`;
+  } else vi.style.display = 'none';
   $('roundInfo').textContent = `${g.roundWind}${['一','二','三','四','五','六','七','八'][g.handNumber-1] || g.handNumber}局 ${g.honba}本場`;
   $('wallInfo').textContent = `山${g.wallCount}・棒${g.riichiSticks}`;
   $('doraInfo').innerHTML = g.doraIndicators.map(t=>tileHTML(t,true)).join('');
@@ -867,7 +888,7 @@ function render(){
     const endKey = g.scores.join(',') + '|' + (state.isHost ? 'H' : 'G');
     if (endKey !== lastEndKey){
       lastEndKey = endKey;
-      let html = `<div class="big">対局終了</div>` + order.map((o,i)=>`<div>${i+1}位：${escapeHtml(o[1])} ${o[0]}点</div>`).join('');
+      let html = `<div class="big">対局終了</div>` + (g.result && g.result.type === 'vote' ? '<div>投票により対局を終了しました</div>' : '') + order.map((o,i)=>`<div>${i+1}位：${escapeHtml(o[1])} ${o[0]}点</div>`).join('');
       html += '<div class="endActions">';
       if (state.isHost) html += '<button class="endBtn" onclick="rematch()">もう一度対局</button>';
       html += '<button class="endBtn sub" onclick="goHome()">ホームへ戻る</button>';
