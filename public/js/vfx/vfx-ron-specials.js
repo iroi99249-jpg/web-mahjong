@@ -238,18 +238,21 @@
     removeEventListener('resize',s.resize);
     document.removeEventListener('visibilitychange',s.visibility);
     const overlay=document.getElementById('winOverlay');
-    if(overlay)overlay.classList.remove('hasNexusCanvasVFX');
+    if(overlay)overlay.classList.remove('hasNexusCanvasVFX','nexusSlashImpact');
     s.canvas.width=0;s.canvas.height=0;
     if(s.canvas.parentNode)s.canvas.remove();
   }
   function triggerImpactShake(s){
     if(s.impactTriggered||s.reduced)return;
     s.impactTriggered=true;
-    const body=document.body;if(!body)return;
-    body.classList.remove('nexusSlashHit');
-    void body.offsetWidth;
-    body.classList.add('nexusSlashHit');
-    s.shakeTimer=setTimeout(()=>{body.classList.remove('nexusSlashHit');s.shakeTimer=0;},260);
+    const body=document.body,overlay=document.getElementById('winOverlay');
+    if(body){body.classList.remove('nexusSlashHit');void body.offsetWidth;body.classList.add('nexusSlashHit');}
+    if(overlay){overlay.classList.remove('nexusSlashImpact');void overlay.offsetWidth;overlay.classList.add('nexusSlashImpact');}
+    s.shakeTimer=setTimeout(()=>{
+      if(body)body.classList.remove('nexusSlashHit');
+      if(overlay)overlay.classList.remove('nexusSlashImpact');
+      s.shakeTimer=0;
+    },300);
   }
   function frame(now){
     if(!active)return;
