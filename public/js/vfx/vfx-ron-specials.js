@@ -55,11 +55,11 @@
     if (id==='ron_dragon') {
       // Cinematic eastern dragon: heavy vermilion body, articulated claws,
       // antlered head and a fiery arrival. Shape takes priority over bloom.
-      const unit=Math.min(w,h)*.70;
+      const unit=Math.min(w,h)*.78;
       const intro=Math.min(1,t/520);
       const sway=Math.sin(t*.0018)*.014;
       const pulse=1+Math.sin(t*.0022)*.018;
-      const headX=.205, headY=-.255+sway*.35;
+      const headX=.285, headY=-.315+sway*.25;
 
       // Backdrop: converging speed lines and an impact burst behind the head.
       c.save();c.globalCompositeOperation='source-over';
@@ -82,24 +82,24 @@
       }
       c.restore();
 
-      c.save();c.translate(cx,cy);c.scale(unit*pulse,unit*pulse);
+      c.save();c.translate(cx-(1-intro)*w*.20,cy+(1-intro)*h*.13);c.rotate((1-intro)*-.10);c.scale(unit*pulse,unit*pulse);
       c.globalCompositeOperation='source-over';c.lineCap='round';c.lineJoin='round';
 
       const bodyPath=()=>{
         c.beginPath();
-        c.moveTo(-.49,.30);
-        c.bezierCurveTo(-.42,.17,-.47,-.11,-.285,-.235+sway);
-        c.bezierCurveTo(-.14,-.345-sway,.045,-.235,.005,-.105);
-        c.bezierCurveTo(-.025,-.015,.105,-.055,.205,-.255+sway*.35);
-        c.bezierCurveTo(.23,-.29,.255,-.29,.285,-.27);
+        c.moveTo(-.56,.39);
+        c.bezierCurveTo(-.48,.18,-.48,-.18,-.25,-.32+sway);
+        c.bezierCurveTo(-.08,-.43,.12,-.31,.075,-.16);
+        c.bezierCurveTo(.035,-.025,.20,-.055,.285,-.205+sway*.25);
+        c.bezierCurveTo(.34,-.285,.36,-.31,.39,-.33);
       };
 
       // Legs first, so the torso visibly overlaps their shoulders.
       const legs=[
-        {x:-.375,y:.12,kx:-.43,ky:.205,ex:-.415,ey:.285,px:-.355,py:.305},
-        {x:-.235,y:-.205,kx:-.285,ky:-.095,ex:-.315,ey:-.025,px:-.255,py:.005},
-        {x:-.035,y:-.075,kx:-.005,ky:.02,ex:-.045,ey:.11,px:.015,py:.13},
-        {x:.13,y:-.165,kx:.18,ky:-.075,ex:.205,ey:.005,px:.265,py:.025}
+        {x:-.39,y:-.13,kx:-.47,ky:-.04,ex:-.43,ey:.04,px:-.36,py:.06},
+        {x:-.25,y:-.32,kx:-.31,ky:-.22,ex:-.30,ey:-.13,px:-.23,py:-.12},
+        {x:.005,y:-.29,kx:.06,ky:-.18,ex:.015,ey:-.09,px:.085,py:-.07},
+        {x:.22,y:-.20,kx:.29,ky:-.12,ex:.31,ey:-.04,px:.37,py:-.025}
       ];
       for(const leg of legs){
         c.globalAlpha=fade;c.strokeStyle='#12272b';c.lineWidth=.085;c.shadowBlur=0;
@@ -135,14 +135,14 @@
 
       // Flowing mane: long tapered ribbons instead of toy-like triangular spikes.
       const maneLines=[
-        [-.43,.12,-.52,.025,-.50,-.10],
-        [-.36,-.035,-.43,-.16,-.39,-.27],
-        [-.285,-.205,-.34,-.32,-.27,-.39],
-        [-.19,-.285,-.19,-.40,-.10,-.45],
-        [-.085,-.275,-.02,-.39,.08,-.42],
-        [.015,-.17,.09,-.27,.17,-.32],
-        [.12,-.18,.20,-.27,.27,-.30],
-        [.205,-.27,.27,-.32,.32,-.37]
+        [-.49,.20,-.58,.10,-.56,-.02],
+        [-.43,-.02,-.50,-.17,-.43,-.29],
+        [-.32,-.20,-.37,-.34,-.27,-.43],
+        [-.20,-.30,-.18,-.44,-.07,-.48],
+        [-.07,-.35,.02,-.48,.13,-.47],
+        [.08,-.27,.17,-.39,.25,-.43],
+        [.20,-.20,.29,-.32,.36,-.39],
+        [.30,-.25,.38,-.34,.43,-.37]
       ];
       for(let i=0;i<maneLines.length;i++){
         const [x,y,cx1,cy1,ex,ey]=maneLines[i];
@@ -156,10 +156,10 @@
 
       // Forked, armored tail.
       c.globalAlpha=fade;c.fillStyle='#285d56';c.strokeStyle='#dfc58b';c.lineWidth=.018;
-      c.beginPath();c.moveTo(-.49,.30);c.quadraticCurveTo(-.59,.28,-.58,.145);
-      c.quadraticCurveTo(-.53,.20,-.465,.255);c.quadraticCurveTo(-.53,.32,-.56,.405);
-      c.quadraticCurveTo(-.47,.37,-.445,.30);c.closePath();c.fill();c.stroke();
-      c.fillStyle='#b5a06a';c.beginPath();c.moveTo(-.51,.28);c.lineTo(-.57,.17);c.lineTo(-.49,.25);c.closePath();c.fill();
+      c.beginPath();c.moveTo(-.56,.39);c.quadraticCurveTo(-.68,.42,-.70,.28);
+      c.quadraticCurveTo(-.62,.32,-.54,.34);c.quadraticCurveTo(-.63,.43,-.64,.49);
+      c.quadraticCurveTo(-.53,.46,-.49,.37);c.closePath();c.fill();c.stroke();
+      c.fillStyle='#b5a06a';c.beginPath();c.moveTo(-.59,.38);c.lineTo(-.68,.30);c.lineTo(-.55,.35);c.closePath();c.fill();
 
       // Dragon head: smaller than the old caricature, with a long squared muzzle.
       c.save();c.translate(headX,headY);
@@ -214,8 +214,8 @@
       // Scale rows on the body, alternating small dark and gold marks.
       c.globalAlpha=fade*.72;
       for(let i=0;i<17;i++){
-        const x=-.405+i*.036;
-        const y=.095-i*.022+Math.sin(i*.63)*.045;
+        const x=-.43+i*.047;
+        const y=.02-i*.031+Math.sin(i*.63)*.025;
         c.strokeStyle=i%2?'#d9c58b':'#244c47';c.lineWidth=.012;
         c.beginPath();c.arc(x,y,.025,.12,Math.PI*.92);c.stroke();
         c.fillStyle='#d9c58b';c.globalAlpha=fade*.42;
@@ -226,8 +226,8 @@
       // A few sparks peel off the tail and shoulder, not a circular particle halo.
       c.globalAlpha=fade*.85;
       for(let i=0;i<16;i++){
-        const q=i/16, x=-.46+q*.64;
-        const y=.25-q*.47+Math.sin(t*.002+i)*.018;
+        const q=i/16, x=-.52+q*.78;
+        const y=.31-q*.64+Math.sin(t*.002+i)*.018;
         c.fillStyle=i%3===0?'#f3e5bd':'#b89a60';
         c.beginPath();c.arc(x,y,.004+(i%3)*.002,0,Math.PI*2);c.fill();
       }
