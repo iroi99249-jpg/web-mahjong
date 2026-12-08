@@ -41,3 +41,20 @@
 @media (prefers-reduced-motion: reduce) {
   #winOverlay[data-fx="ron_dragon"] .woDeco { animation:none; }
 }
+
+/* NEXUS SLASH screen impact: move the page beneath the overlay once at impact. */
+@keyframes nexusSlashScreenShake {
+  0%,100% { transform:translate3d(0,0,0); }
+  18% { transform:translate3d(-3px,2px,0); }
+  38% { transform:translate3d(3px,-2px,0); }
+  58% { transform:translate3d(-2px,1px,0); }
+  78% { transform:translate3d(1px,-1px,0); }
+}
+body.nexusSlashHit > header,
+body.nexusSlashHit > main {
+  animation:nexusSlashScreenShake 260ms cubic-bezier(.22,.7,.28,1);
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nexusSlashHit > header,
+  body.nexusSlashHit > main { animation:none; }
+}
