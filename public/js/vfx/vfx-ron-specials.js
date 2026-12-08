@@ -92,14 +92,15 @@
     s.canvas.width=0;s.canvas.height=0;if(s.canvas.parentNode)s.canvas.remove();
   }
   function frame(now){if(!active)return;const s=active;if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
-    const elapsed=now-s.startedAt;draw(s,elapsed);
+    const elapsed=now-s.startedAt;draw(s,elapsed);s.frames++;
+    if(now-s.fpsAt>=1200){const fps=s.frames*1000/(now-s.fpsAt);s.lowPower=fps<48;s.frames=0;s.fpsAt=now;}
     if(elapsed>=DURATION){stop();return;}s.raf=requestAnimationFrame(frame);}
   function play(id,options){
     if(!IDS.includes(id))return false;stop();
     const overlay=document.getElementById('winOverlay');if(!overlay||overlay.classList.contains('woHidden'))return false;
     const made=setupCanvas(overlay);if(!made)return false;
     const reduced=!!(matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const s={...made,id,random:rng(hash(options&&options.eventId)),startedAt:performance.now(),raf:0,lowPower:false};
+    const now=performance.now();const s={...made,id,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now};
     resize(s);s.resize=()=>{resize(s);if(reduced)draw(s,0);};
     s.visibility=()=>{if(document.hidden){if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;s.hiddenAt=s.hiddenAt||performance.now();}
       else if(s.hiddenAt){s.startedAt+=performance.now()-s.hiddenAt;s.hiddenAt=0;if(!reduced&&!s.raf)s.raf=requestAnimationFrame(frame);}};
