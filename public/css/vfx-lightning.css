@@ -123,22 +123,23 @@ body.nexusSlashHit > main {
   position:relative;
   z-index:2;
 }
+/* Keep the real tiles visible; only the crack layer is drawn above them. */
 #winOverlay .woHand.nexusHandObscured {
-  opacity:.38 !important;
-  filter:brightness(.82) saturate(.72) blur(.65px);
+  opacity:1 !important;
+  filter:none !important;
 }
-#winOverlay .woHand.nexusHandRevealed {
+#winOverlay .woHand.nexusHandHit {
   transform-origin:center;
-  animation:nexusHandReveal 430ms cubic-bezier(.14,.85,.24,1) both;
+  animation:nexusHandTilePunch 190ms cubic-bezier(.16,.88,.24,1) both;
 }
-@keyframes nexusHandReveal {
-  0% { opacity:.38; transform:translateY(2px) scale(.985); filter:brightness(.82) saturate(.72) blur(.65px); }
-  48% { opacity:1; transform:translateY(-3px) scale(1.035); filter:brightness(1.45) saturate(1.08) blur(0); }
-  72% { transform:translateY(1px) scale(.99); filter:brightness(1.12); }
-  100% { opacity:1; transform:translateY(0) scale(1); filter:none; }
+@keyframes nexusHandTilePunch {
+  0% { transform:translateY(0) scale(1); filter:brightness(1); }
+  34% { transform:translateY(-3px) scale(1.035); filter:brightness(1.55) saturate(1.12); }
+  68% { transform:translateY(1px) scale(.99); filter:brightness(1.2); }
+  100% { transform:translateY(0) scale(1); filter:none; }
 }
 @media (prefers-reduced-motion:reduce) {
-  #winOverlay .woHand.nexusHandRevealed { animation:none; }
+  #winOverlay .woHand.nexusHandHit { animation:none; }
 }
 
 
@@ -182,3 +183,13 @@ body.nexusSlashHit > main {
 #winOverlay.hasNexusCanvasVFX.nexusTileBreak .woScoreLine,
 #winOverlay.hasNexusCanvasVFX.nexusTileBreak .woPoints,
 #winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHint { z-index:8; }
+
+/* NEXUS SLASH — keep the crack treatment above the real tile faces. */
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .nexusRonCanvas { z-index:5; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHand { position:relative; z-index:4; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woTitle,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woWinner,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woYaku,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woScoreLine,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woPoints,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHint { position:relative; z-index:8; }
