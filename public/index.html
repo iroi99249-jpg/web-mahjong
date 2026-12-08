@@ -144,6 +144,10 @@
   .helpBtn:active { transform:scale(.95); }
   .setBtn { position:absolute; top:calc(66px + env(safe-area-inset-top)); right:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.28); color:#e8f4ee; font-size:13px; transition:transform .08s ease; }
   .setBtn:active { transform:scale(.95); }
+  .lockerBtn { position:absolute; top:calc(118px + env(safe-area-inset-top)); right:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,217,77,.5); color:#ffe9a8; font-size:13px; transition:transform .08s ease; }
+  .lockerBtn:active { transform:scale(.95); }
+  .perkRow .pdesc { display:block; font-size:11px; color:#9fb3ab; margin-top:1px; }
+  .bdg.titleB { background:rgba(255,217,77,.18); color:#ffe9a8; border:1px solid rgba(255,217,77,.45); }
   .setRow { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 2px; border-bottom:1px solid rgba(255,255,255,.09); font-size:15px; }
   .setOpts { display:flex; gap:6px; flex:none; }
   .setOpts button { min-height:36px; padding:6px 15px; border-radius:999px; background:rgba(255,255,255,.06); color:#8fa89d; border:1px solid rgba(255,255,255,.20); font-weight:normal; }
@@ -308,6 +312,10 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>設定</span>
       </button>
+      <button class="lockerBtn" onclick="showHomePanel('locker')" aria-label="ロッカー">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>ロッカー</span>
+      </button>
       <div class="hudCenter">
         <div class="menuLogo">麻雀</div>
         <div class="menuTagline">オンライン対戦</div>
@@ -352,6 +360,45 @@
       <p class="muted">設定はこの端末に保存されます。</p>
       <button class="sub" onclick="showHomePanel('menu')">戻る</button>
     </div>
+    <div id="panelLocker" style="display:none">
+      <h2>ロッカー</h2>
+      <div id="lockerBody">
+        <div class="setLayout">
+          <div class="setSide">
+            <button class="setCat on" id="lockerCatFx" onclick="showLockerCat('fx')">演出</button>
+            <button class="setCat" id="lockerCatTitle" onclick="showLockerCat('title')">称号</button>
+            <button class="setCat" id="lockerCatCode" onclick="showLockerCat('code')">コード</button>
+          </div>
+          <div class="setMain">
+            <div id="lockerPageFx">
+              <p class="muted" style="margin:2px 0 6px">ロン演出</p>
+              <div id="lockerRon"></div>
+              <p class="muted" style="margin:12px 0 6px">ツモ演出</p>
+              <div id="lockerTsumo"></div>
+              <p class="muted" id="lockerMsg"></p>
+              <p class="muted">装備した演出は、和了したときに同じ対局の全員に表示されます。特別コードで新しい演出を解放できます（「コード」のページ）。</p>
+            </div>
+            <div id="lockerPageTitle" style="display:none">
+              <div id="lockerTitles"></div>
+              <p class="muted" id="titleMsg"></p>
+              <p class="muted">称号は名前の横に表示されます。特別演出を集めると、新しい称号が解放されます。</p>
+            </div>
+            <div id="lockerPageCode" style="display:none">
+              <div class="row">
+                <label>特別コード <input id="perkCode" maxlength="19" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" style="text-transform:uppercase"></label>
+                <button id="perkRedeemBtn">コードを使う</button>
+              </div>
+              <p class="muted" id="perkMsg"></p>
+              <p class="muted">コードを使うと、ロン／ツモの特別演出や称号が解放されます。解放したものは「演出」「称号」のページで装備できます。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="lockerUnavailable" style="display:none">
+        <p class="muted">アカウント情報がありません。部屋を作成するか参加すると自動で作成されます。</p>
+      </div>
+      <button class="sub" onclick="showHomePanel('menu')">戻る</button>
+    </div>
     <div id="panelCreate" style="display:none">
       <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
     <div class="card">
@@ -390,15 +437,8 @@
         <button id="acctNameBtn">名前を変更</button>
       </div>
       <p class="muted" id="acctMsg"></p>
-      <div id="perkSection" style="display:none">
-        <h3 style="margin:14px 0 6px">特別演出</h3>
-        <div class="row">
-          <label>特別コード <input id="perkCode" maxlength="19" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" style="text-transform:uppercase"></label>
-          <button id="perkRedeemBtn">コードを使う</button>
-        </div>
-        <p class="muted" id="perkMsg"></p>
-        <div id="perkCollection"></div>
-      </div>
+      <p class="muted">ロン／ツモ演出と称号は、ホームの「ロッカー」で変更できます。</p>
+      <button class="sub" onclick="showHomePanel('locker')">ロッカーを開く</button>
     </div>
     <div class="card" id="acctUnavailable" style="display:none">
       <h2>アカウント</h2>
@@ -429,8 +469,9 @@
         <p>役満：国士無双、四暗刻、大三元、小四喜・大四喜、字一色、緑一色、清老頭、九蓮宝燈、四槓子（役満の複合とダブル役満にも対応）</p>
         <h3>特別演出について</h3>
         <ul>
-          <li>「アカウント・演出」で特別コードを入力すると、ロン／ツモの特別演出を解放できます</li>
-          <li>解放した演出は装備でき、和了した人が装備している演出が対局の全員に表示されます</li>
+          <li>ホームの「ロッカー」で特別コードを入力すると、ロン／ツモの特別演出を解放できます</li>
+          <li>解放した演出はロッカーで装備でき、和了した人が装備している演出が対局の全員に表示されます</li>
+          <li>演出を集めると称号が解放されます。称号もロッカーで装備でき、名前の横に表示されます</li>
         </ul>
         <h3>注記</h3>
         <ul>
@@ -585,7 +626,16 @@ $('joinBtn').onclick = async () => {
   } catch(e){ showHomeError(e.message); }
 };
 let acctPerks = null; // { catalog, perks, equipped } from /api/account/me (A5)
+let acctTitles = null; // { titles, equipped } from /api/account/me (Locker)
 let acctIsAdmin = false; // admin accounts (server-side ADMIN_PLAYER_CODES) may preview effects
+let lockerCat = 'fx';
+function showLockerCat(cat){
+  lockerCat = cat;
+  const cats = { fx: 'lockerCatFx', title: 'lockerCatTitle', code: 'lockerCatCode' };
+  for (const k in cats) { const el = $(cats[k]); if (el) el.classList.toggle('on', k === cat); }
+  const pages = { fx: 'lockerPageFx', title: 'lockerPageTitle', code: 'lockerPageCode' };
+  for (const k in pages) { const el = $(pages[k]); if (el) el.style.display = k === cat ? '' : 'none'; }
+}
 let toastTimer = null;
 function showHomeError(msg){
   playSfx('error');
@@ -600,10 +650,11 @@ function showHomePanel(name){
   const panelChanged = homePanel !== name;
   homePanel = name;
   const target = 'panel' + name[0].toUpperCase() + name.slice(1);
-  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings']) {
+  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings', 'panelLocker']) {
     $(p).style.display = p === target ? '' : 'none';
   }
   if (name === 'account') loadAccount();
+  if (name === 'locker') { loadAccount(); showLockerCat(lockerCat); }
   if (name === 'settings') { renderSettings(); showSettingsCat(settingsCat); }
   if (panelChanged) playSfx('whoosh');
   window.scrollTo(0, 0);
@@ -616,21 +667,26 @@ function setStatusCard(name, idText, fxText){
 async function loadAccount(){
   try {
     const r = await fetch('/api/account/me');
-    if (!r.ok) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctIsAdmin = false; return; }
+    if (!r.ok) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; return; }
     const d = await r.json();
     $('acctCode').textContent = d.player_code;
     $('acctKind').textContent = d.is_guest ? 'ゲスト' : (d.username || '');
     $('acctName').value = d.name;
     acctPerks = { catalog: d.catalog || [], perks: d.perks || [], equipped: d.equipped || { ron: null, tsumo: null } };
+    acctTitles = { titles: d.titles || [], equipped: d.title || null };
     acctIsAdmin = !!d.is_admin;
     renderPerks();
+    renderTitles();
     $('accountCard').style.display = '';
     $('acctUnavailable').style.display = 'none';
+    $('lockerBody').style.display = '';
+    $('lockerUnavailable').style.display = 'none';
     const fxName = id => id ? ((acctPerks.catalog.find(p => p.id === id) || {}).name || '通常演出') : '通常演出';
     if (!$('createName').value) $('createName').value = d.name;
     if (!$('joinName').value) $('joinName').value = d.name;
-    setStatusCard(d.name, `ID：${d.player_code}（${d.is_guest ? 'ゲスト' : (d.username || '正式')}）`, `ロン：${fxName(acctPerks.equipped.ron)}／ツモ：${fxName(acctPerks.equipped.tsumo)}`);
-  } catch(e) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctIsAdmin = false; }
+    const titleName = acctTitles.equipped ? ((acctTitles.titles.find(t => t.id === acctTitles.equipped) || {}).name || '') : '';
+    setStatusCard(d.name, `ID：${d.player_code}（${d.is_guest ? 'ゲスト' : (d.username || '正式')}）`, `${titleName ? `称号：${titleName}／` : ''}ロン：${fxName(acctPerks.equipped.ron)}／ツモ：${fxName(acctPerks.equipped.tsumo)}`);
+  } catch(e) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; }
 }
 function perkRowHtml(slot, id, name, state) {
   const right = state === 'equipped' ? '<span class="pstate muted">装備中</span>'
@@ -640,26 +696,57 @@ function perkRowHtml(slot, id, name, state) {
   return `<div class="perkRow"><span class="pname">${escapeHtml(name)}</span><span class="prow">${pv}${right}</span></div>`;
 }
 function renderPerks(){
-  const sec = $('perkSection'); const box = $('perkCollection');
-  if (!acctPerks || !acctPerks.catalog.length) { sec.style.display = 'none'; return; }
-  sec.style.display = '';
+  const boxes = { ron: $('lockerRon'), tsumo: $('lockerTsumo') };
+  if (!boxes.ron || !boxes.tsumo) return;
+  if (!acctPerks || !acctPerks.catalog.length) { boxes.ron.innerHTML = '<p class="muted">演出がありません</p>'; boxes.tsumo.innerHTML = ''; return; }
   const owned = new Set(acctPerks.perks.map(p => p.id));
-  let html = '';
   for (const slot of ['ron', 'tsumo']) {
-    html += `<p class="muted" style="margin:10px 0 2px">${slot === 'ron' ? 'ロン演出' : 'ツモ演出'}</p>`;
     const eq = acctPerks.equipped[slot];
-    html += perkRowHtml(slot, null, '通常演出', eq === null ? 'equipped' : 'owned');
+    let html = perkRowHtml(slot, null, '通常演出', eq === null ? 'equipped' : 'owned');
     for (const p of acctPerks.catalog.filter(p => p.type === slot)) {
       html += perkRowHtml(slot, p.id, p.name, eq === p.id ? 'equipped' : (owned.has(p.id) ? 'owned' : 'locked'));
     }
+    boxes[slot].innerHTML = html;
   }
+  for (const slot of ['ron', 'tsumo']) {
+    boxes[slot].querySelectorAll('button[data-equip]').forEach(btn => {
+      btn.onclick = () => equipPerk(btn.getAttribute('data-slot'), btn.getAttribute('data-perk') || null);
+    });
+    boxes[slot].querySelectorAll('button[data-preview]').forEach(btn => {
+      btn.onclick = () => previewPerk(btn.getAttribute('data-slot'), btn.getAttribute('data-perk') || null);
+    });
+  }
+}
+function titleRowHtml(t, equippedId) {
+  const state = equippedId === t.id ? 'equipped' : (t.unlocked ? 'owned' : 'locked');
+  const right = state === 'equipped' ? '<span class="pstate muted">装備中</span>'
+    : state === 'owned' ? `<button class="pstate" data-title-equip="1" data-title="${t.id}">装備する</button>`
+    : '<span class="pstate muted">未解放</span>';
+  return `<div class="perkRow"><span class="pname">${escapeHtml(t.name)}<span class="pdesc">${escapeHtml(t.desc || '')}</span></span><span class="prow">${right}</span></div>`;
+}
+function renderTitles(){
+  const box = $('lockerTitles');
+  if (!box) return;
+  if (!acctTitles || !acctTitles.titles.length) { box.innerHTML = '<p class="muted">称号がありません</p>'; return; }
+  let html = '';
+  const eq = acctTitles.equipped;
+  html += `<div class="perkRow"><span class="pname">称号なし</span><span class="prow">${eq === null ? '<span class="pstate muted">装備中</span>' : '<button class="pstate" data-title-equip="1" data-title="">外す</button>'}</span></div>`;
+  for (const t of acctTitles.titles) html += titleRowHtml(t, eq);
   box.innerHTML = html;
-  box.querySelectorAll('button[data-equip]').forEach(btn => {
-    btn.onclick = () => equipPerk(btn.getAttribute('data-slot'), btn.getAttribute('data-perk') || null);
+  box.querySelectorAll('button[data-title-equip]').forEach(btn => {
+    btn.onclick = () => equipTitle(btn.getAttribute('data-title') || null);
   });
-  box.querySelectorAll('button[data-preview]').forEach(btn => {
-    btn.onclick = () => previewPerk(btn.getAttribute('data-slot'), btn.getAttribute('data-perk') || null);
-  });
+}
+async function equipTitle(titleId){
+  try {
+    const r = await fetch('/api/account/title', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titleId }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || '称号を変更できませんでした');
+    if (acctTitles) acctTitles.equipped = d.title;
+    $('titleMsg').textContent = '称号を変更しました';
+    renderTitles();
+    loadAccount();
+  } catch(e) { $('titleMsg').textContent = e.message; }
 }
 // Admin-only: play a win-effect overlay locally as a preview. Uses a fake
 // result, so nothing is recorded and other players see nothing.
@@ -688,9 +775,9 @@ async function equipPerk(slot, perkId){
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || '装備できませんでした');
     if (acctPerks) acctPerks.equipped = d.equipped;
-    $('perkMsg').textContent = '装備を変更しました';
+    $('lockerMsg').textContent = '装備を変更しました';
     renderPerks();
-  } catch(e) { $('perkMsg').textContent = e.message; }
+  } catch(e) { $('lockerMsg').textContent = e.message; }
 }
 $('perkRedeemBtn').onclick = async () => {
   const code = $('perkCode').value;
@@ -1124,7 +1211,7 @@ function render(){
   if (state.phase === 'lobby'){
     $('lobbyView').style.display = '';
     $('gameView').style.display = 'none';
-    $('lobbyMembers').innerHTML = state.members.map((m,i)=>`<div>${i===0?'👑 ':''}${escapeHtml(m.name)}${m.isHost?'（ホスト）':''}</div>`).join('')
+    $('lobbyMembers').innerHTML = state.members.map((m,i)=>`<div>${i===0?'👑 ':''}${m.title?`【${escapeHtml(m.title)}】 `:''}${escapeHtml(m.name)}${m.isHost?'（ホスト）':''}</div>`).join('')
       + `<div class="muted">参加者 ${state.members.length} / ${state.numPlayers} 人（残りはCPU）</div>`;
     $('startBtn').style.display = state.mySeat === 0 ? '' : 'none';
     prevSnap = null; prevDiscCounts = null; prevRiichiSeats = new Set();
@@ -1515,7 +1602,7 @@ function renderTableReal(g){
   };
   const platePos = ['left:1%; bottom:1%', 'right:1%; bottom:1%', 'right:1%; top:1%', 'left:1%; top:1%'];
   const PAVA = ['linear-gradient(145deg,#e0658a,#a03a5e)', 'linear-gradient(145deg,#4f9de0,#2b5ea8)', 'linear-gradient(145deg,#f0b04a,#c47b1e)', 'linear-gradient(145deg,#58c98a,#2b7a4e)'];
-  const plateFor = (p, k) => `<div class="plate ${p.isCurrent && g.phase === 'playing' ? 'current' : ''}" style="${platePos[n === 3 && k === 2 ? 3 : k]}"><span class="pava" style="background:${PAVA[k % 4]}">${escapeHtml(String(p.name).slice(0, 1))}</span><b>${p.wind} ${escapeHtml(String(p.name).slice(0, 8))}</b> <span class="sc">${g.scores[p.seat]}</span>${p.isDealer ? ' <span class="bdg">親</span>' : ''}${p.riichi ? ' <span class="bdg riichi">リーチ</span>' : ''}${p.away ? ' <span class="bdg away">自動</span>' : ''}</div>`;
+  const plateFor = (p, k) => `<div class="plate ${p.isCurrent && g.phase === 'playing' ? 'current' : ''}" style="${platePos[n === 3 && k === 2 ? 3 : k]}"><span class="pava" style="background:${PAVA[k % 4]}">${escapeHtml(String(p.name).slice(0, 1))}</span><b>${p.wind} ${escapeHtml(String(p.name).slice(0, 8))}</b> <span class="sc">${g.scores[p.seat]}</span>${p.title ? ` <span class="bdg titleB">${escapeHtml(String(p.title).slice(0, 10))}</span>` : ''}${p.isDealer ? ' <span class="bdg">親</span>' : ''}${p.riichi ? ' <span class="bdg riichi">リーチ</span>' : ''}${p.away ? ' <span class="bdg away">自動</span>' : ''}</div>`;
   let layers = '';
   for (let k = 0; k < n; k++) layers += layerFor(rel(k), k);
   let plates = '';

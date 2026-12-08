@@ -162,6 +162,7 @@ const SCHEMA = [
      account_id TEXT PRIMARY KEY,
      equipped_ron TEXT,
      equipped_tsumo TEXT,
+     equipped_title TEXT,
      updated_at INTEGER NOT NULL
    )`,
   `CREATE TABLE IF NOT EXISTS meta (
@@ -199,6 +200,39 @@ function perkById(id) {
 function sanitizeEquipped(ron, tsumo) {
   const pick = (v, t) => { const p = perkById(v); return p && p.type === t ? p.id : null; };
   return { ron: pick(ron, 'ron'), tsumo: pick(tsumo, 'tsumo') };
+}
+
+/*
+ * Title catalog (Locker). Titles are cosmetic labels shown next to a
+ * player's name. Unlocks derive only from data the account already
+ * owns: the default title is always available, one title per owned
+ * special effect, and a collector title for owning all of them.
+ * Ids are immutable once issued.
+ */
+const TITLE_CATALOG = [
+  { id: 'beginner', name: '初心者雀士', desc: '誰でも名乗れる、最初の称号', perk: null },
+  { id: 'lightning', name: '稲妻の使い手', desc: 'ロン演出「ライトニング」を所有', perk: 'ron_lightning' },
+  { id: 'dragon', name: '龍を呼ぶ者', desc: 'ロン演出「ドラゴン」を所有', perk: 'ron_dragon' },
+  { id: 'moon', name: '月夜の勝者', desc: 'ツモ演出「ムーンライト」を所有', perk: 'tsumo_moon' },
+  { id: 'nexus', name: 'ネクサスの継承者', desc: 'ツモ演出「ネクサス」を所有', perk: 'tsumo_nexus' },
+  { id: 'collector', name: '演出コレクター', desc: '特別演出をすべて所有', perk: 'all' },
+];
+const TITLES_BY_ID = new Map(TITLE_CATALOG.map(t => [t.id, t]));
+
+function titleById(id) {
+  return typeof id === 'string' ? TITLES_BY_ID.get(id) || null : null;
+}
+
+function sanitizeTitle(v) {
+  const t = titleById(v);
+  return t ? t.id : null;
+}
+
+function titleUnlocked(title, ownedPerkIds) {
+  if (!title) return false;
+  if (!title.perk) return true;
+  if (title.perk === 'all') return PERK_CATALOG.every(p => ownedPerkIds.has(p.id));
+  return ownedPerkIds.has(title.perk);
 }
 
 function generatePlayerCode() {
@@ -609,7 +643,7 @@ function createDb(options) {
       };
       const res = await runTransaction(steps, verify);
       if (res.outcome === 'committed') {
-        const account = { id: accountId, playerCode, name, isGuest: true, username: null, equipped: { ron: null, tsumo: null } };
+        const account = { id: accountId, playerCode, name, isGuest: true, username: null, equipped: { ron: null, tsumo: null }, title: null };
         cachePut(tokenHash, account, expiresAt);
         // nameDefaulted tells the caller the requested display name was
         // rejected by validation and the default name was used instead,
@@ -655,7 +689,7 @@ function createDb(options) {
     if (!config.enabled) return { ok: false, reason: 'disabled' };
     let r;
     try {
-      r = await exec('SELECT a.id, a.player_code, a.name, a.is_guest, a.username, s.expires_at, st.equipped_ron, st.equipped_tsumo FROM sessions s JOIN accounts a ON a.id = s.account_id LEFT JOIN account_settings st ON st.account_id = a.id WHERE s.token_hash = ?', [tokenHash]);
+      r = await exec('SELECT a.id, a.player_code, a.name, a.is_guest, a.username, s.expires_at, st.equipped_ron, st.equipped_tsumo, st.equipped_title FROM sessions s JOIN accounts a ON a.id = s.account_id LEFT JOIN account_settings st ON st.account_id = a.id WHERE s.token_hash = ?', [tokenHash]);
     } catch (e) {
       return { ok: false, reason: 'unavailable', category: e && e.category ? e.category : 'error' };
     }
@@ -668,7 +702,7 @@ function createDb(options) {
       return { ok: false, reason: 'expired' };
     }
     // A missing account_settings row means both slots are default (A5).
-    const account = { id: row[0], playerCode: row[1], name: row[2], isGuest: !!row[3], username: row[4] || null, equipped: sanitizeEquipped(row[6], row[7]) };
+    const account = { id: row[0], playerCode: row[1], name: row[2], isGuest: !!row[3], username: row[4] || null, equipped: sanitizeEquipped(row[6], row[7]), title: sanitizeTitle(row[8]) };
     cachePut(tokenHash, account, expiresAt);
     return { ok: true, account };
   }
@@ -836,11 +870,77 @@ function createDb(options) {
     return { ok: true, equipped };
   }
 
+  /*
+   * List the title catalog with this account's unlock state and its
+   * currently equipped title (Locker). Unlocks are computed from the
+   * account's owned perks only.
+   */
+  async function listTitles(accountId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    let ownedRows, s;
+    try {
+      ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
+      s = await exec('SELECT equipped_title FROM account_settings WHERE account_id = ?', [accountId]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
+    const equipped = s.rows.length ? sanitizeTitle(s.rows[0][0]) : null;
+    const titles = TITLE_CATALOG.map(t => ({ id: t.id, name: t.name, desc: t.desc, unlocked: titleUnlocked(t, owned) }));
+    // An equipped title whose unlock was somehow lost reads as none.
+    return { ok: true, titles, equipped: equipped && titleUnlocked(titleById(equipped), owned) ? equipped : null };
+  }
+
+  /*
+   * Equip or unequip a title (Locker). Same single-column upsert
+   * pattern as equipPerk, so it never touches the effect columns.
+   * Categories: 'invalid-title' | 'locked' | 'disabled' | 'unavailable'.
+   */
+  async function equipTitle(accountId, titleId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    let value = null;
+    if (titleId !== null && titleId !== undefined) {
+      const title = titleById(titleId);
+      if (!title) return { ok: false, category: 'invalid-title' };
+      let ownedRows;
+      try {
+        ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
+      } catch (e) {
+        return { ok: false, category: 'unavailable' };
+      }
+      const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
+      if (!titleUnlocked(title, owned)) return { ok: false, category: 'locked' };
+      value = title.id;
+    }
+    const ts = now();
+    try {
+      await exec('INSERT INTO account_settings (account_id, equipped_title, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET equipped_title = excluded.equipped_title, updated_at = excluded.updated_at', [accountId, value, ts]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable', detail: e && e.category ? e.category : 'error' };
+    }
+    let s;
+    try {
+      s = await exec('SELECT equipped_title FROM account_settings WHERE account_id = ?', [accountId]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    if (!s.rows.length) return { ok: false, category: 'unavailable', detail: 'settings-missing' };
+    if (sanitizeTitle(s.rows[0][0]) !== value) return { ok: false, category: 'unavailable', detail: 'verify' };
+    for (const e of sessionCache.values()) if (e.account.id === accountId) e.account.title = value;
+    return { ok: true, title: value };
+  }
+
   async function ensureSchema() {
     const requests = SCHEMA.map(sql => execRequest(sql));
     requests.push({ type: 'close' });
     const out = await pipeline(requests);
     if (out.results.some(r => !r || !r.ok)) throw new DbError('sql');
+    // Migration for databases created before titles existed: add the
+    // column to the existing table. A duplicate-column error simply
+    // means the column is already there, so it is ignored.
+    try {
+      await exec('ALTER TABLE account_settings ADD COLUMN equipped_title TEXT');
+    } catch (e) { /* already migrated */ }
   }
 
   async function bootRecord() {
@@ -951,7 +1051,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the three operations below (A2), so callers can
   // never compose their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, normalizeCode };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, normalizeCode };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -973,8 +1073,13 @@ module.exports = {
   listPerks: (accountId) => defaultDb.listPerks(accountId),
   redeemCode: (accountId, rawCode) => defaultDb.redeemCode(accountId, rawCode),
   equipPerk: (accountId, slot, perkId) => defaultDb.equipPerk(accountId, slot, perkId),
+  listTitles: (accountId) => defaultDb.listTitles(accountId),
+  equipTitle: (accountId, titleId) => defaultDb.equipTitle(accountId, titleId),
   normalizeCode: (raw) => defaultDb.normalizeCode(raw),
   PERK_CATALOG,
+  TITLE_CATALOG,
   perkById,
+  titleById,
   sanitizeEquipped,
+  sanitizeTitle,
 };

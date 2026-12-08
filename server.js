@@ -600,7 +600,7 @@ function startHand(room) {
   g.doraIndicators = [g.wall.pop()];
   g.uraIndicators = [g.wall.pop(), g.wall.pop(), g.wall.pop(), g.wall.pop(), g.wall.pop()];
   g.players = g.seats.map((s, i) => ({
-    seat: i, name: s.name, isCPU: s.isCPU, hand: [], melds: [], discards: [],
+    seat: i, name: s.name, title: s.title || null, isCPU: s.isCPU, hand: [], melds: [], discards: [],
     riichi: false, ippatsu: false, furiten: false, drawn: null,
   }));
   for (let r = 0; r < 13; r++) for (let i = 0; i < room.numPlayers; i++) g.players[i].hand.push(g.wall.pop());
@@ -856,6 +856,8 @@ function exhaustHand(room) {
   }, dealerTenpai);
 }
 const PERKS_BY_ID = new Map((accountDb.PERK_CATALOG || []).map(p => [p.id, p]));
+const TITLES_BY_ID = new Map((accountDb.TITLE_CATALOG || []).map(t => [t.id, t]));
+function titleNameOf(id) { const t = typeof id === 'string' ? TITLES_BY_ID.get(id) : null; return t ? t.name : null; }
 
 // Decide the winning effect for a hand (A5, method B). Reads ONLY
 // server memory: the seat's member record carries the equipment that
@@ -1001,7 +1003,7 @@ function publicState(room, playerId) {
   const mySeat = g ? g.seats.findIndex(s => s.id === playerId) : room.members.findIndex(m => m.id === playerId);
   const base = {
     code: room.code, phase: room.phase, numPlayers: room.numPlayers, length: room.length,
-    members: room.members.map(m => ({ name: m.name, isHost: m === room.members[0] })),
+    members: room.members.map(m => ({ name: m.name, title: m.title || null, isHost: m === room.members[0] })),
     isHost: room.members.length > 0 && room.members[0].id === playerId,
     mySeat,
   };
@@ -1019,7 +1021,7 @@ function publicState(room, playerId) {
     pendingDeadline: g.pending && g.pending.deadline ? g.pending.deadline : null,
     pendingSecondsRemaining: g.pending && g.pending.deadline ? Math.max(0, Math.ceil((g.pending.deadline - Date.now()) / 1000)) : null,
     players: g.players.map((p, i) => ({
-      seat: i, name: p.name, isCPU: p.isCPU, away: !p.isCPU && seatAway(room, i),
+      seat: i, name: p.name, title: p.title || null, isCPU: p.isCPU, away: !p.isCPU && seatAway(room, i),
       wind: winds[(i - g.dealer + room.numPlayers) % room.numPlayers],
       handCount: p.hand.length,
       hand: i === mySeat ? p.hand : null, // only own hand is visible
@@ -1259,7 +1261,7 @@ const server = http.createServer(async (req, res) => {
       const length = b.length === 'east-south' ? 'east-south' : 'east';
       const room = createRoom(String(b.name || 'プレイヤー').slice(0, 16), numPlayers, length);
       const acc = await ensureAccount(req, room.members[0].name);
-      if (acc.account) { room.members[0].accountId = acc.account.id; room.members[0].fx = acc.account.equipped || { ron: null, tsumo: null }; }
+      if (acc.account) { room.members[0].accountId = acc.account.id; room.members[0].fx = acc.account.equipped || { ron: null, tsumo: null }; room.members[0].title = titleNameOf(acc.account.title); }
       const createdBody = { code: room.code, playerId: room.members[0].id, epoch: room.members[0].epoch };
       if (acc.nameDefaulted) createdBody.nameDefaulted = true;
       return sendJSON(res, 200, createdBody, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
@@ -1272,7 +1274,7 @@ const server = http.createServer(async (req, res) => {
       if (room.members.length >= room.numPlayers) return sendJSON(res, 400, { error: '満員です' });
       const p = newPlayer(String(b.name || 'プレイヤー').slice(0, 16), false);
       const acc = await ensureAccount(req, p.name);
-      if (acc.account) { p.accountId = acc.account.id; p.fx = acc.account.equipped || { ron: null, tsumo: null }; }
+      if (acc.account) { p.accountId = acc.account.id; p.fx = acc.account.equipped || { ron: null, tsumo: null }; p.title = titleNameOf(acc.account.title); }
       room.members.push(p);
       const joinedBody = { code: room.code, playerId: p.id, epoch: p.epoch };
       if (acc.nameDefaulted) joinedBody.nameDefaulted = true;
@@ -1388,12 +1390,15 @@ const server = http.createServer(async (req, res) => {
         // catalog — all information belonging to the caller.
         const perksRes = await accountDb.listPerks(r.account.id);
         if (!perksRes.ok) return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        const titlesRes = await accountDb.listTitles(r.account.id).catch(() => ({ ok: false }));
         return sendJSON(res, 200, {
           player_code: r.account.playerCode, name: r.account.name, is_guest: r.account.isGuest, username: r.account.username,
           is_admin: ADMIN_PLAYER_CODES.has(r.account.playerCode),
           perks: perksRes.perks.map(id => PERKS_BY_ID.get(id)).filter(Boolean),
           equipped: r.account.equipped || { ron: null, tsumo: null },
           catalog: accountDb.PERK_CATALOG || [],
+          title: titlesRes.ok ? titlesRes.equipped : (r.account.title || null),
+          titles: titlesRes.ok ? titlesRes.titles : [],
         });
       }
       if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
@@ -1473,6 +1478,27 @@ const server = http.createServer(async (req, res) => {
       // hand end onward.
       for (const room of rooms.values()) for (const m of room.members) if (m.accountId === auth.account.id) m.fx = { ...r.equipped };
       return sendJSON(res, 200, { ok: true, equipped: r.equipped });
+    }
+    if (url.pathname === '/api/account/title' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const b = await readBody(req);
+      const titleId = b.titleId === undefined ? null : b.titleId;
+      if (titleId !== null && typeof titleId !== 'string') return sendJSON(res, 400, { error: '称号の指定が不正です', code: 'invalid-title' });
+      const r = await accountDb.equipTitle(auth.account.id, titleId);
+      if (!r.ok) {
+        if (r.category === 'invalid-title') return sendJSON(res, 400, { error: '称号の指定が不正です', code: 'invalid-title' });
+        if (r.category === 'locked') return sendJSON(res, 403, { error: 'まだ解放されていない称号です', code: 'title-locked' });
+        return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      }
+      for (const room of rooms.values()) for (const m of room.members) if (m.accountId === auth.account.id) m.title = titleNameOf(r.title);
+      return sendJSON(res, 200, { ok: true, title: r.title });
     }
     // Resume: a client that saved {code, playerId} (localStorage) can
     // reclaim its seat after the page was closed. The epoch is bumped,
