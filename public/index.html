@@ -82,6 +82,7 @@
   .plate .sc { color:#9fdcef; }
   .plate .bdg { background:#55D6F5; color:#04202b; border-radius:3px; padding:0 4px; font-size:2.8cqw; font-weight:bold; }
   .plate .bdg.riichi { background:#e8b93e; }
+  .plate .bdg.away { background:#98a4ae; color:#131a20; }
   @keyframes turnPulse { 0%,100% { box-shadow:0 0 10px rgba(85,214,245,.85); } 50% { box-shadow:0 0 3px rgba(85,214,245,.3); } }
   .plate.current { border-color:#55D6F5; animation:turnPulse 1s ease-in-out infinite; }
   .riichiStick { position:absolute; left:50%; transform:translateX(-50%); bottom:39.5%; width:17cqw; height:2.4cqw; background:linear-gradient(180deg,#ffffff,#d9d9d9); border-radius:1.2cqw; box-shadow:0 1px 3px rgba(0,0,0,.4); }
@@ -377,6 +378,14 @@
 <script>
 const $ = id => document.getElementById(id);
 let code = null, playerId = null, state = null, riichiArmed = false, timer = null;
+let myEpoch = null;
+// The seat identity is kept in localStorage so closing Safari does not
+// lose the seat: on the next load, /api/resume reclaims it (and bumps
+// the epoch, which stops any older tab still holding the seat).
+const SESSION_KEY = 'mahjong.session.v1';
+function saveSession(){ try { if (code && playerId) localStorage.setItem(SESSION_KEY, JSON.stringify({ code, playerId, epoch: myEpoch })); } catch(e){} }
+function clearSession(){ try { localStorage.removeItem(SESSION_KEY); } catch(e){} }
+function loadSavedSession(){ try { const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return (s && s.code && s.playerId) ? s : null; } catch(e){ return null; } }
 // View generation: bumped on every room/view transition. Polls capture
 // it when sent and discard responses that arrive after it changed, so
 // a delayed response can never resurrect a previous room's screen.
@@ -455,14 +464,14 @@ $('createBtn').onclick = async () => {
   try {
     if (!$('createName').value) await loadAccount();
     const data = await api('/api/create', { name: $('createName').value || 'プレイヤー', numPlayers: Number($('createPlayers').value), length: $('createLength').value });
-    code = data.code; playerId = data.playerId; nameDefaultedNote = !!data.nameDefaulted; enterLobby();
+    code = data.code; playerId = data.playerId; myEpoch = (data.epoch != null ? data.epoch : null); saveSession(); nameDefaultedNote = !!data.nameDefaulted; enterLobby();
   } catch(e){ showHomeError(e.message); }
 };
 $('joinBtn').onclick = async () => {
   try {
     if (!$('joinName').value) await loadAccount();
     const data = await api('/api/join', { name: $('joinName').value || 'プレイヤー', code: $('joinCode').value.trim() });
-    code = data.code; playerId = data.playerId; nameDefaultedNote = !!data.nameDefaulted; enterLobby();
+    code = data.code; playerId = data.playerId; myEpoch = (data.epoch != null ? data.epoch : null); saveSession(); nameDefaultedNote = !!data.nameDefaulted; enterLobby();
   } catch(e){ showHomeError(e.message); }
 };
 let acctPerks = null; // { catalog, perks, equipped } from /api/account/me (A5)
@@ -567,8 +576,21 @@ $('acctNameBtn').onclick = async () => {
   } catch(e) { $('acctMsg').textContent = e.message; }
 };
 loadAccount();
+async function tryResume(){
+  const s = loadSavedSession();
+  if (!s || code) return;
+  try {
+    const r = await api('/api/resume', { code: s.code, playerId: s.playerId });
+    code = s.code; playerId = s.playerId; myEpoch = r.epoch; saveSession();
+    enterLobby();
+  } catch(e) {
+    if (e && e.status === 404) { clearSession(); showHomeError('前回の対局は終了していました'); }
+    /* network errors keep the saved session for the next load */
+  }
+}
+tryResume();
 $('startBtn').onclick = async () => {
-  try { await api('/api/start', { code, playerId }); poll(); }
+  try { await api('/api/start', { code, playerId, epoch: myEpoch }); poll(); }
   catch(e){ $('lobbyError').textContent = e.message; }
 };
 function enterLobby(){
@@ -591,9 +613,9 @@ function enterLobby(){
 }
 async function poll(){
   if (!code) return;
-  const gen = viewGen, c = code, p = playerId;
+  const gen = viewGen, c = code, p = playerId, ep = myEpoch;
   try {
-    const s = await api(`/api/state?code=${encodeURIComponent(c)}&playerId=${encodeURIComponent(p)}`);
+    const s = await api(`/api/state?code=${encodeURIComponent(c)}&playerId=${encodeURIComponent(p)}${ep != null ? `&epoch=${ep}` : ''}`);
     if (gen !== viewGen) return; // stale response from a previous view/room
     state = s;
     render();
@@ -601,7 +623,7 @@ async function poll(){
     if (gen !== viewGen) return;
     // A 404 (room gone) or 403 (no longer a member) is terminal, not
     // a transient network failure: stop polling and go home.
-    if (e && (e.status === 404 || e.status === 403)) goHome();
+    if (e && (e.status === 404 || e.status === 403)) { goHome(); showHomeError(e.message); }
     /* 一時的な失敗は無視 */
   }
 }
@@ -610,10 +632,10 @@ async function poll(){
 // afterwards with the captured identity and its result is not awaited
 // for the UI. Leaving is only possible outside a running game.
 async function goHome(){
-  const c = code, p = playerId;
+  const c = code, p = playerId, ep = myEpoch;
   viewGen++;
   if (timer) { clearInterval(timer); timer = null; }
-  code = null; playerId = null; state = null;
+  code = null; playerId = null; state = null; myEpoch = null; clearSession();
   closeWinOverlay(true);
   lastResultKey = ''; lastEndKey = ''; woShownKey = '';
   $('gameView').style.display = 'none';
@@ -622,10 +644,10 @@ async function goHome(){
   showHomePanel('menu');
   $('roomInfo').textContent = '';
   loadAccount();
-  if (c && p) { try { await api('/api/leave', { code: c, playerId: p }); } catch(e) { /* already left or room gone */ } }
+  if (c && p) { try { await api('/api/leave', { code: c, playerId: p, epoch: ep }); } catch(e) { /* already left or room gone */ } }
 }
 async function rematch(){
-  try { await api('/api/rematch', { code, playerId }); } catch(e) { /* next poll shows the current state */ }
+  try { await api('/api/rematch', { code, playerId, epoch: myEpoch }); } catch(e) { /* next poll shows the current state */ }
   poll();
 }
 let logOpen = false;
@@ -915,7 +937,7 @@ function renderTableReal(g){
   };
   const platePos = ['left:1%; bottom:1%', 'right:1%; bottom:1%', 'right:1%; top:1%', 'left:1%; top:1%'];
   const PAVA = ['linear-gradient(145deg,#e0658a,#a03a5e)', 'linear-gradient(145deg,#4f9de0,#2b5ea8)', 'linear-gradient(145deg,#f0b04a,#c47b1e)', 'linear-gradient(145deg,#58c98a,#2b7a4e)'];
-  const plateFor = (p, k) => `<div class="plate ${p.isCurrent && g.phase === 'playing' ? 'current' : ''}" style="${platePos[n === 3 && k === 2 ? 3 : k]}"><span class="pava" style="background:${PAVA[k % 4]}">${escapeHtml(String(p.name).slice(0, 1))}</span><b>${p.wind} ${escapeHtml(String(p.name).slice(0, 8))}</b> <span class="sc">${g.scores[p.seat]}</span>${p.isDealer ? ' <span class="bdg">親</span>' : ''}${p.riichi ? ' <span class="bdg riichi">リーチ</span>' : ''}</div>`;
+  const plateFor = (p, k) => `<div class="plate ${p.isCurrent && g.phase === 'playing' ? 'current' : ''}" style="${platePos[n === 3 && k === 2 ? 3 : k]}"><span class="pava" style="background:${PAVA[k % 4]}">${escapeHtml(String(p.name).slice(0, 1))}</span><b>${p.wind} ${escapeHtml(String(p.name).slice(0, 8))}</b> <span class="sc">${g.scores[p.seat]}</span>${p.isDealer ? ' <span class="bdg">親</span>' : ''}${p.riichi ? ' <span class="bdg riichi">リーチ</span>' : ''}${p.away ? ' <span class="bdg away">自動</span>' : ''}</div>`;
   let layers = '';
   for (let k = 0; k < n; k++) layers += layerFor(rel(k), k);
   let plates = '';
@@ -930,16 +952,16 @@ function renderTableReal(g){
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 async function discard(tileId){
-  try { await api('/api/action', { code, playerId, action:'discard', tileId, riichi: riichiArmed }); riichiArmed = false; poll(); }
+  try { await api('/api/action', { code, playerId, epoch: myEpoch, action:'discard', tileId, riichi: riichiArmed }); riichiArmed = false; poll(); }
   catch(e){ alert(e.message); riichiArmed = false; }
 }
 function armRiichi(){ riichiArmed = true; render(); }
 async function doAction(action){
-  try { await api('/api/action', { code, playerId, action }); poll(); }
+  try { await api('/api/action', { code, playerId, epoch: myEpoch, action }); poll(); }
   catch(e){ alert(e.message); }
 }
 async function nextHand(){
-  try { await api('/api/next', { code, playerId }); poll(); }
+  try { await api('/api/next', { code, playerId, epoch: myEpoch }); poll(); }
   catch(e){ alert(e.message); }
 }
 </script>

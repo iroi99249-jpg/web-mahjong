@@ -22,6 +22,7 @@ function timeoutFromEnv(name, fallback) {
 }
 const PENDING_TIMEOUT_MS = timeoutFromEnv('PENDING_TIMEOUT_MS', 15000); // call window (pon/chi/ron/pass)
 const TURN_TIMEOUT_MS = timeoutFromEnv('TURN_TIMEOUT_MS', 60000); // one human turn to discard
+const AWAY_AFTER_MS = timeoutFromEnv('AWAY_AFTER_MS', 10000); // no poll for this long = away (auto-play)
 const TIMEOUT_SWEEP_MS = 1000; // periodic server-side sweep interval
 
 // ---------------------------------------------------------------- tiles
@@ -355,7 +356,7 @@ function newCode() {
   return code;
 }
 function newPlayer(name, isCPU) {
-  return { id: crypto.randomUUID(), name, isCPU: !!isCPU };
+  return { id: crypto.randomUUID(), name, isCPU: !!isCPU, epoch: 1, lastSeen: Date.now() };
 }
 
 function createRoom(hostName, numPlayers, length) {
@@ -376,13 +377,29 @@ function totalHands(room) { return room.numPlayers * (room.length === 'east' ? 1
 // ------------------------------------------------------------ anti-stall timers
 // (Re)arm the turn timer for the player who must now discard. Only human
 // players get a deadline; CPU seats act instantly and never need one.
+// A human member is "away" when their client has not polled for
+// AWAY_AFTER_MS (page closed, app backgrounded, connection lost). Away
+// seats are driven by the CPU logic so the game never stalls waiting
+// for them; the takeover lifts automatically when they poll again.
+function memberAway(m) {
+  return !!m && !m.isCPU && (Date.now() - (m.lastSeen || 0) > AWAY_AFTER_MS);
+}
+function seatAway(room, seat) {
+  const g = room.game;
+  return !!g && !!g.seats[seat] && memberAway(g.seats[seat]);
+}
+function seatAuto(room, seat) {
+  const g = room.game;
+  if (!g || !g.players[seat]) return false;
+  return g.players[seat].isCPU || seatAway(room, seat);
+}
 function armTurnTimer(room) {
   const g = room.game;
   if (!g) return;
   g.turnStartedAt = null; g.turnDeadline = null;
   if (room.phase !== 'playing' || g.phase !== 'playing' || g.pending) return;
   const p = g.players[g.current];
-  if (p && !p.isCPU) {
+  if (p && !seatAuto(room, g.current)) {
     g.turnStartedAt = Date.now();
     g.turnDeadline = g.turnStartedAt + TURN_TIMEOUT_MS;
   }
@@ -445,7 +462,15 @@ function enforceTimeouts(room) {
   if (!g || room.phase !== 'playing' || g.phase !== 'playing') return;
   const now = Date.now();
   if (g.pending) {
-    if (g.pending.deadline && now >= g.pending.deadline) expirePending(room);
+    // Away candidates are filled with the CPU decision inside
+    // maybeResolvePending, so a dropped player never holds the window.
+    maybeResolvePending(room);
+    if (g.pending && g.pending.deadline && now >= g.pending.deadline) expirePending(room);
+    return;
+  }
+  if (g.players[g.current] && !g.players[g.current].isCPU && seatAway(room, g.current)) {
+    g.turnStartedAt = null; g.turnDeadline = null; // disarm the 60s timer
+    runCPULoop(room); // the CPU drives the away seat at normal speed
     return;
   }
   if (g.turnDeadline && now >= g.turnDeadline) autoDiscardForCurrent(room);
@@ -550,10 +575,10 @@ function doDiscard(room, seat, tileId, declareRiichi) {
   } else {
     g.pending = { tile, fromSeat: seat, candidates, responses: {} };
     armPendingTimer(room);
-    // CPUs decide immediately
+    // CPU seats and away humans decide immediately
     for (const s of Object.keys(candidates)) {
       const si = Number(s);
-      if (g.players[si].isCPU) g.pending.responses[si] = cpuCallDecision(room, si, candidates[s], tile);
+      if (seatAuto(room, si)) g.pending.responses[si] = cpuCallDecision(room, si, candidates[s], tile);
     }
     maybeResolvePending(room);
   }
@@ -588,7 +613,13 @@ function maybeResolvePending(room) {
   const pend = g.pending;
   if (!pend) return;
   const candSeats = Object.keys(pend.candidates).map(Number);
-  // wait until every human candidate has responded
+  // away humans get the CPU decision, so they never hold the window
+  for (const s of candSeats) {
+    if (!(s in pend.responses) && seatAuto(room, s)) {
+      pend.responses[s] = cpuCallDecision(room, s, pend.candidates[s], pend.tile);
+    }
+  }
+  // wait until every present human candidate has responded
   for (const s of candSeats) {
     if (!g.players[s].isCPU && !(s in pend.responses)) return;
   }
@@ -846,10 +877,19 @@ function runCPULoop(room) {
   const g = room.game;
   if (!g) return;
   let guard = 0;
-  while (room.phase === 'playing' && g.phase === 'playing' && !g.pending && g.players[g.current] && g.players[g.current].isCPU && guard++ < 500) {
+  while (room.phase === 'playing' && g.phase === 'playing' && !g.pending && g.players[g.current] && (g.players[g.current].isCPU || seatAway(room, g.current)) && guard++ < 500) {
     cpuTakeTurn(room);
   }
 }
+
+// Session epoch: create/join issue epoch 1; /api/resume bumps it.
+// Requests carrying a mismatched epoch are rejected as stale, so an
+// old tab can neither read nor act after the seat was resumed elsewhere.
+// Requests without an epoch (older clients) are accepted as before.
+function epochStale(member, epoch) {
+  return !!member && epoch !== undefined && epoch !== null && epoch !== '' && Number(epoch) !== member.epoch;
+}
+function touchMember(member) { if (member) member.lastSeen = Date.now(); }
 
 // ---------------------------------------------------------------- API
 function publicState(room, playerId) {
@@ -875,7 +915,7 @@ function publicState(room, playerId) {
     pendingDeadline: g.pending && g.pending.deadline ? g.pending.deadline : null,
     pendingSecondsRemaining: g.pending && g.pending.deadline ? Math.max(0, Math.ceil((g.pending.deadline - Date.now()) / 1000)) : null,
     players: g.players.map((p, i) => ({
-      seat: i, name: p.name, isCPU: p.isCPU,
+      seat: i, name: p.name, isCPU: p.isCPU, away: !p.isCPU && seatAway(room, i),
       wind: winds[(i - g.dealer + room.numPlayers) % room.numPlayers],
       handCount: p.hand.length,
       hand: i === mySeat ? p.hand : null, // only own hand is visible
@@ -1109,7 +1149,7 @@ const server = http.createServer(async (req, res) => {
       const room = createRoom(String(b.name || 'プレイヤー').slice(0, 16), numPlayers, length);
       const acc = await ensureAccount(req, room.members[0].name);
       if (acc.account) { room.members[0].accountId = acc.account.id; room.members[0].fx = acc.account.equipped || { ron: null, tsumo: null }; }
-      const createdBody = { code: room.code, playerId: room.members[0].id };
+      const createdBody = { code: room.code, playerId: room.members[0].id, epoch: room.members[0].epoch };
       if (acc.nameDefaulted) createdBody.nameDefaulted = true;
       return sendJSON(res, 200, createdBody, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
     }
@@ -1123,7 +1163,7 @@ const server = http.createServer(async (req, res) => {
       const acc = await ensureAccount(req, p.name);
       if (acc.account) { p.accountId = acc.account.id; p.fx = acc.account.equipped || { ron: null, tsumo: null }; }
       room.members.push(p);
-      const joinedBody = { code: room.code, playerId: p.id };
+      const joinedBody = { code: room.code, playerId: p.id, epoch: p.epoch };
       if (acc.nameDefaulted) joinedBody.nameDefaulted = true;
       return sendJSON(res, 200, joinedBody, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
     }
@@ -1132,7 +1172,9 @@ const server = http.createServer(async (req, res) => {
       const room = findRoom(b);
       if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
       if (room.members[0].id !== b.playerId) return sendJSON(res, 403, { error: 'ホストだけが開始できます' });
+      if (epochStale(room.members[0], b.epoch)) return sendJSON(res, 403, { error: '別の画面で再開されたため、この画面からは操作できません' });
       if (room.phase !== 'lobby') return sendJSON(res, 400, { error: '開始済みです' });
+      touchMember(room.members[0]);
       startGame(room);
       return sendJSON(res, 200, { ok: true });
     }
@@ -1140,7 +1182,10 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       const room = findRoom(b);
       if (!room || !room.game) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      const nextMember = room.members.find(m => m.id === b.playerId);
+      if (epochStale(nextMember, b.epoch)) return sendJSON(res, 403, { error: '別の画面で再開されたため、この画面からは操作できません' });
       if (room.game.phase !== 'handEnd') return sendJSON(res, 400, { error: '局が終わっていません' });
+      touchMember(nextMember);
       nextHand(room);
       return sendJSON(res, 200, { ok: true });
     }
@@ -1153,7 +1198,9 @@ const server = http.createServer(async (req, res) => {
       const room = findRoom(b);
       if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
       if (!room.members.length || room.members[0].id !== b.playerId) return sendJSON(res, 403, { error: 'ホストだけが再戦できます' });
+      if (epochStale(room.members[0], b.epoch)) return sendJSON(res, 403, { error: '別の画面で再開されたため、この画面からは操作できません' });
       if (room.phase !== 'finished') return sendJSON(res, 400, { error: '対局が終了していません' });
+      touchMember(room.members[0]);
       startGame(room);
       return sendJSON(res, 200, { ok: true });
     }
@@ -1168,6 +1215,7 @@ const server = http.createServer(async (req, res) => {
       if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
       const idx = room.members.findIndex(m => m.id === b.playerId);
       if (idx === -1) return sendJSON(res, 404, { error: 'メンバーが見つかりません' });
+      if (epochStale(room.members[idx], b.epoch)) return sendJSON(res, 403, { error: '別の画面で再開されたため、この画面からは操作できません' });
       if (room.phase === 'playing') return sendJSON(res, 400, { error: '対局中は退出できません' });
       room.members.splice(idx, 1);
       if (!room.members.length) rooms.delete(room.code);
@@ -1180,6 +1228,8 @@ const server = http.createServer(async (req, res) => {
       const g = room.game;
       const seat = g.seats.findIndex(s => s.id === b.playerId);
       if (seat === -1) return sendJSON(res, 403, { error: 'この部屋のプレイヤーではありません' });
+      if (epochStale(g.seats[seat], b.epoch)) return sendJSON(res, 403, { error: '別の画面で再開されたため、この画面からは操作できません' });
+      touchMember(g.seats[seat]);
       if (g.phase !== 'playing') return sendJSON(res, 400, { error: '対局中ではありません' });
       let out = { ok: true };
       if (b.action === 'discard') {
@@ -1311,6 +1361,23 @@ const server = http.createServer(async (req, res) => {
       for (const room of rooms.values()) for (const m of room.members) if (m.accountId === auth.account.id) m.fx = { ...r.equipped };
       return sendJSON(res, 200, { ok: true, equipped: r.equipped });
     }
+    // Resume: a client that saved {code, playerId} (localStorage) can
+    // reclaim its seat after the page was closed. The epoch is bumped,
+    // which invalidates any older tab still holding the seat, and the
+    // away takeover lifts with the next poll.
+    if (url.pathname === '/api/resume' && req.method === 'POST') {
+      const b = await readBody(req);
+      const room = findRoom(b);
+      if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      const member = room.members.find(m => m.id === b.playerId);
+      if (!member) return sendJSON(res, 404, { error: 'メンバーが見つかりません' });
+      member.epoch += 1;
+      touchMember(member);
+      if (room.phase === 'playing' && room.game && (room.game.phase === 'playing' || room.game.phase === 'handEnd')) {
+        room.game.log.push(`${member.name} が復帰しました`);
+      }
+      return sendJSON(res, 200, { ok: true, epoch: member.epoch, phase: room.phase });
+    }
     if (url.pathname === '/api/state' && req.method === 'GET') {
       const room = rooms.get((url.searchParams.get('code') || '').toUpperCase());
       if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
@@ -1318,7 +1385,10 @@ const server = http.createServer(async (req, res) => {
       // Only current members may read state. Members are the humans in
       // the room; CPU seats are server-driven and never poll, so this
       // check cannot reject a legitimate client.
-      if (!room.members.some(m => m.id === pid)) return sendJSON(res, 403, { error: 'この部屋のメンバーではありません' });
+      const stateMember = room.members.find(m => m.id === pid);
+      if (!stateMember) return sendJSON(res, 403, { error: 'この部屋のメンバーではありません' });
+      if (epochStale(stateMember, url.searchParams.get('epoch'))) return sendJSON(res, 403, { error: '別の画面で再開されたため、この画面は終了しました' });
+      touchMember(stateMember);
       return sendJSON(res, 200, publicState(room, pid));
     }
     // static files
@@ -1345,7 +1415,7 @@ if (timeoutSweep.unref) timeoutSweep.unref();
 if (require.main === module) {
   server.listen(PORT, () => {
     console.log(`Web Mahjong server listening on http://localhost:${PORT}`);
-    console.log(`Timeouts: pending=${PENDING_TIMEOUT_MS}ms, turn=${TURN_TIMEOUT_MS}ms`);
+    console.log(`Timeouts: pending=${PENDING_TIMEOUT_MS}ms, turn=${TURN_TIMEOUT_MS}ms, away=${AWAY_AFTER_MS}ms`);
   });
   // Account system (PHASE 2.4-A): opt-in via ACCOUNT_ENABLED=1 plus Turso
   // env vars. init() is async, never rejects, and performs no I/O at all
