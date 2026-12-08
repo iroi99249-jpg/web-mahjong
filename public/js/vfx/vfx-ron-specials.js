@@ -92,11 +92,12 @@
       const point=q=>{const z=1-q;return{x:z*z*p0.x+2*z*q*hitX+q*q*p1.x,y:z*z*p0.y+2*z*q*hitY+q*q*p1.y};};
       const stroke=(width,color,alpha,blur)=>{
         if(alpha<=.001||progress<=0)return;
-        const end=point(progress),mid=point(progress*.5);
+        const end=point(progress);
+        const partialControl={x:p0.x+(hitX-p0.x)*progress,y:p0.y+(hitY-p0.y)*progress};
         c.save();c.globalCompositeOperation='lighter';c.globalAlpha=alpha;
         c.lineCap='round';c.lineJoin='round';c.lineWidth=width;
         c.strokeStyle=color;c.shadowColor='#fff0c8';c.shadowBlur=blur;
-        c.beginPath();c.moveTo(p0.x,p0.y);c.quadraticCurveTo(mid.x,mid.y,end.x,end.y);c.stroke();c.restore();
+        c.beginPath();c.moveTo(p0.x,p0.y);c.quadraticCurveTo(partialControl.x,partialControl.y,end.x,end.y);c.stroke();c.restore();
       };
 
       // Very short anticipation; the hand stays visible underneath.
