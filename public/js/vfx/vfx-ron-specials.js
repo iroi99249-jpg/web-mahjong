@@ -48,20 +48,20 @@
     g.addColorStop(1,'rgba(255,255,255,0)');
     ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
   }
-  function measureTileTarget(overlay,el) {
+  function measureHandTarget(overlay,el) {
     if(!overlay||!el)return null;
     const r=el.getBoundingClientRect(),o=overlay.getBoundingClientRect();
     return {el,x:r.left-o.left+r.width*.5,y:r.top-o.top+r.height*.5,w:r.width,h:r.height};
   }
-  function refreshTileTarget(s) {
-    if(s.tileEl)s.tileTarget=measureTileTarget(s.overlay,s.tileEl);
+  function refreshHandTarget(s) {
+    if(s.handEl)s.handTarget=measureHandTarget(s.overlay,s.handEl);
   }
-  function revealTile(s) {
-    if(!s||s.tileRevealDone)return;
-    s.tileRevealDone=true;
-    if(s.tileEl){
-      s.tileEl.classList.remove('nexusTileObscured');
-      s.tileEl.classList.add('nexusTileRevealed');
+  function revealHand(s) {
+    if(!s||s.handRevealDone)return;
+    s.handRevealDone=true;
+    if(s.handEl){
+      s.handEl.classList.remove('nexusHandObscured');
+      s.handEl.classList.add('nexusHandRevealed');
     }
   }
 
@@ -74,7 +74,7 @@
       const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
       const easeOut=q=>1-Math.pow(1-q,3);
       const impactAt=430,cutStart=280,cutEnd=400,trailEnd=940;
-      const target=s.tileTarget||{x:w*.5,y:h*.51,w:34,h:46};
+      const target=s.handTarget||{x:w*.5,y:h*.51,w:w*.76,h:48};
       const hitX=target.x,hitY=target.y;
       const p0={x:-w*.06,y:h*.79},p1={x:w*1.06,y:h*.22};
       const control={x:2*hitX-(p0.x+p1.x)*.5,y:2*hitY-(p0.y+p1.y)*.5};
@@ -140,11 +140,11 @@
       ring(0,520,.72,1);
       ring(80,640,.38,.78);
 
-      // Draw a glass pane exactly over the highlighted winning tile.
-      // The real HTML tile is temporarily hidden underneath; it is unveiled when shards clear.
-      if(s.tileEl&&t>=120&&t<1240){
+      // Draw one glass pane over the complete horizontal hand row.
+      // The real HTML tiles are hidden underneath and appear together as the glass clears.
+      if(s.handEl&&t>=120&&t<1240){
         const tileW=Math.max(28,target.w),tileH=Math.max(38,target.h);
-        const padX=Math.max(8,tileW*.28),padY=Math.max(9,tileH*.22);
+        const padX=Math.max(10,Math.min(22,tileH*.34)),padY=Math.max(9,tileH*.22);
         const rw=tileW+padX*2,rh=tileH+padY*2;
         const rx=hitX-rw*.5,ry=hitY-rh*.5;
         const crackQ=clamp((t-(impactAt-95))/210);
@@ -167,13 +167,13 @@
         c.globalAlpha=paneAlpha*(.6+crackQ*.4);
         c.strokeStyle='#fffdf2';c.lineWidth=2.6;c.shadowColor='#ffffff';c.shadowBlur=12;
         c.beginPath();c.moveTo(rx-4,ry+rh+4);c.lineTo(rx+rw+4,ry-4);c.stroke();
-        // Crack branches radiate from several points along the diagonal, reaching tile edges.
-        for(let i=0;i<11;i++){
-          const u=.08+i*.084;
+        // Crack branches travel across the whole hand row, not just one winning tile.
+        for(let i=0;i<23;i++){
+          const u=.025+i*.043;
           const ox=rx+rw*u,oy=ry+rh*(1-u);
           for(let side=0;side<2;side++){
             const sign=side?1:-1;
-            const reach=(.22+(i%4)*.12)*Math.max(rw,rh);
+            const reach=(.18+(i%4)*.09)*Math.max(rw,rh);
             const ex=ox+sign*reach*(.48+Math.sin(i*2.3)*.08);
             const ey=oy-sign*reach*(.54+Math.cos(i*1.7)*.07);
             c.globalAlpha=paneAlpha*(.72+(i%3)*.08)*clamp(crackQ*1.8);
@@ -188,25 +188,21 @@
             c.lineTo(ox+(ex-ox)*.68+sign*5,oy+(ey-oy)*.78-5);c.stroke();
           }
         }
-        // Small star fractures near the tile corners.
-        for(let i=0;i<4;i++){
-          const x=rx+(i%2?rw-2:2),y=ry+(i>1?rh-2:2);
+        // Small star fractures at the ends and along the hand-row edges.
+        for(let i=0;i<8;i++){
+          const x=rx+(i%4)*(rw/3),y=ry+(i<4?2:rh-2);
           c.globalAlpha=paneAlpha*.8*crackQ;c.beginPath();c.arc(x,y,2.2,0,Math.PI*2);c.fillStyle='#ffffff';c.fill();
         }
         c.restore();
 
-        // Glass pieces peel away from the tile; the actual tile appears beneath them.
+        // Glass pieces peel away across the full tile row; the actual hand appears beneath them.
         const shardQ=clamp((t-impactAt-35)/470);
         if(shardQ>0){
-          const shards=[
-            {a:-2.55,r:.52},{a:-1.72,r:.72},{a:-.78,r:.56},
-            {a:.05,r:.66},{a:.82,r:.58},{a:1.65,r:.72},
-            {a:2.42,r:.60},{a:3.08,r:.70}
-          ];
+          const shards=Array.from({length:16},(_,i)=>({u:(i*.61803398875)%1,v:.18+((i*7)%7)*.105,a:i*Math.PI*2/16,r:.48+(i%4)*.12}));
           for(let i=0;i<shards.length;i++){
-            const sh=shards[i],dist=shardQ*Math.max(rw,rh)*sh.r*1.7;
-            const x=hitX+Math.cos(sh.a)*dist,y=hitY+Math.sin(sh.a)*dist;
-            const sz=Math.max(6,Math.min(rw,rh)*(.24+(i%3)*.12));
+            const sh=shards[i],dist=shardQ*Math.max(rw,rh)*sh.r*.62;
+            const x=rx+rw*sh.u+Math.cos(sh.a)*dist,y=ry+rh*sh.v+Math.sin(sh.a)*dist;
+            const sz=Math.max(5,Math.min(rh,rw/10)*(.3+(i%3)*.16));
             c.save();c.translate(x,y);c.rotate(sh.a+shardQ*(i%2?1.2:-1.1));
             c.globalAlpha=fade*(1-shardQ)*.62;
             c.fillStyle=i%2?'rgba(202,231,241,.32)':'rgba(255,231,188,.28)';
@@ -280,7 +276,7 @@
     if(s.timer)clearTimeout(s.timer);
     if(s.shakeTimer)clearTimeout(s.shakeTimer);
     if(document.body)document.body.classList.remove('nexusSlashHit');
-    if(s.tileEl)s.tileEl.classList.remove('nexusTileObscured','nexusTileRevealed');
+    if(s.handEl)s.handEl.classList.remove('nexusHandObscured','nexusHandRevealed');
     removeEventListener('resize',s.resize);
     document.removeEventListener('visibilitychange',s.visibility);
     const overlay=s.overlay||document.getElementById('winOverlay');
@@ -306,7 +302,7 @@
     if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
     const elapsed=now-s.startedAt;
     if(s.id==='ron_dragon'&&elapsed>=430)triggerImpactShake(s);
-    if(s.id==='ron_dragon'&&elapsed>=850)revealTile(s);
+    if(s.id==='ron_dragon'&&elapsed>=850)revealHand(s);
     draw(s,elapsed);s.frames++;
     if(now-s.fpsAt>=1200){const fps=s.frames*1000/(now-s.fpsAt);s.lowPower=fps<48;s.frames=0;s.fpsAt=now;}
     if(elapsed>=DURATION){stop();return;}
@@ -320,14 +316,12 @@
     const made=setupCanvas(overlay);if(!made)return false;
     const reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const now=performance.now();
-    const tileEl=id==='ron_dragon'
-      ? (overlay.querySelector('.woHand > .tile.winTile')||overlay.querySelector('.woHand > .tile:last-of-type'))
-      : null;
-    const s={...made,id,overlay,tileEl,tileTarget:null,tileRevealDone:false,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,impactTriggered:false,shakeTimer:0};
-    resize(s);refreshTileTarget(s);
-    if(tileEl)tileEl.classList.add('nexusTileObscured');
+    const handEl=id==='ron_dragon'?overlay.querySelector('.woHand'):null;
+    const s={...made,id,overlay,handEl,handTarget:null,handRevealDone:false,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,impactTriggered:false,shakeTimer:0};
+    resize(s);refreshHandTarget(s);
+    if(handEl)handEl.classList.add('nexusHandObscured');
     const staticFrame=id==='ron_dragon'?900:1400;
-    s.resize=()=>{resize(s);refreshTileTarget(s);if(reduced)draw(s,staticFrame);};
+    s.resize=()=>{resize(s);refreshHandTarget(s);if(reduced)draw(s,staticFrame);};
     s.visibility=()=>{
       if(document.hidden){if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;s.hiddenAt=s.hiddenAt||performance.now();}
       else if(s.hiddenAt){s.startedAt+=performance.now()-s.hiddenAt;s.hiddenAt=0;if(!reduced&&!s.raf)s.raf=requestAnimationFrame(frame);}
@@ -335,8 +329,8 @@
     addEventListener('resize',s.resize,{passive:true});
     document.addEventListener('visibilitychange',s.visibility);
     active=s;overlay.classList.add('hasNexusCanvasVFX');
-    if(id==='ron_dragon'&&tileEl)overlay.classList.add('nexusTileBreak');
-    if(reduced){revealTile(s);draw(s,staticFrame);s.timer=setTimeout(stop,DURATION);}
+    if(id==='ron_dragon'&&handEl)overlay.classList.add('nexusTileBreak');
+    if(reduced){revealHand(s);draw(s,staticFrame);s.timer=setTimeout(stop,DURATION);}
     else s.raf=requestAnimationFrame(frame);
     return true;
   }
