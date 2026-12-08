@@ -268,6 +268,7 @@
   .myHand .tile.assistPick::before { content:''; position:absolute; top:-8px; left:50%; margin-left:-5px; border:5px solid transparent; border-top:6px solid #ffd94d; }
   .myHand .tile.assistRiichi { position:relative; box-shadow:0 0 0 2px #ff8a75, 0 0 16px rgba(255,120,90,.85), inset 0 -4px 0 rgba(120,100,60,.22), inset 0 2px 0 #ffffff, 0 5px 0 #c9b78e; }
   .myHand .tile.assistRiichi::before { content:''; position:absolute; top:-8px; left:50%; margin-left:-5px; border:5px solid transparent; border-top:6px solid #ff8a75; }
+  .assistBtn { box-shadow:0 0 0 2px #ffd94d, 0 0 12px rgba(255,210,80,.85) !important; }
   .myHand .tile.drawn { margin-left:12px; }
   .myHand.armed { outline:2px dashed #e8b93e; outline-offset:2px; }
   .meldRow { margin-top:4px; }
@@ -331,7 +332,7 @@
             <div class="setRow"><span>アニメーション</span><span class="setOpts"><button id="setAnimOn" onclick="setSetting('anim', true)">オン</button><button id="setAnimOff" onclick="setSetting('anim', false)">オフ</button></span></div>
             <div class="setRow"><span>牌の数字ラベル</span><span class="setOpts"><button id="setNumOn" onclick="setSetting('tileNum', true)">オン</button><button id="setNumOff" onclick="setSetting('tileNum', false)">オフ</button></span></div>
             <div class="setRow"><span>アシストモード（初心者向け）</span><span class="setOpts"><button id="setAssistOn" onclick="setSetting('assist', true)">オン</button><button id="setAssistOff" onclick="setSetting('assist', false)">オフ</button></span></div>
-            <p class="muted">オンにすると、対局中におすすめの捨て牌（金色の印）、テンパイまであと何手か、待ち牌を表示します。リーチできるときは切る牌を赤く光らせます。</p>
+            <p class="muted">オンにすると、対局中におすすめの捨て牌（金色の印）、テンパイまであと何手か、待ち牌を表示します。リーチできるときは切る牌を赤く光らせます。チー・ポン・カン・パスについても、理由つきでおすすめを表示します。</p>
           </div>
           <div id="setPageSound" style="display:none">
             <div class="setRow"><span>効果音（SE）</span><span class="setOpts"><button id="setSeOn" onclick="setSetting('seEnabled', true)">オン</button><button id="setSeOff" onclick="setSetting('seEnabled', false)">オフ</button></span></div>
@@ -1118,6 +1119,7 @@ function toggleLog(){
   $('logToggle').textContent = logOpen ? '進行ログ ▾' : '進行ログ ▸';
 }
 function render(){
+  callAdvice = null;
   if (!state) return;
   if (state.phase === 'lobby'){
     $('lobbyView').style.display = '';
@@ -1229,10 +1231,13 @@ function render(){
   // 鳴き確認バー
   const cb = [];
   if (g.pendingForMe){
+    if (settings.assist && g.phase === 'playing') {
+      try { const meP = g.players[state.mySeat]; if (meP) callAdvice = analyzeCallAdvice(g, meP); } catch(e) { callAdvice = null; }
+    }
     cb.push(`<span>${tileHTML(g.pendingForMe.tile,true)} に対して：</span>`);
     const names = { ron:'ロン', pon:'ポン', chi:'チー', kan:'カン' };
-    for (const opt of g.pendingForMe.options) cb.push(`<button class="${opt==='ron'?'danger':''}" onclick="doAction('${opt}')">${names[opt]}</button>`);
-    cb.push(`<button class="sub" onclick="doAction('pass')">パス</button>`);
+    for (const opt of g.pendingForMe.options) cb.push(`<button class="${opt==='ron'?'danger':''}${callAdvice && callAdvice.action===opt ? ' assistBtn' : ''}" onclick="doAction('${opt}')">${names[opt]}</button>`);
+    cb.push(`<button class="sub${callAdvice && callAdvice.action==='pass' ? ' assistBtn' : ''}" onclick="doAction('pass')">パス</button>`);
     if (g.pendingSecondsRemaining != null) cb.push(`<span class="muted">あと${g.pendingSecondsRemaining}秒で自動で見送ります</span>`);
   }
   $('callBar').innerHTML = cb.join('');
@@ -1377,6 +1382,94 @@ function analyzeAssist(g, me){
   else if (s > 0) { const u = ukeireOfCounts(counts, melds, vis, s); info.ukeire = u.count; info.ukeireTypes = u.types; }
   return info;
 }
+// ---- Call advice (part of assist mode) ----
+// Evaluates each offered call against passing, using the same shanten
+// engine. Chi is simulated with the exact tile pair the server forms
+// (its first pattern), so the advice matches what will actually happen.
+let callAdvice = null;
+const CALL_ACTION_NAMES = { ron: 'ロン', pon: 'ポン', chi: 'チー', kan: 'カン', pass: 'パス' };
+function bestAfterDiscard(counts, melds, vis){
+  let bestS = 99; const cands = [];
+  for (let t = 0; t < 34; t++) {
+    if (!counts[t]) continue;
+    counts[t]--;
+    const s = shantenOfCounts(counts, melds);
+    counts[t]++;
+    cands.push({ t, s });
+    if (s < bestS) bestS = s;
+  }
+  let bestU = -1;
+  for (const cd of cands) {
+    if (cd.s !== bestS) continue;
+    counts[cd.t]--;
+    const u = ukeireOfCounts(counts, melds, vis, cd.s).count;
+    counts[cd.t]++;
+    if (u > bestU) bestU = u;
+  }
+  return { shanten: bestS, ukeire: bestU };
+}
+function isYakuhaiTile(t, g, me){
+  if (t >= 31) return true; // dragons
+  if (t < 27 || t > 30) return false;
+  const w = '東南西北'[t - 27];
+  return w === g.roundWind || w === me.wind;
+}
+function analyzeCallAdvice(g, me){
+  const pend = g.pendingForMe;
+  if (!pend || !me || !me.hand) return null;
+  const opts = pend.options || [];
+  const tileT = pend.tile.t;
+  if (opts.includes('ron')) return { action: 'ron', reason: '和了できます！', sBefore: null, sAfter: null };
+  const melds = (me.melds || []).length;
+  const vis = visibleCountsOf(g, me);
+  const counts = countsOfTiles(me.hand);
+  const sBefore = shantenOfCounts(counts, melds);
+  const results = {};
+  if (opts.includes('pon') && counts[tileT] >= 2) {
+    counts[tileT] -= 2;
+    results.pon = bestAfterDiscard(counts, melds + 1, vis);
+    counts[tileT] += 2;
+  }
+  if (opts.includes('kan') && counts[tileT] >= 3) {
+    counts[tileT] -= 3;
+    const s = shantenOfCounts(counts, melds + 1);
+    results.kan = { shanten: s, ukeire: ukeireOfCounts(counts, melds + 1, vis, s).count };
+    counts[tileT] += 3;
+  }
+  if (opts.includes('chi') && tileT < 27) {
+    const suit = (tileT / 9) | 0, rank = tileT % 9 + 1;
+    for (const [a, b] of [[-2, -1], [-1, 1], [1, 2]]) {
+      const ra = rank + a, rb = rank + b;
+      if (ra < 1 || ra > 9 || rb < 1 || rb > 9) continue;
+      const ta = suit * 9 + ra - 1, tb = suit * 9 + rb - 1;
+      if (counts[ta] > 0 && counts[tb] > 0) {
+        counts[ta]--; counts[tb]--;
+        results.chi = bestAfterDiscard(counts, melds + 1, vis);
+        counts[ta]++; counts[tb]++;
+        break;
+      }
+    }
+  }
+  let bestAction = null, bestRes = null;
+  for (const a of ['pon', 'chi', 'kan']) {
+    const r = results[a];
+    if (!r) continue;
+    if (!bestRes || r.shanten < bestRes.shanten || (r.shanten === bestRes.shanten && r.ukeire > bestRes.ukeire)) { bestAction = a; bestRes = r; }
+  }
+  if (bestRes && bestRes.shanten < sBefore) {
+    return { action: bestAction, sBefore, sAfter: bestRes.shanten,
+      reason: bestRes.shanten === 0 ? 'テンパイします' : `テンパイに近づきます（あと${bestRes.shanten}）` };
+  }
+  if (bestAction === 'pon' && bestRes && bestRes.shanten === sBefore && isYakuhaiTile(tileT, g, me)) {
+    return { action: 'pon', sBefore, sAfter: bestRes.shanten, reason: '役牌のポンで役がつきます' };
+  }
+  let reason;
+  if (!bestRes) reason = '鳴ける組み合わせがありません';
+  else if (bestRes.shanten > sBefore) reason = '鳴くとテンパイから遠のくので見送りがおすすめ';
+  else if (bestAction === 'kan') reason = 'カンは新しいドラも増えるので、進まないときは見送りがおすすめ';
+  else reason = '鳴いても近づかず、リーチの道が消えるので見送りがおすすめ';
+  return { action: 'pass', sBefore, sAfter: bestRes ? bestRes.shanten : sBefore, reason };
+}
 function assistBarText(info){
   const names = ts => ts.map(tileNameOf).join('・');
   const waitText = info.waits && info.waits.length ? `待ち： ${info.waits.map(w => `${tileNameOf(w.t)}（残り${w.rem}）`).join('・')}` : '';
@@ -1447,7 +1540,8 @@ function renderTableReal(g){
   $('playersArea').innerHTML = `<div class="rtWrap"><div class="rtable"><div class="felt">${layers}${center}${plates}</div></div><div class="myHand ${riichiArmed ? 'armed' : ''}">${handBtns}</div></div>`;
   const ab = $('assistBar');
   if (ab) {
-    if (assistInfo) { ab.style.display = ''; ab.textContent = assistBarText(assistInfo); }
+    if (callAdvice) { ab.style.display = ''; ab.textContent = `アシスト： ${CALL_ACTION_NAMES[callAdvice.action]}がおすすめ（${callAdvice.reason}）`; }
+    else if (assistInfo) { ab.style.display = ''; ab.textContent = assistBarText(assistInfo); }
     else ab.style.display = 'none';
   }
 }
