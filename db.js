@@ -1,0 +1,603 @@
+'use strict';
+/*
+ * db.js — Turso (libSQL) account-store access layer for NEXUS MAHJONG.
+ *
+ * PHASE 2.4-A / A1. Design rules (fixed by the approved spec):
+ *  - Opt-in only: the DB layer is enabled iff ACCOUNT_ENABLED === '1' AND both
+ *    TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are present. In every other case
+ *    this module performs ZERO network I/O.
+ *  - Secrets (database URL / auth token) are never logged and never embedded
+ *    in thrown errors. Errors carry only a coarse category and, for HTTP
+ *    failures, the status code.
+ *  - Game logic stays in server.js and never depends on this module: every
+ *    failure here degrades to "account system unavailable", never to a
+ *    stopped game.
+ *  - SQL is always sent with bound parameters; no string-built values.
+ *
+ * The module is require()-safe: importing it performs no I/O. Call init()
+ * at boot; it is fully asynchronous, never rejects, and retries a failed
+ * boot a bounded number of times (A1.1). recordMatch() returns an
+ * authoritative failure classification (category / retryable / park) that
+ * consumers must use as-is.
+ */
+
+const crypto = require('crypto');
+
+const FETCH_TIMEOUT_MS = 5000;      // hard cap per HTTP request (incl. body read)
+const TX_DEADLINE_MS = 4000;        // client-side deadline inside the 5s server tx window
+const BREAKER_THRESHOLD = 3;        // consecutive failures before the breaker opens
+const BREAKER_COOLDOWN_MS = 60000;  // how long the breaker stays open
+const RETRY_MIN_INTERVAL_MS = 60000; // minimum gap between init attempts
+const AUTO_RETRY_DELAYS_MS = [60000, 120000, 240000, 480000, 960000]; // at most 5 auto retries
+
+// SQL errors that cannot heal by retrying the same statement or payload.
+// Server messages are matched internally for classification only; they are
+// never logged and never included in return values.
+const PERMANENT_SQL_PATTERNS = [
+  /syntax error/i, /unrecognized token/i, /no such table/i, /no such column/i,
+  /no such function/i, /unique constraint failed/i, /constraint failed/i,
+  /datatype mismatch/i,
+];
+function isPermanentSqlError(message) {
+  if (!message) return false;
+  return PERMANENT_SQL_PATTERNS.some(p => p.test(message));
+}
+
+class DbError extends Error {
+  constructor(category, status) {
+    super('db ' + category + (status ? ' (http ' + status + ')' : ''));
+    this.name = 'DbError';
+    this.category = category; // 'config' | 'http' | 'timeout' | 'network' | 'protocol' | 'breaker' | 'sql'
+    this.status = status || null;
+  }
+}
+
+function normalizeUrl(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  let u = raw.trim();
+  if (u.startsWith('libsql://')) u = 'https://' + u.slice('libsql://'.length);
+  else if (u.startsWith('turso://')) u = 'https://' + u.slice('turso://'.length);
+  u = u.replace(/\/+$/, '');
+  if (!u.startsWith('https://')) return null;
+  return u;
+}
+
+// Pure gate: no I/O, safe to call anywhere. Only the exact string '1' opts in.
+function readConfig(env) {
+  const urlRaw = env.TURSO_DATABASE_URL;
+  const token = env.TURSO_AUTH_TOKEN;
+  if (env.ACCOUNT_ENABLED !== '1') {
+    return { enabled: false, reason: env.ACCOUNT_ENABLED === undefined ? 'not-opted-in' : 'switch-off' };
+  }
+  if (!urlRaw || !token) return { enabled: false, reason: 'missing-vars' };
+  const url = normalizeUrl(urlRaw);
+  if (!url) return { enabled: false, reason: 'bad-url' };
+  return { enabled: true, reason: 'ok', url, token };
+}
+
+function argOf(v) {
+  if (v === null || v === undefined) return { type: 'null' };
+  if (typeof v === 'number') {
+    if (!Number.isFinite(v)) throw new DbError('protocol');
+    return Number.isInteger(v)
+      ? { type: 'integer', value: String(v) }
+      : { type: 'float', value: v };
+  }
+  if (typeof v === 'boolean') return { type: 'integer', value: v ? '1' : '0' };
+  return { type: 'text', value: String(v) };
+}
+
+function valueOf(cell) {
+  if (!cell || cell.type === 'null') return null;
+  if (cell.type === 'integer') return Number(cell.value);
+  if (cell.type === 'float') return Number(cell.value);
+  if (cell.type === 'blob') return null; // blobs are not used by this layer
+  return cell.value;
+}
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS accounts (
+     id TEXT PRIMARY KEY,
+     player_code TEXT NOT NULL UNIQUE,
+     name TEXT NOT NULL,
+     username TEXT UNIQUE,
+     password_hash TEXT,
+     is_guest INTEGER NOT NULL DEFAULT 1,
+     created_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+     token_hash TEXT PRIMARY KEY,
+     account_id TEXT NOT NULL,
+     expires_at INTEGER NOT NULL,
+     created_at INTEGER NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_sessions_account ON sessions(account_id)`,
+  `CREATE TABLE IF NOT EXISTS stats (
+     account_id TEXT PRIMARY KEY,
+     games INTEGER NOT NULL DEFAULT 0,
+     hands INTEGER NOT NULL DEFAULT 0,
+     agari INTEGER NOT NULL DEFAULT 0,
+     ron_count INTEGER NOT NULL DEFAULT 0,
+     tsumo_count INTEGER NOT NULL DEFAULT 0,
+     first_count INTEGER NOT NULL DEFAULT 0,
+     updated_at INTEGER NOT NULL DEFAULT 0
+   )`,
+  `CREATE TABLE IF NOT EXISTS match_records (
+     match_id TEXT NOT NULL,
+     account_id TEXT NOT NULL,
+     seat INTEGER,
+     final_score INTEGER,
+     placement INTEGER,
+     hands_played INTEGER NOT NULL DEFAULT 0,
+     agari_count INTEGER NOT NULL DEFAULT 0,
+     ron_count INTEGER NOT NULL DEFAULT 0,
+     tsumo_count INTEGER NOT NULL DEFAULT 0,
+     result_digest TEXT NOT NULL,
+     counted INTEGER NOT NULL DEFAULT 0,
+     ended_at INTEGER NOT NULL,
+     PRIMARY KEY (match_id, account_id)
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_match_records_account ON match_records(account_id, counted)`,
+  `CREATE TABLE IF NOT EXISTS codes (
+     code_hash TEXT PRIMARY KEY,
+     perk_id TEXT NOT NULL,
+     used_by TEXT,
+     used_at INTEGER,
+     created_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS account_perks (
+     account_id TEXT NOT NULL,
+     perk_id TEXT NOT NULL,
+     granted_at INTEGER NOT NULL,
+     PRIMARY KEY (account_id, perk_id)
+   )`,
+  `CREATE TABLE IF NOT EXISTS meta (
+     key TEXT PRIMARY KEY,
+     boots INTEGER NOT NULL DEFAULT 0,
+     last_boot_at INTEGER NOT NULL DEFAULT 0
+   )`,
+];
+
+// Canonical digest of a match-recording payload. Any change to a recorded
+// result changes the digest, so a foreign result can never be merged under
+// an existing match_id. The 'v1' prefix versions the format.
+function matchDigest(payload) {
+  const rows = payload.rows
+    .map(r => [r.accountId, r.seat, r.finalScore, r.placement, r.handsPlayed, r.agariCount, r.ronCount, r.tsumoCount])
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return crypto.createHash('sha256').update(JSON.stringify({ v: 1, matchId: payload.matchId, rows })).digest('hex');
+}
+
+function createDb(options) {
+  const opts = options || {};
+  const env = opts.env || process.env;
+  const fetchImpl = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+  const now = opts.now || (() => Date.now());
+  const log = opts.log || ((msg) => console.log(msg));
+  const fetchTimeoutMs = opts.fetchTimeoutMs || FETCH_TIMEOUT_MS;
+  const timers = opts.timers || { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) };
+  const config = readConfig(env);
+
+  const state = {
+    mode: 'idle', // 'idle' | 'disabled' | 'ok' | 'down'
+    failures: 0,
+    openUntil: 0,
+    inFlight: null,      // shared promise while a boot attempt is running
+    lastAttemptAt: 0,    // timestamp of the last boot attempt
+    attempts: 0,         // total boot attempts
+    autoRetriesUsed: 0,  // auto retries consumed from AUTO_RETRY_DELAYS_MS
+    retryTimer: null,    // pending auto-retry timer handle
+    nextRetryAt: 0,      // when the pending auto retry fires (0 = none)
+    disabledLogged: false,
+  };
+
+  function breakerOpen() {
+    return state.failures >= BREAKER_THRESHOLD && now() < state.openUntil;
+  }
+  function noteSuccess() {
+    state.failures = 0;
+    state.openUntil = 0;
+  }
+  function noteFailure() {
+    state.failures += 1;
+    if (state.failures >= BREAKER_THRESHOLD) state.openUntil = now() + BREAKER_COOLDOWN_MS;
+  }
+
+  // One POST to /v2/pipeline. Returns { baton, baseUrl, results } where each
+  // result is { ok:true, cols, rows, affected } or { ok:false }.
+  async function pipeline(requests, baton, baseUrl) {
+    if (!config.enabled) throw new DbError('config');
+    if (!fetchImpl) throw new DbError('config');
+    if (breakerOpen()) throw new DbError('breaker');
+    const endpoint = (baseUrl || config.url) + '/v2/pipeline';
+    const body = { requests };
+    if (baton) body.baton = baton;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), fetchTimeoutMs);
+    let data;
+    try {
+      const res = await fetchImpl(endpoint, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + config.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+      if (!res || !res.ok) {
+        noteFailure();
+        throw new DbError('http', res ? res.status : null);
+      }
+      try {
+        data = await res.json();
+      } catch (e) {
+        noteFailure();
+        throw new DbError(e && e.name === 'AbortError' ? 'timeout' : 'protocol');
+      }
+    } catch (e) {
+      if (e instanceof DbError) throw e;
+      noteFailure();
+      throw new DbError(e && e.name === 'AbortError' ? 'timeout' : 'network');
+    } finally {
+      clearTimeout(timer);
+    }
+    noteSuccess();
+    const results = (data.results || []).map(r => {
+      if (r && r.type === 'ok' && r.response && r.response.type === 'execute') {
+        const result = r.response.result || {};
+        return {
+          ok: true,
+          cols: (result.cols || []).map(c => c.name),
+          rows: (result.rows || []).map(row => row.map(valueOf)),
+          affected: result.affected_row_count || 0,
+        };
+      }
+      if (r && r.type === 'ok' && r.response && r.response.type === 'close') return { ok: true, close: true };
+      // Error entry: keep the server message for internal classification
+      // only (see PERMANENT_SQL_PATTERNS). It is never logged or returned.
+      return { ok: false, errorMessage: r && r.error && r.error.message ? String(r.error.message).slice(0, 200) : null };
+    });
+    return { baton: data.baton || null, baseUrl: data.base_url || null, results };
+  }
+
+  function execRequest(sql, args) {
+    return { type: 'execute', stmt: { sql, args: (args || []).map(argOf) } };
+  }
+
+  // Single-statement autocommit execution.
+  async function exec(sql, args) {
+    const out = await pipeline([execRequest(sql, args), { type: 'close' }]);
+    const r = out.results[0];
+    if (!r || !r.ok) throw new DbError('sql');
+    return r;
+  }
+
+  /*
+   * Three-request baton transaction:
+   *   A: BEGIN IMMEDIATE alone; the transaction must be confirmed open
+   *      (and a baton issued) before any real statement is sent, so a failed
+   *      BEGIN can never leak later statements into autocommit.
+   *   B: the body statements, all inside the transaction.
+   *   verify(results) decides commit vs rollback from the step results.
+   *   C: COMMIT or ROLLBACK, then close.
+   * Outcomes: { outcome: 'committed'|'failed'|'unknown', ... } — 'unknown'
+   * means the commit may or may not have landed; callers must resolve it by
+   * re-running an idempotent operation, never by assuming success.
+   */
+  async function runTransaction(steps, verify) {
+    // The server's 5s transaction window starts when BEGIN executes, so the
+    // client deadline is measured from just before the BEGIN request.
+    const startedAt = now();
+    let a;
+    try {
+      a = await pipeline([execRequest('BEGIN IMMEDIATE')]);
+    } catch (e) {
+      return { outcome: 'failed', stage: 'begin', category: e.category || 'network', status: e.status || null };
+    }
+    if (!a.results[0] || !a.results[0].ok) return { outcome: 'failed', stage: 'begin', category: 'sql', errorMessage: a.results[0] ? a.results[0].errorMessage || null : null };
+    if (!a.baton) return { outcome: 'failed', stage: 'begin', category: 'protocol' };
+    const baseUrl = a.baseUrl || null;
+
+    let b;
+    try {
+      b = await pipeline(steps.map(s => execRequest(s.sql, s.args)), a.baton, baseUrl);
+    } catch (e) {
+      // Response lost: the baton we hold is stale if the request did arrive.
+      // Never reuse it and never attempt COMMIT; the server rolls the
+      // transaction back when its window expires.
+      return { outcome: 'unknown', stage: 'body', category: e.category || 'network', status: e.status || null };
+    }
+    if (!b.baton) {
+      // The stream was closed server-side, which rolls back the transaction.
+      return { outcome: 'failed', stage: 'body', category: 'protocol' };
+    }
+
+    let decision;
+    try {
+      decision = verify(b.results) || { action: 'rollback', outcome: 'failed', why: 'verify-empty' };
+    } catch (e) {
+      decision = { action: 'rollback', outcome: 'failed', why: 'verify-threw' };
+    }
+
+    if (decision.action === 'commit' && now() - startedAt > TX_DEADLINE_MS) {
+      // Too close to the server-side 5s window: do not race a COMMIT against
+      // expiry. Best-effort close (rolls back); the outcome stays unknown
+      // and must be resolved by an idempotent retry.
+      try { await pipeline([{ type: 'close' }], b.baton, b.baseUrl || baseUrl); } catch (e) { /* ignored */ }
+      return { outcome: 'unknown', stage: 'deadline', classification: decision.classification || null };
+    }
+
+    const finalSql = decision.action === 'commit' ? 'COMMIT' : 'ROLLBACK';
+    let c;
+    try {
+      c = await pipeline([execRequest(finalSql), { type: 'close' }], b.baton, b.baseUrl || baseUrl);
+    } catch (e) {
+      if (decision.action === 'commit') return { outcome: 'unknown', stage: 'commit', category: e.category || 'network', status: e.status || null };
+      // A lost ROLLBACK request still ends uncommitted: only an explicit
+      // COMMIT can commit, and none was sent. The open transaction expires
+      // server-side and is rolled back. The verify verdict (classification
+      // and detail) is preserved so a transport failure cannot soften a
+      // park verdict into a retry; txUncertain separately records that the
+      // rollback itself was never confirmed.
+      return { outcome: 'failed', stage: 'rollback', category: e.category || 'network', status: e.status || null, classification: decision.classification || null, detail: decision.detail || null, rolledBack: false, txUncertain: true };
+    }
+    const finalRes = c.results[0];
+    if (decision.action === 'commit') {
+      if (finalRes && finalRes.ok) {
+        return { outcome: 'committed', classification: decision.classification || 'ok', detail: decision.detail || null };
+      }
+      // COMMIT itself errored (e.g. busy at commit time). The close in the
+      // same request rolls back anything still open.
+      return { outcome: 'failed', stage: 'commit', category: 'sql' };
+    }
+    // Rollback path: an error result here usually means SQLite already
+    // auto-rolled the transaction back ("no transaction is active"), which
+    // is the same end state. Either way nothing was committed by us.
+    return { outcome: 'failed', stage: 'rollback', why: decision.why || 'verify', classification: decision.classification || null, detail: decision.detail || null, rolledBack: true };
+  }
+
+  /*
+   * Record one finished match (match_records + stats + counted) atomically.
+   * payload: { matchId, endedAt, rows: [{ accountId, seat, finalScore,
+   *   placement, handsPlayed, agariCount, ronCount, tsumoCount }] }
+   * The payload is treated as an immutable snapshot; nothing is re-read
+   * from live game state here.
+   * Returns { outcome, classification, park, category, retryable, detail,
+   * txUncertain }. classification is 'recorded' | 'duplicate' | 'completed'
+   * | 'abnormal' | 'data' | 'sql' | 'sql-permanent' | null. For failures,
+   * the triple (category, retryable, park) is the authoritative verdict for
+   * retry queues: retryable=true means the entry may be re-sent (always
+   * under the same match_id), and park=true means it must stop
+   * auto-retrying pending investigation. txUncertain=true on a failure
+   * means the rollback itself was not confirmed (the transaction still
+   * ends uncommitted); the classification stands independently of it.
+   */
+  async function recordMatch(payload) {
+    if (!config.enabled) return { outcome: 'unavailable', classification: null, park: false, category: 'unavailable', retryable: true };
+    const rows = payload.rows || [];
+    const n = rows.length;
+    // A match with no account-holding players has nothing to record; that is
+    // a normal skip, not a failure.
+    if (n === 0) return { outcome: 'skipped', classification: null, park: false, category: null, retryable: false };
+    const digest = matchDigest(payload);
+    const placeholders = rows.map(() => '(?,?,?,?,?,?,?,?,?,?,0,?)').join(',');
+    const insertArgs = [];
+    for (const r of rows) {
+      insertArgs.push(payload.matchId, r.accountId, r.seat, r.finalScore, r.placement,
+        r.handsPlayed, r.agariCount, r.ronCount, r.tsumoCount, digest, payload.endedAt);
+    }
+    const consistencySql = rows.map(() =>
+      'SELECT ? AS account_id, (SELECT games FROM stats WHERE account_id = ?) AS sg, ' +
+      '(SELECT COUNT(*) FROM match_records WHERE account_id = ? AND counted = 1) AS rc'
+    ).join(' UNION ALL ');
+    const consistencyArgs = [];
+    for (const r of rows) consistencyArgs.push(r.accountId, r.accountId, r.accountId);
+
+    const steps = [
+      { sql: `INSERT INTO match_records (match_id, account_id, seat, final_score, placement, hands_played, agari_count, ron_count, tsumo_count, result_digest, counted, ended_at) VALUES ${placeholders} ON CONFLICT(match_id, account_id) DO NOTHING`, args: insertArgs },
+      { sql: 'SELECT (SELECT COUNT(*) FROM match_records WHERE match_id = ?), (SELECT COUNT(*) FROM match_records WHERE match_id = ? AND counted = 0), (SELECT COUNT(*) FROM match_records WHERE match_id = ? AND result_digest <> ?)', args: [payload.matchId, payload.matchId, payload.matchId, digest] },
+      { sql: `INSERT INTO stats (account_id, games, hands, agari, ron_count, tsumo_count, first_count, updated_at)
+              SELECT account_id, COUNT(*), COALESCE(SUM(hands_played),0), COALESCE(SUM(agari_count),0), COALESCE(SUM(ron_count),0), COALESCE(SUM(tsumo_count),0), COALESCE(SUM(CASE WHEN placement = 1 THEN 1 ELSE 0 END),0), ?
+              FROM match_records WHERE match_id = ? AND counted = 0 GROUP BY account_id
+              ON CONFLICT(account_id) DO UPDATE SET
+                games = stats.games + excluded.games,
+                hands = stats.hands + excluded.hands,
+                agari = stats.agari + excluded.agari,
+                ron_count = stats.ron_count + excluded.ron_count,
+                tsumo_count = stats.tsumo_count + excluded.tsumo_count,
+                first_count = stats.first_count + excluded.first_count,
+                updated_at = excluded.updated_at`, args: [payload.endedAt, payload.matchId] },
+      { sql: 'UPDATE match_records SET counted = 1 WHERE match_id = ? AND counted = 0', args: [payload.matchId] },
+      { sql: consistencySql, args: consistencyArgs },
+    ];
+
+    const verify = (results) => {
+      const bad = results.find(r => !r || !r.ok);
+      if (bad) {
+        const permanent = isPermanentSqlError(bad.errorMessage);
+        return { action: 'rollback', outcome: 'failed', why: 'step-error', classification: permanent ? 'sql-permanent' : 'sql', detail: { sqlPermanent: permanent } };
+      }
+      const i = results[0].affected;
+      const [t, u, digestMismatch] = results[1].rows[0] || [null, null, null];
+      const c = results[3].affected;
+      const consistencyOk = results[4].rows.length === n && results[4].rows.every(row => row[1] !== null && row[1] === row[2]);
+      const detail = { i, t, u, c, digestMismatch };
+      if (digestMismatch > 0) return { action: 'rollback', outcome: 'failed', classification: 'abnormal', detail };
+      if (t !== n) return { action: 'rollback', outcome: 'failed', classification: 'abnormal', detail };
+      if (c !== u) return { action: 'rollback', outcome: 'failed', classification: 'data', detail };
+      if (!consistencyOk) return { action: 'rollback', outcome: 'failed', classification: 'abnormal', detail };
+      let classification = 'completed';
+      if (i === n && u === n) classification = 'recorded';
+      else if (i === 0 && u === 0) classification = 'duplicate';
+      return { action: 'commit', classification, detail };
+    };
+
+    const res = await runTransaction(steps, verify);
+    // The category/retryable/park triple below is the authoritative failure
+    // classification: consumers (the A4 retry queue) must use it as-is and
+    // never re-derive their own judgment from raw errors.
+    if (res.outcome === 'committed') {
+      return { outcome: 'committed', classification: res.classification, park: false, category: null, retryable: false, detail: res.detail };
+    }
+    if (res.outcome === 'unknown') {
+      return { outcome: 'unknown', classification: null, park: false, category: 'unknown', retryable: true, detail: res.detail || null };
+    }
+    const detail = res.detail || null;
+    const txUncertain = res.txUncertain === true;
+    switch (res.classification) {
+      case 'abnormal':
+        return { outcome: 'failed', classification: 'abnormal', park: true, category: 'abnormal', retryable: false, detail, txUncertain };
+      case 'data':
+        return { outcome: 'failed', classification: 'data', park: true, category: 'data', retryable: false, detail, txUncertain };
+      case 'sql-permanent':
+        return { outcome: 'failed', classification: 'sql-permanent', park: true, category: 'sql-permanent', retryable: false, detail, txUncertain };
+      case 'sql':
+        return { outcome: 'failed', classification: 'sql', park: false, category: 'sql', retryable: true, detail, txUncertain };
+    }
+    if (res.stage === 'begin' || res.stage === 'body') {
+      if (res.category === 'breaker') {
+        return { outcome: 'failed', classification: null, park: false, category: 'unavailable', retryable: true, detail, txUncertain };
+      }
+      if (res.category === 'http') {
+        const permanent = !!(res.status && res.status >= 400 && res.status < 500);
+        return { outcome: 'failed', classification: null, park: permanent, category: 'http', retryable: !permanent, detail, txUncertain };
+      }
+      if (res.category === 'sql') {
+        const permanent = isPermanentSqlError(res.errorMessage);
+        return { outcome: 'failed', classification: null, park: permanent, category: permanent ? 'sql-permanent' : 'sql', retryable: !permanent, detail, txUncertain };
+      }
+      return { outcome: 'failed', classification: null, park: false, category: 'transient', retryable: true, detail, txUncertain };
+    }
+    if (res.stage === 'commit') {
+      return { outcome: 'failed', classification: null, park: false, category: 'transient', retryable: true, detail, txUncertain };
+    }
+    // Rollback decided without a classification (verify produced no verdict).
+    return { outcome: 'failed', classification: null, park: false, category: 'sql', retryable: true, detail, txUncertain };
+  }
+
+  async function ensureSchema() {
+    const requests = SCHEMA.map(sql => execRequest(sql));
+    requests.push({ type: 'close' });
+    const out = await pipeline(requests);
+    if (out.results.some(r => !r || !r.ok)) throw new DbError('sql');
+  }
+
+  async function bootRecord() {
+    const ts = now();
+    const res = await runTransaction(
+      [{ sql: "INSERT INTO meta (key, boots, last_boot_at) VALUES ('boot', 1, ?) ON CONFLICT(key) DO UPDATE SET boots = meta.boots + 1, last_boot_at = excluded.last_boot_at", args: [ts] }],
+      (results) => (results.every(r => r && r.ok) ? { action: 'commit', classification: 'boot' } : { action: 'rollback', outcome: 'failed', why: 'step-error' })
+    );
+    if (res.outcome !== 'committed') throw new DbError('sql');
+  }
+
+  function armRetryTimer(delay) {
+    state.nextRetryAt = now() + delay;
+    state.retryTimer = timers.setTimeout(onRetryTimer, delay);
+    if (state.retryTimer && state.retryTimer.unref) state.retryTimer.unref();
+  }
+
+  function onRetryTimer() {
+    state.retryTimer = null;
+    state.nextRetryAt = 0;
+    const attemptsBefore = state.attempts;
+    Promise.resolve(init()).then(() => {
+      if (state.mode === 'ok' || state.inFlight || state.retryTimer) return;
+      if (state.attempts !== attemptsBefore) return; // an attempt ran; its outcome owns scheduling
+      // The fired timer could not start an attempt (the minimum interval
+      // had not elapsed because an explicit attempt interleaved). Re-arm
+      // for the remaining wait so the retry chain stays alive. This does
+      // not consume auto-retry budget and never stacks a second timer.
+      const remaining = RETRY_MIN_INTERVAL_MS - (now() - state.lastAttemptAt);
+      armRetryTimer(Math.max(remaining, 1000));
+    });
+  }
+
+  function scheduleAutoRetry() {
+    if (state.retryTimer) return; // at most one pending auto retry
+    if (state.autoRetriesUsed >= AUTO_RETRY_DELAYS_MS.length) return; // budget spent
+    const delay = AUTO_RETRY_DELAYS_MS[state.autoRetriesUsed];
+    state.autoRetriesUsed += 1;
+    armRetryTimer(delay);
+  }
+
+  async function attemptBoot() {
+    const t0 = now();
+    await exec('SELECT 1');
+    await ensureSchema();
+    await bootRecord();
+    log('account system: enabled (self-check ok, ' + (now() - t0) + 'ms)');
+  }
+
+  // Boot sequence: self-check, schema, boot record. Never rejects; any
+  // failure leaves the account system down and the game server untouched.
+  // Safe to call repeatedly: concurrent calls share one attempt, attempts
+  // are at least RETRY_MIN_INTERVAL_MS apart, and failed boots schedule a
+  // bounded number of automatic retries (see AUTO_RETRY_DELAYS_MS). If a
+  // retry timer fires while the minimum interval has not yet elapsed (an
+  // explicit attempt interleaved), it re-arms for the remaining wait
+  // instead of dropping the chain. After the auto-retry budget is spent,
+  // an explicit init() call can still recover the system. Disabled
+  // configurations never fetch and never schedule retries.
+  async function init() {
+    if (!config.enabled) {
+      state.mode = 'disabled';
+      if (!state.disabledLogged) {
+        state.disabledLogged = true;
+        log('account system: disabled (' + config.reason + ')');
+      }
+      return status();
+    }
+    if (state.mode === 'ok') return status();
+    if (state.inFlight) return state.inFlight;
+    if (state.lastAttemptAt && now() - state.lastAttemptAt < RETRY_MIN_INTERVAL_MS) return status();
+    state.lastAttemptAt = now();
+    state.attempts += 1;
+    state.inFlight = (async () => {
+      try {
+        await attemptBoot();
+        state.mode = 'ok';
+        if (state.retryTimer) {
+          timers.clearTimeout(state.retryTimer);
+          state.retryTimer = null;
+          state.nextRetryAt = 0;
+        }
+      } catch (e) {
+        state.mode = 'down';
+        log('account system: unavailable (' + (e && e.category ? e.category : 'error') + ')');
+        scheduleAutoRetry();
+      } finally {
+        state.inFlight = null;
+      }
+      return status();
+    })();
+    return state.inFlight;
+  }
+
+  function status() {
+    return {
+      configured: config.enabled,
+      reason: config.reason,
+      mode: state.mode,
+      breakerOpen: breakerOpen(),
+      failures: state.failures,
+      attempts: state.attempts,
+      autoRetriesUsed: state.autoRetriesUsed,
+      nextRetryAt: state.nextRetryAt || null,
+    };
+  }
+
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest };
+}
+
+// Default instance bound to the real environment. Creating it performs no I/O.
+const defaultDb = createDb({});
+
+module.exports = {
+  createDb,
+  readConfig,
+  normalizeUrl,
+  matchDigest,
+  DbError,
+  init: () => defaultDb.init(),
+  status: () => defaultDb.status(),
+  recordMatch: (payload) => defaultDb.recordMatch(payload),
+};

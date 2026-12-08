@@ -996,6 +996,14 @@ if (require.main === module) {
     console.log(`Web Mahjong server listening on http://localhost:${PORT}`);
     console.log(`Timeouts: pending=${PENDING_TIMEOUT_MS}ms, turn=${TURN_TIMEOUT_MS}ms`);
   });
+  // Account system (PHASE 2.4-A): opt-in via ACCOUNT_ENABLED=1 plus Turso
+  // env vars. init() is async, never rejects, and performs no I/O at all
+  // unless explicitly enabled — game serving does not depend on it.
+  try {
+    require('./db').init().catch(() => {});
+  } catch (e) {
+    console.log('account system: unavailable (init)');
+  }
 }
 
 // Testability only: lets unit tests require() the scoring logic without
