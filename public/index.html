@@ -1558,11 +1558,19 @@ function closeWinOverlay(force){
   // Forced closes (tap to skip, replacement, leaving, rematch) are
   // immediate.
   if (woState && !force) {
-    const elapsed = Date.now() - (woState.since || 0);
     const activeFx = window.NexusVFX ? window.NexusVFX.getState() : null;
-    const minVisibleMs = activeFx && activeFx.effectId === 'ron_lightning' ? 4500 : WO_MIN_MS;
+    const isLightning = activeFx && activeFx.effectId === 'ron_lightning';
+    // Use the VFX clock for lightning so time spent in a background tab
+    // does not consume its minimum visible presentation window.
+    const elapsed = isLightning ? activeFx.elapsed : Date.now() - (woState.since || 0);
+    const minVisibleMs = isLightning ? 4500 : WO_MIN_MS;
     if (elapsed < minVisibleMs) {
-      if (!woState.deferTimer) woState.deferTimer = setTimeout(() => closeWinOverlay(true), minVisibleMs - elapsed);
+      if (!woState.deferTimer) {
+        woState.deferTimer = setTimeout(() => {
+          if (woState) woState.deferTimer = 0;
+          closeWinOverlay();
+        }, Math.max(100, minVisibleMs - elapsed));
+      }
       return;
     }
   }
