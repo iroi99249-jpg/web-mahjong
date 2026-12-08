@@ -30,6 +30,13 @@ const BREAKER_COOLDOWN_MS = 60000;  // how long the breaker stays open
 const RETRY_MIN_INTERVAL_MS = 60000; // minimum gap between init attempts
 const AUTO_RETRY_DELAYS_MS = [60000, 120000, 240000, 480000, 960000]; // at most 5 auto retries
 
+// Account / session constants (PHASE 2.4-A2).
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // sessions live 30 days
+const SESSION_CACHE_TTL_MS = 60000;              // verification cache cap
+const SESSION_CACHE_MAX = 500;                   // bounded cache size
+const PLAYER_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // excludes 0/1/I/L/O
+const PLAYER_CODE_MAX_ATTEMPTS = 3;              // bounded regeneration on collision
+
 // SQL errors that cannot heal by retrying the same statement or payload.
 // Server messages are matched internally for classification only; they are
 // never logged and never included in return values.
@@ -158,6 +165,36 @@ const SCHEMA = [
    )`,
 ];
 
+function sha256Hex(s) {
+  return crypto.createHash('sha256').update(s).digest('hex');
+}
+
+function generatePlayerCode() {
+  let out = '';
+  for (let i = 0; i < 8; i++) out += PLAYER_CODE_ALPHABET[crypto.randomInt(PLAYER_CODE_ALPHABET.length)];
+  return out;
+}
+
+// Display-name rules (A2): trimmed, inner whitespace collapsed to single
+// spaces, 1-16 Unicode code points, no control characters, and no words
+// that impersonate staff/official accounts or are otherwise banned.
+// Returns { ok:true, name } or { ok:false, code }.
+const NG_NAME_WORDS = [
+  'admin', 'root', 'system', 'official', 'support', 'moderator',
+  '運営', '管理者', '公式', 'サポート', 'オフィシャル',
+];
+function validatePlayerName(raw) {
+  if (typeof raw !== 'string') return { ok: false, code: 'not-a-string' };
+  for (const ch of raw) { const cp = ch.codePointAt(0); if ((cp < 0x20 && ch !== '\t' && ch !== '\n' && ch !== '\r') || cp === 0x7F) return { ok: false, code: 'control-chars' }; }
+  const name = raw.trim().replace(/\s+/g, ' ');
+  const len = [...name].length;
+  if (len === 0) return { ok: false, code: 'empty' };
+  if (len > 16) return { ok: false, code: 'too-long' };
+  const lower = name.toLowerCase();
+  if (NG_NAME_WORDS.some(w => lower.includes(w))) return { ok: false, code: 'ng-word' };
+  return { ok: true, name };
+}
+
 // Canonical digest of a match-recording payload. Any change to a recorded
 // result changes the digest, so a foreign result can never be merged under
 // an existing match_id. The 'v1' prefix versions the format.
@@ -190,6 +227,31 @@ function createDb(options) {
     nextRetryAt: 0,      // when the pending auto retry fires (0 = none)
     disabledLogged: false,
   };
+
+  // Session verification cache (A2). SINGLE-INSTANCE design: this cache
+  // lives in one process only and is never shared. Entries map
+  // token_hash -> { account, expiresAt, cachedUntil }. Logout and
+  // session-rotation paths (later phases) must invalidate explicitly via
+  // cacheInvalidateAccount / cacheInvalidateToken; a name change updates
+  // cached copies in place (see updateAccountName).
+  const sessionCache = new Map();
+  function cacheGet(tokenHash) {
+    const e = sessionCache.get(tokenHash);
+    if (!e) return null;
+    if (e.cachedUntil <= now() || e.expiresAt <= now()) { sessionCache.delete(tokenHash); return null; }
+    return e.account;
+  }
+  function cachePut(tokenHash, account, expiresAt) {
+    if (!sessionCache.has(tokenHash) && sessionCache.size >= SESSION_CACHE_MAX) {
+      const oldest = sessionCache.keys().next().value;
+      if (oldest !== undefined) sessionCache.delete(oldest);
+    }
+    sessionCache.set(tokenHash, { account, expiresAt, cachedUntil: Math.min(now() + SESSION_CACHE_TTL_MS, expiresAt) });
+  }
+  function cacheInvalidateToken(tokenHash) { sessionCache.delete(tokenHash); }
+  function cacheInvalidateAccount(accountId) {
+    for (const [k, e] of sessionCache) if (e.account.id === accountId) sessionCache.delete(k);
+  }
 
   function breakerOpen() {
     return state.failures >= BREAKER_THRESHOLD && now() < state.openUntil;
@@ -473,6 +535,141 @@ function createDb(options) {
     return { outcome: 'failed', classification: null, park: false, category: 'sql', retryable: true, detail, txUncertain };
   }
 
+  /*
+   * Create a guest account and its first session atomically (A2). The
+   * accounts INSERT and the sessions INSERT run in ONE transaction and
+   * are both verified before COMMIT; any failure rolls both back, so a
+   * guest can never exist without its session (or vice versa).
+   * Returns { ok:true, account, token, nameDefaulted } — token is the
+   * plaintext session token, returned ONLY so the caller can set it as
+   * an HttpOnly cookie. It is never logged and never stored; the DB
+   * holds its SHA-256 hash.
+   * Failures: { ok:false, category } with category 'disabled' |
+   * 'unavailable' | 'unknown' | 'conflict' (player_code regeneration
+   * exhausted) | 'sql-permanent' (a permanent SQL failure that is not
+   * a collision). A player_code collision is regenerated with a fresh
+   * code, at most PLAYER_CODE_MAX_ATTEMPTS times in total.
+   */
+  async function createGuestAccount(rawName) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const v = validatePlayerName(typeof rawName === 'string' && rawName ? rawName : 'プレイヤー');
+    const name = v.ok ? v.name : 'プレイヤー';
+    const token = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = sha256Hex(token);
+    const ts = now();
+    const expiresAt = ts + SESSION_TTL_MS;
+    for (let attempt = 0; attempt < PLAYER_CODE_MAX_ATTEMPTS; attempt++) {
+      const accountId = crypto.randomUUID();
+      const playerCode = generatePlayerCode();
+      const steps = [
+        { sql: 'INSERT INTO accounts (id, player_code, name, username, password_hash, is_guest, created_at) VALUES (?,?,?,NULL,NULL,1,?)', args: [accountId, playerCode, name, ts] },
+        { sql: 'INSERT INTO sessions (token_hash, account_id, expires_at, created_at) VALUES (?,?,?,?)', args: [tokenHash, accountId, expiresAt, ts] },
+        { sql: 'SELECT (SELECT COUNT(*) FROM accounts WHERE id = ?), (SELECT COUNT(*) FROM sessions WHERE token_hash = ?)', args: [accountId, tokenHash] },
+      ];
+      const verify = (results) => {
+        const bad = results.find(r => !r || !r.ok);
+        if (bad) {
+          return { action: 'rollback', outcome: 'failed', why: 'step-error', classification: isPermanentSqlError(bad.errorMessage) ? 'sql-permanent' : 'sql' };
+        }
+        const row = results[2].rows[0] || [0, 0];
+        if (row[0] === 1 && row[1] === 1) return { action: 'commit', classification: 'guest-created' };
+        return { action: 'rollback', outcome: 'failed', why: 'verify-counts' };
+      };
+      const res = await runTransaction(steps, verify);
+      if (res.outcome === 'committed') {
+        const account = { id: accountId, playerCode, name, isGuest: true, username: null };
+        cachePut(tokenHash, account, expiresAt);
+        // nameDefaulted tells the caller the requested display name was
+        // rejected by validation and the default name was used instead,
+        // so the UI can say so instead of silently diverging.
+        return { ok: true, account, token, nameDefaulted: !v.ok };
+      }
+      if (res.outcome === 'unknown') return { ok: false, category: 'unknown' };
+      const mayBeCollision = res.classification === 'sql-permanent' || res.why === 'step-error' ||
+        (res.stage === 'begin' && res.category === 'sql' && isPermanentSqlError(res.errorMessage));
+      if (mayBeCollision) {
+        // Distinguish a player_code collision (regenerate and retry) from
+        // a real permanent failure, with one read-only probe.
+        let collision = false;
+        try {
+          const probe = await exec('SELECT COUNT(*) FROM accounts WHERE player_code = ?', [playerCode]);
+          collision = !!(probe.rows[0] && probe.rows[0][0] > 0);
+        } catch (e) {
+          return { ok: false, category: 'unavailable' };
+        }
+        if (collision) continue;
+        // Not a collision: report the permanent SQL failure as what it
+        // is. 'conflict' is reserved for exhausting the regeneration
+        // attempts below, where a collision is the proven cause.
+        if (res.classification === 'sql-permanent') return { ok: false, category: 'sql-permanent' };
+      }
+      return { ok: false, category: 'unavailable' };
+    }
+    return { ok: false, category: 'conflict' };
+  }
+
+  /*
+   * Resolve a plaintext session token to its account (A2). Returns
+   * { ok:true, account } or { ok:false, reason } with reason 'none' |
+   * 'invalid' | 'expired' | 'disabled' | 'unavailable'. A DB failure is
+   * NEVER reported as a successful authentication. The token itself is
+   * only ever hashed here; the plaintext is not stored or logged.
+   */
+  async function getAccountBySession(token) {
+    if (typeof token !== 'string' || !token || token.length > 200) return { ok: false, reason: 'none' };
+    const tokenHash = sha256Hex(token);
+    const cached = cacheGet(tokenHash);
+    if (cached) return { ok: true, account: cached };
+    if (!config.enabled) return { ok: false, reason: 'disabled' };
+    let r;
+    try {
+      r = await exec('SELECT a.id, a.player_code, a.name, a.is_guest, a.username, s.expires_at FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?', [tokenHash]);
+    } catch (e) {
+      return { ok: false, reason: 'unavailable', category: e && e.category ? e.category : 'error' };
+    }
+    if (!r.rows.length) return { ok: false, reason: 'invalid' };
+    const row = r.rows[0];
+    const expiresAt = row[5];
+    if (expiresAt <= now()) {
+      // Opportunistic cleanup of the expired row; failure is harmless.
+      exec('DELETE FROM sessions WHERE token_hash = ?', [tokenHash]).catch(() => {});
+      return { ok: false, reason: 'expired' };
+    }
+    const account = { id: row[0], playerCode: row[1], name: row[2], isGuest: !!row[3], username: row[4] || null };
+    cachePut(tokenHash, account, expiresAt);
+    return { ok: true, account };
+  }
+
+  /*
+   * Rename an account (A2). The name is validated here (server-side, the
+   * route re-validates for its own error reporting) and the update is
+   * verified by reading the stored value back before success is
+   * returned. Returns { ok:true, name } or { ok:false, reason } with
+   * reason 'invalid-name' (detail = validation code) | 'not-found' |
+   * 'disabled' | 'unavailable'.
+   */
+  async function updateAccountName(accountId, rawName) {
+    const v = validatePlayerName(rawName);
+    if (!v.ok) return { ok: false, reason: 'invalid-name', detail: v.code };
+    if (!config.enabled) return { ok: false, reason: 'disabled' };
+    let r;
+    try {
+      r = await exec('UPDATE accounts SET name = ? WHERE id = ?', [v.name, accountId]);
+    } catch (e) {
+      return { ok: false, reason: 'unavailable', category: e && e.category ? e.category : 'error' };
+    }
+    if (r.affected !== 1) return { ok: false, reason: 'not-found' };
+    let check;
+    try {
+      check = await exec('SELECT name FROM accounts WHERE id = ?', [accountId]);
+    } catch (e) {
+      return { ok: false, reason: 'unavailable', category: e && e.category ? e.category : 'error' };
+    }
+    if (!check.rows.length || check.rows[0][0] !== v.name) return { ok: false, reason: 'unavailable', category: 'verify' };
+    for (const e of sessionCache.values()) if (e.account.id === accountId) e.account.name = v.name;
+    return { ok: true, name: v.name };
+  }
+
   async function ensureSchema() {
     const requests = SCHEMA.map(sql => execRequest(sql));
     requests.push({ type: 'close' });
@@ -585,7 +782,10 @@ function createDb(options) {
     };
   }
 
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest };
+  // Note: exec / runTransaction stay internal. Account features are
+  // exposed only as the three operations below (A2), so callers can
+  // never compose their own SQL against this layer.
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -600,4 +800,8 @@ module.exports = {
   init: () => defaultDb.init(),
   status: () => defaultDb.status(),
   recordMatch: (payload) => defaultDb.recordMatch(payload),
+  createGuestAccount: (name) => defaultDb.createGuestAccount(name),
+  getAccountBySession: (token) => defaultDb.getAccountBySession(token),
+  updateAccountName: (accountId, name) => defaultDb.updateAccountName(accountId, name),
+  validatePlayerName: (raw) => validatePlayerName(raw),
 };

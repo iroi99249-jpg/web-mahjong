@@ -163,6 +163,15 @@
       </div>
       <p class="muted">友達から教えてもらった部屋コードを入力してください。空き席はCPUが埋めます。</p>
     </div>
+    <div class="card" id="accountCard" style="display:none">
+      <h2>アカウント</h2>
+      <p class="muted">プレイヤーコード：<span id="acctCode"></span>（<span id="acctKind">ゲスト</span>）</p>
+      <div class="row">
+        <label>表示名 <input id="acctName" maxlength="16"></label>
+        <button id="acctNameBtn">名前を変更</button>
+      </div>
+      <p class="muted" id="acctMsg"></p>
+    </div>
     <p id="homeError" style="color:#ffb3b3"></p>
   </section>
 
@@ -173,6 +182,7 @@
       <p>部屋コード：<span class="big" id="lobbyCode"></span></p>
       <p class="muted">このコードを友達に伝えてください。ホストが「対局開始」を押すと始まります（空き席はCPU）。</p>
       <div id="lobbyMembers"></div>
+      <p class="muted" id="lobbyNote" style="display:none"></p>
       <div class="row"><button id="startBtn">対局開始</button></div>
       <p id="lobbyError" style="color:#ffb3b3"></p>
     </div>
@@ -265,18 +275,41 @@ async function api(path, body){
   if (!r.ok) throw new Error(data.error || 'エラーが発生しました');
   return data;
 }
+let nameDefaultedNote = false;
 $('createBtn').onclick = async () => {
   try {
     const data = await api('/api/create', { name: $('createName').value || 'プレイヤー', numPlayers: Number($('createPlayers').value), length: $('createLength').value });
-    code = data.code; playerId = data.playerId; enterLobby();
+    code = data.code; playerId = data.playerId; nameDefaultedNote = !!data.nameDefaulted; enterLobby();
   } catch(e){ $('homeError').textContent = e.message; }
 };
 $('joinBtn').onclick = async () => {
   try {
     const data = await api('/api/join', { name: $('joinName').value || 'プレイヤー', code: $('joinCode').value.trim() });
-    code = data.code; playerId = data.playerId; enterLobby();
+    code = data.code; playerId = data.playerId; nameDefaultedNote = !!data.nameDefaulted; enterLobby();
   } catch(e){ $('homeError').textContent = e.message; }
 };
+async function loadAccount(){
+  try {
+    const r = await fetch('/api/account/me');
+    if (!r.ok) { $('accountCard').style.display = 'none'; return; }
+    const d = await r.json();
+    $('acctCode').textContent = d.player_code;
+    $('acctKind').textContent = d.is_guest ? 'ゲスト' : (d.username || '');
+    $('acctName').value = d.name;
+    $('accountCard').style.display = '';
+  } catch(e) { $('accountCard').style.display = 'none'; }
+}
+$('acctNameBtn').onclick = async () => {
+  try {
+    const r = await fetch('/api/account/name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('acctName').value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || '変更できませんでした');
+    $('acctMsg').textContent = '名前を変更しました';
+    $('createName').value = d.name;
+    $('joinName').value = d.name;
+  } catch(e) { $('acctMsg').textContent = e.message; }
+};
+loadAccount();
 $('startBtn').onclick = async () => {
   try { await api('/api/start', { code, playerId }); poll(); }
   catch(e){ $('lobbyError').textContent = e.message; }
@@ -284,6 +317,13 @@ $('startBtn').onclick = async () => {
 function enterLobby(){
   $('homeView').style.display = 'none';
   $('lobbyView').style.display = '';
+  if (nameDefaultedNote) {
+    $('lobbyNote').textContent = 'その名前は使えないため、アカウントは仮の名前で作られました。次にホームを開いたとき、アカウント欄から変更できます。';
+    $('lobbyNote').style.display = '';
+    nameDefaultedNote = false;
+  } else {
+    $('lobbyNote').style.display = 'none';
+  }
   $('lobbyCode').textContent = code;
   $('roomInfo').textContent = '部屋：' + code;
   if (timer) clearInterval(timer);

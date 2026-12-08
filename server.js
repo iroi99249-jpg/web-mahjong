@@ -8,6 +8,10 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const net = require('net');
+// Account layer (PHASE 2.4-A). Requiring it performs no I/O; it stays
+// fully inert unless ACCOUNT_ENABLED=1 and the Turso env vars are set.
+const accountDb = require('./db');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -876,12 +880,161 @@ function readBody(req) {
     req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); } });
   });
 }
-function sendJSON(res, status, obj) {
+function sendJSON(res, status, obj, headers) {
   const body = JSON.stringify(obj);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, headers || {}));
   res.end(body);
 }
 function findRoom(reqBody) { return rooms.get((reqBody.code || '').toUpperCase()); }
+
+// --- Account integration (PHASE 2.4-A2) -----------------------------------
+// Identifiers: playerId is per-room and memory-only (issued at create /
+// join, gone on reload). accountId is the persistent account id in the
+// DB. They are NEVER the same value and are not interchangeable; a room
+// member may carry an accountId alongside its playerId (member.id).
+// The game never depends on the account system: every failure below
+// degrades to exactly the pre-A2 behavior (play without an account),
+// and an account that could not be stored is never reported as stored.
+const SESSION_COOKIE = 'nexus_session';
+const SESSION_COOKIE_MAX_AGE = 30 * 24 * 60 * 60; // 30 days, in seconds
+// Origins allowed to call the cookie-authenticated account APIs: the
+// production origin plus local development origins. Nothing else is
+// trusted; unlisted origins are rejected, never widened implicitly.
+const ACCOUNT_ORIGINS = ['https://web-mahjong.onrender.com'];
+
+function parseCookies(req) {
+  const out = {};
+  const header = req.headers && req.headers.cookie;
+  if (typeof header !== 'string') return out;
+  const text = header.slice(0, 4096); // bounded; hostile headers stay cheap
+  for (const part of text.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    let v = part.slice(idx + 1).trim();
+    if (!k || k in out) continue;
+    try { v = decodeURIComponent(v); } catch (e) { /* keep the raw value */ }
+    out[k] = v;
+  }
+  return out;
+}
+
+function sessionCookieHeader(token) {
+  return SESSION_COOKIE + '=' + token + '; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=' + SESSION_COOKIE_MAX_AGE;
+}
+
+function accountOriginAllowed(req) {
+  const o = req.headers && req.headers.origin;
+  if (typeof o !== 'string' || !o) return false;
+  if (ACCOUNT_ORIGINS.includes(o)) return true;
+  try {
+    const u = new URL(o);
+    return (u.hostname === 'localhost' || u.hostname === '127.0.0.1') && (u.protocol === 'http:' || u.protocol === 'https:');
+  } catch (e) {
+    return false;
+  }
+}
+
+// --- Guest issuance guard (PHASE 2.4-A2.3) --------------------------------
+// Caps NEW guest issuance so scripted minting cannot burn the Turso
+// free tier. Only issuance is gated: room create / join always proceed,
+// existing sessions are never consulted by the limiter, and /api/state
+// polling never touches it.
+//
+// Client IP: in production, requests reach this service through
+// Cloudflare (Render's edge), which sets CF-Connecting-IP itself and
+// rejects requests where a client supplies that header. That makes the
+// received value trustworthy FOR PUBLIC TRAFFIC. X-Forwarded-For is
+// never used: Render's edge only appends to it, so its entries are
+// client-forgeable. The socket peer is Render's proxy, not the client,
+// and is never treated as a personal IP. When no trustworthy IP can be
+// established (header missing or not a valid IP — including any path
+// that cannot be verified as Cloudflare-fronted), the request falls
+// back to one shared bucket instead of trusting anything else.
+//
+// All state is in-memory: it resets on restart / redeploy, is bounded
+// (see GUEST_ISSUE_MAX_KEYS), and uses no timers, no DB, no services.
+const GUEST_ISSUE_WINDOW_MS = timeoutFromEnv('GUEST_ISSUE_WINDOW_MS', 10 * 60 * 1000);
+const GUEST_ISSUE_PER_IP = timeoutFromEnv('GUEST_ISSUE_PER_IP', 10);
+const GUEST_ISSUE_GLOBAL = timeoutFromEnv('GUEST_ISSUE_GLOBAL', 50);
+const GUEST_ISSUE_MAX_KEYS = 1000;
+const GUEST_ISSUE_SWEEP_MS = 60000;
+const SHARED_IP_KEY = 'shared';
+const guestIssueByIp = new Map(); // key -> { count, windowStart }
+let guestIssueGlobal = { count: 0, windowStart: 0 }; // independent of the per-IP map
+let guestIssueLastSweep = 0;
+let guestIssueSkipped = 0; // aggregate only; IPs themselves are never logged
+
+function clientIpKey(req) {
+  const raw = req.headers && req.headers['cf-connecting-ip'];
+  if (typeof raw === 'string') {
+    const v = raw.trim();
+    if (v && net.isIP(v)) return v;
+  }
+  return SHARED_IP_KEY;
+}
+
+function guestIssueSweep(t) {
+  if (t - guestIssueLastSweep < GUEST_ISSUE_SWEEP_MS) return;
+  guestIssueLastSweep = t;
+  for (const [k, e] of guestIssueByIp) {
+    if (t - e.windowStart >= GUEST_ISSUE_WINDOW_MS) guestIssueByIp.delete(k);
+  }
+}
+
+// Synchronous check-and-count: Node runs this to completion without an
+// await in between, so concurrent requests cannot race the counters.
+function guestIssueAllowed(key) {
+  const t = Date.now();
+  guestIssueSweep(t);
+  if (t - guestIssueGlobal.windowStart >= GUEST_ISSUE_WINDOW_MS) guestIssueGlobal = { count: 0, windowStart: t };
+  if (guestIssueGlobal.count >= GUEST_ISSUE_GLOBAL) { guestIssueSkipped += 1; return false; }
+  let e = guestIssueByIp.get(key);
+  if (!e || t - e.windowStart >= GUEST_ISSUE_WINDOW_MS) {
+    if (!e && guestIssueByIp.size >= GUEST_ISSUE_MAX_KEYS) {
+      // Full: evict the entry with the oldest window.
+      let oldestKey;
+      let oldestStart = Infinity;
+      for (const [k, v] of guestIssueByIp) if (v.windowStart < oldestStart) { oldestStart = v.windowStart; oldestKey = k; }
+      if (oldestKey !== undefined) guestIssueByIp.delete(oldestKey);
+    }
+    e = { count: 0, windowStart: t };
+    guestIssueByIp.set(key, e);
+  }
+  if (e.count >= GUEST_ISSUE_PER_IP) { guestIssueSkipped += 1; return false; }
+  e.count += 1;
+  guestIssueGlobal.count += 1;
+  return true;
+}
+
+// Ensure the caller has an account: reuse a valid session, otherwise
+// issue a guest account and hand back the Set-Cookie value. Returns
+// { account, setCookie, nameDefaulted }; account is null whenever the
+// account system is disabled, down, throttled, or could not store the
+// guest. Never throws.
+async function ensureAccount(req, displayName) {
+  try {
+    const token = parseCookies(req)[SESSION_COOKIE];
+    if (token) {
+      const r = await accountDb.getAccountBySession(token);
+      if (r.ok) return { account: r.account, setCookie: null };
+      if (r.reason === 'unavailable' || r.reason === 'disabled') return { account: null, setCookie: null };
+      // invalid / expired: fall through and issue a fresh guest
+    }
+    // Issuance gate (A2.3): only when the account system is configured
+    // AND its boot state is healthy. While the DB is down or still
+    // booting, issuance is skipped WITHOUT consuming limiter budget,
+    // and play continues account-less exactly as before.
+    const st = accountDb.status();
+    if (!st.configured || st.mode !== 'ok') return { account: null, setCookie: null };
+    if (!guestIssueAllowed(clientIpKey(req))) return { account: null, setCookie: null };
+    const g = await accountDb.createGuestAccount(displayName);
+    if (g.ok) return { account: g.account, setCookie: sessionCookieHeader(g.token), nameDefaulted: g.nameDefaulted === true };
+    return { account: null, setCookie: null };
+  } catch (e) {
+    return { account: null, setCookie: null };
+  }
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
@@ -894,7 +1047,11 @@ const server = http.createServer(async (req, res) => {
       const numPlayers = b.numPlayers === 3 ? 3 : 4;
       const length = b.length === 'east-south' ? 'east-south' : 'east';
       const room = createRoom(String(b.name || 'プレイヤー').slice(0, 16), numPlayers, length);
-      return sendJSON(res, 200, { code: room.code, playerId: room.members[0].id });
+      const acc = await ensureAccount(req, room.members[0].name);
+      if (acc.account) room.members[0].accountId = acc.account.id;
+      const createdBody = { code: room.code, playerId: room.members[0].id };
+      if (acc.nameDefaulted) createdBody.nameDefaulted = true;
+      return sendJSON(res, 200, createdBody, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
     }
     if (url.pathname === '/api/join' && req.method === 'POST') {
       const b = await readBody(req);
@@ -903,8 +1060,12 @@ const server = http.createServer(async (req, res) => {
       if (room.phase !== 'lobby') return sendJSON(res, 400, { error: 'すでに対局が始まっています' });
       if (room.members.length >= room.numPlayers) return sendJSON(res, 400, { error: '満員です' });
       const p = newPlayer(String(b.name || 'プレイヤー').slice(0, 16), false);
+      const acc = await ensureAccount(req, p.name);
+      if (acc.account) p.accountId = acc.account.id;
       room.members.push(p);
-      return sendJSON(res, 200, { code: room.code, playerId: p.id });
+      const joinedBody = { code: room.code, playerId: p.id };
+      if (acc.nameDefaulted) joinedBody.nameDefaulted = true;
+      return sendJSON(res, 200, joinedBody, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
     }
     if (url.pathname === '/api/start' && req.method === 'POST') {
       const b = await readBody(req);
@@ -965,6 +1126,41 @@ const server = http.createServer(async (req, res) => {
       }
       return sendJSON(res, 200, out);
     }
+    if (url.pathname === '/api/account/me' && req.method === 'GET') {
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const r = await accountDb.getAccountBySession(token);
+      if (r.ok) {
+        // Only public profile fields. Never the token, its hash, the
+        // password hash, or any internal DB detail.
+        return sendJSON(res, 200, { player_code: r.account.playerCode, name: r.account.name, is_guest: r.account.isGuest, username: r.account.username });
+      }
+      if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+    }
+    if (url.pathname === '/api/account/name' && req.method === 'POST') {
+      // Cookie-authenticated mutation: strict Origin check first.
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const b = await readBody(req);
+      const v = accountDb.validatePlayerName(b.name);
+      if (!v.ok) return sendJSON(res, 400, { error: '名前が不正です', code: 'invalid-name', detail: v.code });
+      const u = await accountDb.updateAccountName(auth.account.id, v.name);
+      if (!u.ok) {
+        if (u.reason === 'invalid-name') return sendJSON(res, 400, { error: '名前が不正です', code: 'invalid-name', detail: u.detail });
+        if (u.reason === 'not-found') return sendJSON(res, 404, { error: 'アカウントが見つかりません', code: 'not-found' });
+        return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      }
+      // Reflect the new name in rooms this account is currently in.
+      for (const room of rooms.values()) for (const m of room.members) if (m.accountId === auth.account.id) m.name = u.name;
+      return sendJSON(res, 200, { ok: true, name: u.name });
+    }
     if (url.pathname === '/api/state' && req.method === 'GET') {
       const room = rooms.get((url.searchParams.get('code') || '').toUpperCase());
       if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
@@ -1000,7 +1196,7 @@ if (require.main === module) {
   // env vars. init() is async, never rejects, and performs no I/O at all
   // unless explicitly enabled — game serving does not depend on it.
   try {
-    require('./db').init().catch(() => {});
+    accountDb.init().catch(() => {});
   } catch (e) {
     console.log('account system: unavailable (init)');
   }
