@@ -414,14 +414,19 @@
 @media(prefers-reduced-motion:reduce){.nexusVfxTestPanel *{animation:none!important;transition:none!important}}
 </style>
 <style>
-/* Dragon-specific hierarchy: title stays above the creature instead of covering its face. */
+/* NEXUS SLASH hierarchy: a centered title, with Canvas owning the strike flash. */
 #winOverlay[data-fx="ron_dragon"] .woTitle{
-  position:absolute;left:0;right:0;top:-225px;
-  font-size:clamp(34px,8vw,48px);line-height:1.05;
-  text-shadow:0 2px 8px rgba(0,0,0,.95),0 0 16px rgba(255,170,70,.38);
+  position:relative;inset:auto;top:auto;left:auto;right:auto;
+  margin:0 auto 14px;
+  font-size:clamp(42px,11vw,66px);
+  line-height:1.04;letter-spacing:.13em;
+  color:#fff1c4;
+  text-shadow:0 0 16px rgba(255,235,180,.86),0 3px 12px rgba(0,0,0,.88);
 }
+#winOverlay[data-fx="ron_dragon"] .woDeco,
+#winOverlay[data-fx="ron_dragon"] .woFlash{display:none!important}
 #winOverlay[data-fx="ron_dragon"] .nexusVfxTestHint{
-  position:relative;margin-top:175px;text-shadow:0 2px 6px #000;
+  position:relative;margin-top:12px;text-shadow:0 2px 6px #000;
 }
 </style>
 </head>
@@ -1548,14 +1553,14 @@ function showWinOverlay(g){
   const handTiles = (r.hand || []).map(t => tileHTML(t, false, r.winTile && t.id === r.winTile.id ? 'winTile' : '')).join('');
   const melds = winner.melds.map(m => `<span class="meld">${m.tiles.map(t => tileHTML(t)).join('')}</span>`).join('');
   const palette = fxv ? fxv.colors : ['#ffd94d', '#55D6F5', '#ffffff'];
-  const pCount = r.fx === 'ron_lightning' ? 0 : (fxv ? 44 : 26);
+  const pCount = (r.fx === 'ron_lightning' || r.fx === 'ron_dragon') ? 0 : (fxv ? 44 : 26);
   const particles = Array.from({ length: pCount }, (_, i) => {
     const a = (Math.PI * 2 * i) / pCount + Math.random() * 0.4, d = (fxv ? 110 : 90) + Math.random() * (fxv ? 170 : 130);
     const col = palette[i % palette.length];
     return `<span class="woParticle${fxv ? ' ' + fxv.shape : ''}" style="--dx:${(Math.cos(a) * d).toFixed(0)}px; --dy:${(Math.sin(a) * d).toFixed(0)}px; --dur:${(0.9 + Math.random() * 0.7).toFixed(2)}s; background:${col}"></span>`;
   }).join('');
   $('winOverlay').dataset.fx = fxv ? r.fx : '';
-  $('woCard').innerHTML = `<div class="woFlash"></div>${fxv ? `<div class="woStage">${FX_STAGE[r.fx] || ''}</div>` : ''}<div class="woFx">${particles}</div>${fxv ? '<div class="woDeco"></div>' : ''}<div class="woTitle ${isRon ? '' : 'tsumo'}">${isRon ? 'RON!' : 'TSUMO!'}</div><div class="woWinner woFade" id="woStage1">${winner.wind} ${escapeHtml(winner.name)}</div><div class="woHand woFade" id="woStage2">${handTiles}${melds}</div><div class="woYaku">${(r.han || []).map((h, i) => `<div class="yk" id="yk${i}">${escapeHtml(h.name)}${r.yakuman ? '' : ` <b>${h.han}翻</b>`}</div>`).join('')}</div><div class="woScoreLine woFade" id="woStage3">${r.yakuman ? `${r.yakuman === 1 ? '役満' : r.yakuman === 2 ? 'ダブル役満' : `役満×${r.yakuman}`} ` : `${r.hanTotal}翻${r.fu}符 `}${escapeHtml(String(r.points))}点</div><div class="woPoints woFade" id="woPoints">+0点</div><div class="woHint">タップでスキップ</div>`;
+  $('woCard').innerHTML = `<div class="woFlash"></div>${fxv ? `<div class="woStage">${FX_STAGE[r.fx] || ''}</div>` : ''}<div class="woFx">${particles}</div>${fxv && r.fx !== 'ron_dragon' ? '<div class="woDeco"></div>' : ''}<div class="woTitle ${isRon ? '' : 'tsumo'}">${isRon ? 'RON!' : 'TSUMO!'}</div><div class="woWinner woFade" id="woStage1">${winner.wind} ${escapeHtml(winner.name)}</div><div class="woHand woFade" id="woStage2">${handTiles}${melds}</div><div class="woYaku">${(r.han || []).map((h, i) => `<div class="yk" id="yk${i}">${escapeHtml(h.name)}${r.yakuman ? '' : ` <b>${h.han}翻</b>`}</div>`).join('')}</div><div class="woScoreLine woFade" id="woStage3">${r.yakuman ? `${r.yakuman === 1 ? '役満' : r.yakuman === 2 ? 'ダブル役満' : `役満×${r.yakuman}`} ` : `${r.hanTotal}翻${r.fu}符 `}${escapeHtml(String(r.points))}点</div><div class="woPoints woFade" id="woPoints">+0点</div><div class="woHint">タップでスキップ</div>`;
   $('winOverlay').classList.remove('woHidden');
   playThump();
   const timers = [];
