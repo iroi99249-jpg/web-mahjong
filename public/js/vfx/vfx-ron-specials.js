@@ -71,15 +71,6 @@
   function refreshHandTarget(s) {
     if(s.handEl)s.handTarget=measureHandTarget(s.overlay,s.handEl);
   }
-  function revealHand(s) {
-    if(!s||s.handRevealDone)return;
-    s.handRevealDone=true;
-    if(s.handEl){
-      s.handEl.classList.remove('nexusHandObscured');
-      s.handEl.classList.add('nexusHandRevealed');
-    }
-  }
-
   function draw(s,t) {
     const {ctx:c,w,h,id,random:r}=s, p=palette(id), cx=w*.5, cy=h*.53;
     c.clearRect(0,0,w,h); c.save(); c.globalCompositeOperation='lighter';
@@ -292,9 +283,11 @@
     const body=document.body,overlay=document.getElementById('winOverlay');
     if(body){body.classList.remove('nexusSlashHit');void body.offsetWidth;body.classList.add('nexusSlashHit');}
     if(overlay){overlay.classList.remove('nexusSlashImpact');void overlay.offsetWidth;overlay.classList.add('nexusSlashImpact');}
+    if(s.handEl){s.handEl.classList.remove('nexusHandHit');void s.handEl.offsetWidth;s.handEl.classList.add('nexusHandHit');}
     s.shakeTimer=setTimeout(()=>{
       if(body)body.classList.remove('nexusSlashHit');
       if(overlay)overlay.classList.remove('nexusSlashImpact');
+      if(s.handEl)s.handEl.classList.remove('nexusHandHit');
       s.shakeTimer=0;
     },300);
   }
@@ -304,7 +297,6 @@
     if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
     const elapsed=now-s.startedAt;
     if(s.id==='ron_dragon'&&elapsed>=430)triggerImpactShake(s);
-    if(s.id==='ron_dragon'&&elapsed>=850)revealHand(s);
     draw(s,elapsed);s.frames++;
     if(now-s.fpsAt>=1200){const fps=s.frames*1000/(now-s.fpsAt);s.lowPower=fps<48;s.frames=0;s.fpsAt=now;}
     if(elapsed>=DURATION){stop();return;}
