@@ -61,11 +61,11 @@
 
       const bodyPath=()=>{
         c.beginPath();
+        // One long S-curve instead of a closed coil: tail -> back -> neck.
         c.moveTo(-.43,.29);
-        c.bezierCurveTo(-.31,.13,-.40,-.17,-.20,-.28);
-        c.bezierCurveTo(-.035,-.38,.20,-.29,.145,-.115);
-        c.bezierCurveTo(.112,-.025,-.045,.015,-.065,-.105);
-        c.bezierCurveTo(-.082,-.205,.075,-.265,.205,-.205);
+        c.bezierCurveTo(-.27,.20,-.40,-.10,-.22,-.23);
+        c.bezierCurveTo(-.10,-.33,.055,-.23,.015,-.105);
+        c.bezierCurveTo(-.015,-.015,.105,-.055,.205,-.205);
       };
       // Tail-to-neck body, with a hot inner highlight and warm gold rim.
       bodyPath();c.strokeStyle='#8c241d';c.globalAlpha=fade*.72;c.lineWidth=.125;c.shadowColor=p[0];c.shadowBlur=12;c.stroke();
@@ -73,11 +73,26 @@
       bodyPath();c.strokeStyle='#ffc36a';c.globalAlpha=fade*.72;c.lineWidth=.018;c.shadowBlur=5;c.stroke();
 
       // Distinct triangular dorsal spines along the outer curve.
-      const spines=[[-.35,.12],[-.34,-.015],[-.285,-.15],[-.19,-.255],[-.075,-.31],[.045,-.30],[.12,-.245]];
+      const spines=[[-.36,.18],[-.34,.015],[-.29,-.14],[-.20,-.25],[-.095,-.285],[.005,-.22],[.11,-.12]];
       c.globalAlpha=fade*.95;c.fillStyle='#ffb34f';c.strokeStyle='#7d281e';c.lineWidth=.009;
       for(let i=0;i<spines.length;i++){
         const [x,y]=spines[i],sz=.035+(i%2)*.008;
         c.beginPath();c.moveTo(x-.022,y+.025);c.quadraticCurveTo(x-.01,y-sz*.45,x+.006,y-sz*1.55);c.quadraticCurveTo(x+.025,y-sz*.45,x+.035,y+.018);c.closePath();c.fill();c.stroke();
+      }
+
+      // Four small clawed legs break the silhouette into a recognizable dragon body.
+      const legs=[
+        [-.315,.105,-.385,.205,-.36,.255],
+        [-.245,-.185,-.31,-.095,-.285,-.035],
+        [-.085,-.245,-.12,-.135,-.075,-.075],
+        [.055,-.155,.12,-.075,.17,-.065]
+      ];
+      c.lineCap='round';c.lineJoin='round';
+      for(const [x,y,kx,ky,px,py] of legs){
+        c.globalAlpha=fade*.92;c.strokeStyle='#9b2c22';c.lineWidth=.052;c.shadowBlur=0;
+        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(kx,ky,px,py);c.stroke();
+        c.strokeStyle='#f35a35';c.lineWidth=.032;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(kx,ky,px,py);c.stroke();
+        c.strokeStyle='#ffd17a';c.lineWidth=.008;c.beginPath();c.moveTo(px,py);c.lineTo(px-.018,py+.025);c.moveTo(px,py);c.lineTo(px+.006,py+.03);c.stroke();
       }
 
       // Forked tail tip.
@@ -124,13 +139,13 @@
       c.fillStyle='#ff9a42';c.beginPath();c.moveTo(-.055,-.12);c.lineTo(-.16,-.20);c.lineTo(-.12,-.095);c.lineTo(-.19,-.06);c.lineTo(-.07,-.045);c.closePath();c.fill();
       c.restore();
 
-      // Scale glints on the visible body.
+      // Scale glints along the open S-shaped body.
       c.globalAlpha=fade*.62;c.strokeStyle='#ffd17a';c.lineWidth=.006;
       for(let i=0;i<9;i++){
-        const x=-.29+i*.045,y=-.12+Math.sin(i*.48)*.11;
+        const x=-.34+i*.052,y=.12-i*.043+Math.sin(i*.7)*.045;
         c.beginPath();c.arc(x,y,.023,.15,Math.PI*.92);c.stroke();
       }
-      // Floating embers follow the dragon's coil.
+      // Floating embers frame the dragon without forming another ring.
       c.globalAlpha=fade*.58;
       for(let i=0;i<12;i++){
         const a=i*2.399+t*.00035,rr=.22+(i%5)*.035;
