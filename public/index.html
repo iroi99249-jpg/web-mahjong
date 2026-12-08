@@ -100,6 +100,15 @@
   @keyframes celebrate { 0% { transform:scale(.92); opacity:.3; } 55% { transform:scale(1.03); } 100% { transform:scale(1); opacity:1; } }
   #resultBox.celebrate { animation:celebrate .6s ease; }
   .endActions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  /* ---- メニュー画面 ---- */
+  .menuLogo { text-align:center; font-size:32px; font-weight:bold; letter-spacing:3px; margin:26px 0 18px; color:#dfe9ec; }
+  .menuLogo .accent { color:#55D6F5; }
+  .menuList { margin:14px 0; }
+  .menuBtn { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; min-height:56px; padding:12px 16px; font-size:18px; margin-bottom:10px; text-align:left; }
+  .menuSub { font-size:13px; font-weight:normal; opacity:.8; }
+  .backBtn { min-height:44px; margin-bottom:10px; }
+  #panelHelp h3 { color:#d7f3fb; margin:16px 0 6px; }
+  #panelHelp ul { margin:6px 0; padding-left:20px; line-height:1.7; }
   .endBtn { min-height:44px; padding:10px 14px; flex:1 1 130px; }
   .endBtn.sub { background:#2b4a3e; color:#cfe6da; border:1px solid rgba(85,214,245,.45); }
   #resultBox .big { color:#ffe9a8; text-shadow:0 0 14px rgba(255,200,60,.35); }
@@ -164,6 +173,23 @@
 <main>
   <!-- ホーム -->
   <section id="homeView">
+    <p id="homeError" style="color:#ffb3b3"></p>
+    <div id="panelMenu">
+      <div class="menuLogo">NEXUS <span class="accent">MAHJONG</span></div>
+      <div class="card" id="menuProfile" style="display:none">
+        <div id="menuProfileMain"></div>
+        <div class="muted" id="menuProfileFx"></div>
+      </div>
+      <div class="menuList">
+        <button class="menuBtn" onclick="showHomePanel('create')">部屋を作る<span class="menuSub">部屋を作成して友達を招待</span></button>
+        <button class="menuBtn" onclick="showHomePanel('join')">部屋に入る<span class="menuSub">部屋コードで参加する</span></button>
+        <button class="menuBtn" onclick="showHomePanel('account')">アカウント・演出<span class="menuSub">名前変更と特別演出の管理</span></button>
+        <button class="menuBtn" onclick="showHomePanel('help')">遊び方<span class="menuSub">ルールと役の一覧</span></button>
+      </div>
+      <p class="muted" style="text-align:center">NEXUS MAHJONG</p>
+    </div>
+    <div id="panelCreate" style="display:none">
+      <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
     <div class="card">
       <h2>部屋を作る</h2>
       <div class="row"><label>名前 <input id="createName" placeholder="あなたの名前"></label></div>
@@ -177,6 +203,9 @@
         <button id="createBtn">部屋を作る</button>
       </div>
     </div>
+    </div>
+    <div id="panelJoin" style="display:none">
+      <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
     <div class="card">
       <h2>部屋に入る</h2>
       <div class="row">
@@ -186,6 +215,9 @@
       </div>
       <p class="muted">友達から教えてもらった部屋コードを入力してください。空き席はCPUが埋めます。</p>
     </div>
+    </div>
+    <div id="panelAccount" style="display:none">
+      <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
     <div class="card" id="accountCard" style="display:none">
       <h2>アカウント</h2>
       <p class="muted">プレイヤーコード：<span id="acctCode"></span>（<span id="acctKind">ゲスト</span>）</p>
@@ -204,7 +236,44 @@
         <div id="perkCollection"></div>
       </div>
     </div>
-    <p id="homeError" style="color:#ffb3b3"></p>
+    <div class="card" id="acctUnavailable" style="display:none">
+      <h2>アカウント</h2>
+      <p class="muted">アカウント情報がありません。部屋を作成するか参加すると自動で作成されます。</p>
+    </div>
+    </div>
+    <div id="panelHelp" style="display:none">
+      <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
+      <div class="card">
+        <h2>遊び方</h2>
+        <h3>基本ルール</h3>
+        <ul>
+          <li>3人麻雀（三麻）と4人麻雀が選べます。長さは東風戦／東南戦です</li>
+          <li>部屋を作った人がホストになり、6文字の部屋コードを友達に伝えて集まります</li>
+          <li>空き席はCPUが埋めるので、人数がそろわなくても始められます</li>
+          <li>三麻では萬子の一と九だけを使い、チーはできません</li>
+          <li>ドラ・赤5・裏ドラあり。リーチ棒は1,000点です</li>
+        </ul>
+        <h3>操作</h3>
+        <ul>
+          <li>自分の番では、手牌をタップするとその牌を切ります</li>
+          <li>他家が切った牌で鳴ける／ロンできる場合は、確認ボタンが表示されます（制限時間を過ぎると自動で見送ります）</li>
+          <li>リーチは「リーチ」ボタンを押してから、切る牌を選んでください</li>
+          <li>画面右上のボタンで効果音のオン／オフを切り替えられます</li>
+        </ul>
+        <h3>役の一覧（対応している役）</h3>
+        <p>立直、一発、門前清自摸和、平和、断么九、一盃口、二盃口、役牌（自風・場風・三元牌）、七対子、対々和、三色同順、三色同刻、一気通貫、混全帯么九、純全帯么九、混一色、清一色、国士無双、ドラ・赤ドラ・裏ドラ</p>
+        <h3>特別演出について</h3>
+        <ul>
+          <li>「アカウント・演出」で特別コードを入力すると、ロン／ツモの特別演出を解放できます</li>
+          <li>解放した演出は装備でき、和了した人が装備している演出が対局の全員に表示されます</li>
+        </ul>
+        <h3>注記</h3>
+        <ul>
+          <li>符計算は簡略化しています（原則30符、七対子は25符）</li>
+          <li>一部の役（三暗刻・小三元・大三元など）と役満には対応していません</li>
+        </ul>
+      </div>
+    </div>
   </section>
 
   <!-- ロビー -->
@@ -325,10 +394,20 @@ $('joinBtn').onclick = async () => {
   } catch(e){ $('homeError').textContent = e.message; }
 };
 let acctPerks = null; // { catalog, perks, equipped } from /api/account/me (A5)
+let homePanel = 'menu';
+function showHomePanel(name){
+  homePanel = name;
+  const target = 'panel' + name[0].toUpperCase() + name.slice(1);
+  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp']) {
+    $(p).style.display = p === target ? '' : 'none';
+  }
+  if (name === 'account') loadAccount();
+  window.scrollTo(0, 0);
+}
 async function loadAccount(){
   try {
     const r = await fetch('/api/account/me');
-    if (!r.ok) { $('accountCard').style.display = 'none'; acctPerks = null; return; }
+    if (!r.ok) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('menuProfile').style.display = 'none'; acctPerks = null; return; }
     const d = await r.json();
     $('acctCode').textContent = d.player_code;
     $('acctKind').textContent = d.is_guest ? 'ゲスト' : (d.username || '');
@@ -336,7 +415,12 @@ async function loadAccount(){
     acctPerks = { catalog: d.catalog || [], perks: d.perks || [], equipped: d.equipped || { ron: null, tsumo: null } };
     renderPerks();
     $('accountCard').style.display = '';
-  } catch(e) { $('accountCard').style.display = 'none'; acctPerks = null; }
+    $('acctUnavailable').style.display = 'none';
+    const fxName = id => id ? ((acctPerks.catalog.find(p => p.id === id) || {}).name || '通常演出') : '通常演出';
+    $('menuProfileMain').textContent = `${d.name}（${d.player_code}）`;
+    $('menuProfileFx').textContent = `ロン演出：${fxName(acctPerks.equipped.ron)}／ツモ演出：${fxName(acctPerks.equipped.tsumo)}`;
+    $('menuProfile').style.display = '';
+  } catch(e) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('menuProfile').style.display = 'none'; acctPerks = null; }
 }
 function perkRowHtml(slot, id, name, state) {
   const right = state === 'equipped' ? '<span class="pstate muted">装備中</span>'
@@ -450,6 +534,7 @@ async function goHome(){
   $('gameView').style.display = 'none';
   $('lobbyView').style.display = 'none';
   $('homeView').style.display = '';
+  showHomePanel('menu');
   $('roomInfo').textContent = '';
   loadAccount();
   if (c && p) { try { await api('/api/leave', { code: c, playerId: p }); } catch(e) { /* already left or room gone */ } }
