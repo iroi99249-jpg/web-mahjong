@@ -99,6 +99,9 @@
   @keyframes popIn { 0% { transform:scale(.55) translateY(-4px); } 60% { transform:scale(1.14); } 100% { transform:scale(1); } }
   @keyframes celebrate { 0% { transform:scale(.92); opacity:.3; } 55% { transform:scale(1.03); } 100% { transform:scale(1); opacity:1; } }
   #resultBox.celebrate { animation:celebrate .6s ease; }
+  .endActions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .endBtn { min-height:44px; padding:10px 14px; flex:1 1 130px; }
+  .endBtn.sub { background:#2b4a3e; color:#cfe6da; border:1px solid rgba(85,214,245,.45); }
   #resultBox .big { color:#ffe9a8; text-shadow:0 0 14px rgba(255,200,60,.35); }
   /* ---- 和了演出オーバーレイ（PHASE 2.3-G） ---- */
   #winOverlay { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(2,10,6,.8); padding:18px; box-sizing:border-box; }
@@ -247,6 +250,10 @@
 <script>
 const $ = id => document.getElementById(id);
 let code = null, playerId = null, state = null, riichiArmed = false, timer = null;
+// View generation: bumped on every room/view transition. Polls capture
+// it when sent and discard responses that arrive after it changed, so
+// a delayed response can never resurrect a previous room's screen.
+let viewGen = 0;
 
 const TILE_NAMES = [];
 for (let i=1;i<=9;i++) TILE_NAMES.push(i+'萬');
@@ -301,7 +308,7 @@ async function api(path, body){
   const opt = body ? { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) } : {};
   const r = await fetch(path, opt);
   const data = await r.json().catch(()=>({}));
-  if (!r.ok) throw new Error(data.error || 'エラーが発生しました');
+  if (!r.ok) { const err = new Error(data.error || 'エラーが発生しました'); err.status = r.status; throw err; }
   return data;
 }
 let nameDefaultedNote = false;
@@ -396,6 +403,7 @@ $('startBtn').onclick = async () => {
   catch(e){ $('lobbyError').textContent = e.message; }
 };
 function enterLobby(){
+  viewGen++;
   $('homeView').style.display = 'none';
   $('lobbyView').style.display = '';
   if (nameDefaultedNote) {
@@ -413,10 +421,41 @@ function enterLobby(){
 }
 async function poll(){
   if (!code) return;
+  const gen = viewGen, c = code, p = playerId;
   try {
-    state = await api(`/api/state?code=${encodeURIComponent(code)}&playerId=${encodeURIComponent(playerId)}`);
+    const s = await api(`/api/state?code=${encodeURIComponent(c)}&playerId=${encodeURIComponent(p)}`);
+    if (gen !== viewGen) return; // stale response from a previous view/room
+    state = s;
     render();
-  } catch(e) { /* 一時的な失敗は無視 */ }
+  } catch(e) {
+    if (gen !== viewGen) return;
+    // A 404 (room gone) or 403 (no longer a member) is terminal, not
+    // a transient network failure: stop polling and go home.
+    if (e && (e.status === 404 || e.status === 403)) goHome();
+    /* 一時的な失敗は無視 */
+  }
+}
+// Return home: the view switches IMMEDIATELY (generation bumped,
+// polling stopped, room identity dropped); the leave request is sent
+// afterwards with the captured identity and its result is not awaited
+// for the UI. Leaving is only possible outside a running game.
+async function goHome(){
+  const c = code, p = playerId;
+  viewGen++;
+  if (timer) { clearInterval(timer); timer = null; }
+  code = null; playerId = null; state = null;
+  closeWinOverlay();
+  lastResultKey = ''; lastEndKey = '';
+  $('gameView').style.display = 'none';
+  $('lobbyView').style.display = 'none';
+  $('homeView').style.display = '';
+  $('roomInfo').textContent = '';
+  loadAccount();
+  if (c && p) { try { await api('/api/leave', { code: c, playerId: p }); } catch(e) { /* already left or room gone */ } }
+}
+async function rematch(){
+  try { await api('/api/rematch', { code, playerId }); } catch(e) { /* next poll shows the current state */ }
+  poll();
 }
 let logOpen = false;
 // PHASE 2.4: 効果音（Web Audioで生成、ファイル不要）
@@ -535,6 +574,7 @@ function toggleSound(){
 if (document.addEventListener) document.addEventListener('pointerdown', () => ensureAudio());
 // 演出用の前回状態
 let prevSnap = null, prevDiscCounts = null, lastResultKey = '';
+let lastEndKey = ''; // finished-screen HTML cache (avoid rebuilding buttons every poll)
 let prevRiichiSeats = new Set();
 let woState = null;
 function toggleLog(){
@@ -556,6 +596,14 @@ function render(){
   $('lobbyView').style.display = 'none';
   $('gameView').style.display = '';
   const g = state.game;
+  // Rematch transition (finished -> playing): reset the win-effect
+  // and result de-duplication state so the new game's first result
+  // and RON/TSUMO effect display normally.
+  if (prevSnap && prevSnap.phase === 'finished' && g.phase !== 'finished'){
+    lastResultKey = '';
+    lastEndKey = '';
+    closeWinOverlay();
+  }
   // PHASE 2.4: 状態差分で効果音
   if (prevSnap && prevSnap.phase === 'playing' && g.phase === 'playing'){
     const totalDisc = g.players.reduce((a, p) => a + p.discards.length, 0);
@@ -584,7 +632,18 @@ function render(){
     }
   } else if (g.phase === 'finished'){
     const order = g.scores.map((s,i)=>[s, state.game.players[i].name]).sort((a,b)=>b[0]-a[0]);
-    $('resultBox').innerHTML = `<div class="big">対局終了</div>` + order.map((o,i)=>`<div>${i+1}位：${escapeHtml(o[1])} ${o[0]}点</div>`).join('');
+    const endKey = g.scores.join(',') + '|' + (state.isHost ? 'H' : 'G');
+    if (endKey !== lastEndKey){
+      lastEndKey = endKey;
+      let html = `<div class="big">対局終了</div>` + order.map((o,i)=>`<div>${i+1}位：${escapeHtml(o[1])} ${o[0]}点</div>`).join('');
+      html += '<div class="endActions">';
+      if (state.isHost) html += '<button class="endBtn" onclick="rematch()">もう一度対局</button>';
+      html += '<button class="endBtn sub" onclick="goHome()">ホームへ戻る</button>';
+      html += '<button class="endBtn sub" onclick="toggleLog()">進行ログを見る</button>';
+      html += '</div>';
+      if (!state.isHost) html += '<p class="muted">再戦はホストが開始します。始まると自動で対局に戻ります</p>';
+      $('resultBox').innerHTML = html;
+    }
   } else $('resultBox').innerHTML = '';
   // アクションバー（自分の番）
   const bar = [];

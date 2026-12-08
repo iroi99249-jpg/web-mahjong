@@ -855,6 +855,7 @@ function publicState(room, playerId) {
   const base = {
     code: room.code, phase: room.phase, numPlayers: room.numPlayers, length: room.length,
     members: room.members.map(m => ({ name: m.name, isHost: m === room.members[0] })),
+    isHost: room.members.length > 0 && room.members[0].id === playerId,
     mySeat,
   };
   if (!g) return base;
@@ -1140,6 +1141,35 @@ const server = http.createServer(async (req, res) => {
       nextHand(room);
       return sendJSON(res, 200, { ok: true });
     }
+    // Rematch: host only, finished games only. startGame builds a
+    // completely fresh game from the CURRENT members (players who
+    // left are excluded; empty seats are CPU-filled by startGame).
+    // All checks and the mutation run in one synchronous block.
+    if (url.pathname === '/api/rematch' && req.method === 'POST') {
+      const b = await readBody(req);
+      const room = findRoom(b);
+      if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      if (!room.members.length || room.members[0].id !== b.playerId) return sendJSON(res, 403, { error: 'ホストだけが再戦できます' });
+      if (room.phase !== 'finished') return sendJSON(res, 400, { error: '対局が終了していません' });
+      startGame(room);
+      return sendJSON(res, 200, { ok: true });
+    }
+    // Leave: allowed in the lobby and after the game has finished,
+    // never while playing. The host is always members[0], so removing
+    // the host automatically passes the role to the earliest-joined
+    // remaining member. An emptied room is deleted. Accounts,
+    // sessions and equipment (db.js) are never touched here.
+    if (url.pathname === '/api/leave' && req.method === 'POST') {
+      const b = await readBody(req);
+      const room = findRoom(b);
+      if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      const idx = room.members.findIndex(m => m.id === b.playerId);
+      if (idx === -1) return sendJSON(res, 404, { error: 'メンバーが見つかりません' });
+      if (room.phase === 'playing') return sendJSON(res, 400, { error: '対局中は退出できません' });
+      room.members.splice(idx, 1);
+      if (!room.members.length) rooms.delete(room.code);
+      return sendJSON(res, 200, { ok: true });
+    }
     if (url.pathname === '/api/action' && req.method === 'POST') {
       const b = await readBody(req);
       const room = findRoom(b);
@@ -1281,7 +1311,12 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/state' && req.method === 'GET') {
       const room = rooms.get((url.searchParams.get('code') || '').toUpperCase());
       if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
-      return sendJSON(res, 200, publicState(room, url.searchParams.get('playerId') || ''));
+      const pid = url.searchParams.get('playerId') || '';
+      // Only current members may read state. Members are the humans in
+      // the room; CPU seats are server-driven and never poll, so this
+      // check cannot reject a legitimate client.
+      if (!room.members.some(m => m.id === pid)) return sendJSON(res, 403, { error: 'この部屋のメンバーではありません' });
+      return sendJSON(res, 200, publicState(room, pid));
     }
     // static files
     let filePath = url.pathname === '/' ? '/index.html' : url.pathname;
