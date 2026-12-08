@@ -404,6 +404,7 @@ $('startBtn').onclick = async () => {
 };
 function enterLobby(){
   viewGen++;
+  woShownKey = '';
   $('homeView').style.display = 'none';
   $('lobbyView').style.display = '';
   if (nameDefaultedNote) {
@@ -444,8 +445,8 @@ async function goHome(){
   viewGen++;
   if (timer) { clearInterval(timer); timer = null; }
   code = null; playerId = null; state = null;
-  closeWinOverlay();
-  lastResultKey = ''; lastEndKey = '';
+  closeWinOverlay(true);
+  lastResultKey = ''; lastEndKey = ''; woShownKey = '';
   $('gameView').style.display = 'none';
   $('lobbyView').style.display = 'none';
   $('homeView').style.display = '';
@@ -525,7 +526,7 @@ function showWinOverlay(g){
   const r = g.result; if (!r || r.winner == null) return;
   const key = (r.message || '') + '|' + g.scores.join(',');
   if (woState && woState.key === key) return;
-  closeWinOverlay();
+  closeWinOverlay(true);
   const winner = g.players[r.winner];
   const delta = (prevSnap && prevSnap.scores) ? g.scores[r.winner] - prevSnap.scores[r.winner] : (r.total || 0);
   const isRon = r.type === 'ron';
@@ -548,11 +549,11 @@ function showWinOverlay(g){
   const yakuEnd = 850 + (r.han || []).length * 150 + 100;
   timers.push(setTimeout(() => { const a = $('woStage3'); if (a) a.classList.add('in'); const b = $('woPoints'); if (b) b.classList.add('in'); startCountUp(delta); }, yakuEnd));
   timers.push(setTimeout(() => closeWinOverlay(), 4500));
-  woState = { key, timers, raf: 0, done: false, delta, yakuCount: (r.han || []).length };
+  woState = { key, timers, raf: 0, done: false, delta, yakuCount: (r.han || []).length, since: Date.now(), deferTimer: 0 };
 }
 function skipWinOverlay(){
   if (!woState) return;
-  if (woState.done) { closeWinOverlay(); return; }
+  if (woState.done) { closeWinOverlay(true); return; }
   woState.timers.forEach(clearTimeout);
   woState.timers = [setTimeout(() => closeWinOverlay(), 4500)];
   if (woState.raf) cancelAnimationFrame(woState.raf);
@@ -561,8 +562,20 @@ function skipWinOverlay(){
   const pw = $('woPoints'); if (pw) pw.textContent = '+' + woState.delta.toLocaleString() + '点';
   woState.done = true;
 }
-function closeWinOverlay(){
-  if (woState) { woState.timers.forEach(clearTimeout); if (woState.raf) cancelAnimationFrame(woState.raf); woState = null; }
+function closeWinOverlay(force){
+  // A5-FX: a non-forced close (phase moved on) is deferred until the
+  // overlay has been visible for at least WO_MIN_MS, so a fast
+  // /api/next from another player cannot cut the effect short.
+  // Forced closes (tap to skip, replacement, leaving, rematch) are
+  // immediate.
+  if (woState && !force) {
+    const elapsed = Date.now() - (woState.since || 0);
+    if (elapsed < WO_MIN_MS) {
+      if (!woState.deferTimer) woState.deferTimer = setTimeout(() => closeWinOverlay(true), WO_MIN_MS - elapsed);
+      return;
+    }
+  }
+  if (woState) { woState.timers.forEach(clearTimeout); if (woState.deferTimer) clearTimeout(woState.deferTimer); if (woState.raf) cancelAnimationFrame(woState.raf); woState = null; }
   const o = $('winOverlay'); if (o) { o.classList.add('woHidden'); o.dataset.fx = ''; }
 }
 function playWin(mine){ (mine ? [523, 659, 784, 1047] : [392, 523, 659]).forEach((fr, i) => tone(fr, i * 0.11, 0.24, 'triangle', 0.13)); }
@@ -577,6 +590,16 @@ let prevSnap = null, prevDiscCounts = null, lastResultKey = '';
 let lastEndKey = ''; // finished-screen HTML cache (avoid rebuilding buttons every poll)
 let prevRiichiSeats = new Set();
 let woState = null;
+// A5-FX reliability: key of the win result whose overlay has already
+// been shown. Firing is keyed on this (not on observing a playing ->
+// handEnd transition), so an effect is not lost when the handEnd state
+// is missed due to polling timing, backgrounding or a reload.
+let woShownKey = '';
+const WO_MIN_MS = 2000; // minimum on-screen time for the win overlay
+function winResultKey(g){
+  const r = g.result || {};
+  return [g.roundWind, g.handNumber, g.honba, r.type || '', r.winner, r.message || '', (g.scores || []).join(',')].join('|');
+}
 function toggleLog(){
   logOpen = !logOpen;
   $('logPanel').style.display = logOpen ? '' : 'none';
@@ -602,7 +625,8 @@ function render(){
   if (prevSnap && prevSnap.phase === 'finished' && g.phase !== 'finished'){
     lastResultKey = '';
     lastEndKey = '';
-    closeWinOverlay();
+    woShownKey = '';
+    closeWinOverlay(true);
   }
   // PHASE 2.4: 状態差分で効果音
   if (prevSnap && prevSnap.phase === 'playing' && g.phase === 'playing'){
@@ -611,8 +635,24 @@ function render(){
     if (!prevSnap.myTurn && g.myTurn) playTurn();
     if (g.riichiSticks > prevSnap.riichiSticks) playRiichi();
   }
-  if (prevSnap && prevSnap.phase === 'playing' && g.phase === 'handEnd' && g.result && g.result.winner != null) playWin(g.result.winner === state.mySeat);
-  if (prevSnap && prevSnap.phase === 'playing' && g.phase === 'handEnd' && g.result && g.result.winner != null) showWinOverlay(g);
+  // A fresh game's first hand (hand 1, no honba, no result yet) means
+  // any shown-key still held belongs to a previous game: clear it so
+  // the new game's first result always fires, even if it looks
+  // identical to the previous game's. (Within one game there is no
+  // path back to hand 1 / honba 0 / playing.)
+  if (g.phase === 'playing' && g.handNumber === 1 && g.honba === 0 && !g.result && woShownKey) woShownKey = '';
+  // A5-FX reliability: fire the win overlay for any winning result
+  // that has not been shown yet, whether it is first observed in
+  // handEnd or in finished, and regardless of the previously observed
+  // phase. The shown-key prevents duplicates across repeated polls.
+  if (g.result && g.result.winner != null && (g.phase === 'handEnd' || g.phase === 'finished')){
+    const wk = winResultKey(g);
+    if (wk !== woShownKey){
+      woShownKey = wk;
+      playWin(g.result.winner === state.mySeat);
+      showWinOverlay(g);
+    }
+  }
   if (woState && g.phase !== 'handEnd') closeWinOverlay();
   $('roundInfo').textContent = `${g.roundWind}${['一','二','三','四','五','六','七','八'][g.handNumber-1] || g.handNumber}局 ${g.honba}本場`;
   $('wallInfo').textContent = `山${g.wallCount}・棒${g.riichiSticks}`;

@@ -757,12 +757,15 @@ function nextHand(room) {
   if (!g.result) return;
   if (!g.result.dealerRepeat) { g.dealer = nextSeat(room, g.dealer); g.handNumber++; g.honba = 0; }
   else g.honba++;
-  g.result = null;
   if (g.handNumber > totalHands(room)) {
+    // A5-FX: keep the final hand's result in the finished state so a
+    // client that missed the handEnd state (polling gap, backgrounded
+    // tab) can still show the win effect from the finished state.
     room.phase = 'finished'; g.phase = 'finished';
     g.log.push('対局終了');
     return;
   }
+  g.result = null;
   g.phase = 'playing';
   startHand(room);
 }
