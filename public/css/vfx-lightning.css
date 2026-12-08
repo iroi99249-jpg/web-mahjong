@@ -21,7 +21,7 @@
   #winOverlay:not(.hasNexusVFX) .boltFx { animation: none; opacity: .35; }
 }
 
-/* Dedicated RON effects share the overlay layer and never intercept input. */
+/* Dedicated win effects share the overlay layer and never intercept input. */
 .nexusRonCanvas {
   position: absolute;
   inset: 0;
@@ -31,5 +31,5 @@
   height: 100%;
   pointer-events: none;
 }
-#winOverlay.hasNexusRonVFX .woFx,
+#winOverlay.hasNexusCanvasVFX .woFx,
 #winOverlay.hasNexusRonVFX .woDeco { opacity: .35; }
