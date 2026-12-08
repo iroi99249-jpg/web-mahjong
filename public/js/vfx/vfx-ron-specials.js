@@ -147,53 +147,67 @@
         c.restore();
       }
 
-      // Glass fracture: radial cracks branch out from the cut, then translucent shards drift away.
-      const fractureAge=t-impactAt-34;
-      if(fractureAge>0&&fractureAge<1500){
-        const q=clamp(fractureAge/1500), fadeCrack=(1-q)*fade;
-        const ox=w*.51, oy=h*.51;
+      // Full-length diagonal glass break: the entire lower-left to upper-right slash fractures.
+      const fractureAge=t-impactAt-28;
+      if(fractureAge>0&&fractureAge<1550){
+        const q=clamp(fractureAge/1550), fadeCrack=(1-q)*fade;
+        const ux=dx/len, uy=dy/len, px=-uy, py=ux;
+        const flash=clamp(1-fractureAge/190);
         c.save();c.globalCompositeOperation='screen';
-        // A short white fracture flash at the origin.
-        const flash=clamp(1-fractureAge/170);
-        c.globalAlpha=fade*flash*.8;c.fillStyle='#fff9e8';
-        c.beginPath();c.arc(ox,oy,5+flash*28,0,Math.PI*2);c.fill();
-        // Main cracks with deterministic angular jitter.
-        for(let i=0;i<16;i++){
-          const a=i*Math.PI*2/16+.09*Math.sin(i*8.13);
-          const reach=Math.min(w,h)*(.24+(i%5)*.045);
-          let px=ox,py=oy;
-          c.beginPath();c.moveTo(px,py);
-          for(let k=1;k<=5;k++){
-            const d=reach*k/5, bend=Math.sin(i*4.7+k*8.1)*(.012*w);
-            px=ox+Math.cos(a)*d+Math.cos(a+Math.PI/2)*bend;
-            py=oy+Math.sin(a)*d+Math.sin(a+Math.PI/2)*bend;
-            c.lineTo(px,py);
-          }
-          c.globalAlpha=fadeCrack*(.9-(i%3)*.12);
-          c.strokeStyle=i%4===0?'#ffffff':'#ffe7b4';
-          c.lineWidth=i%4===0?2.4:1.25;
-          c.shadowColor='#fff0c8';c.shadowBlur=9;c.stroke();
-          // Small branching fractures.
-          for(let b=0;b<2;b++){
-            const k=2+b*2, bx=ox+Math.cos(a)*reach*k/5, by=oy+Math.sin(a)*reach*k/5;
-            const ba=a+(b===0?1:-1)*(.55+(i%4)*.12), bl=reach*(.13+(i%3)*.025);
-            c.globalAlpha=fadeCrack*.62;c.lineWidth=1;
+        // A bright fracture seam follows the complete slash, not a single center point.
+        c.globalAlpha=fade*(.72+flash*.28);
+        c.lineCap='round';c.lineJoin='round';
+        c.strokeStyle='#fff8e6';c.lineWidth=2.2+flash*3;
+        c.shadowColor='#fff0c8';c.shadowBlur=14+flash*18;
+        c.beginPath();c.moveTo(p0.x,p0.y);c.lineTo(p1.x,p1.y);c.stroke();
+        // Repeated fracture origins run along the whole diagonal blade path.
+        for(let i=0;i<19;i++){
+          const u=.035+i*.051;
+          const base=point(u), jitter=Math.sin(i*7.31)*Math.min(w,h)*.009;
+          const ox=base.x+px*jitter, oy=base.y+py*jitter;
+          const spread=Math.min(w,h)*(.075+(i%4)*.022);
+          const branchCount=3+(i%3);
+          for(let k=0;k<branchCount;k++){
+            const side=k%2?1:-1;
+            const along=(Math.sin(i*5.7+k*3.1))*.075;
+            const reach=spread*(.58+(k%3)*.24);
+            const bend=Math.sin(i*2.9+k*8.7)*spread*.22;
+            const ex=ox+px*side*reach+ux*(along*len+bend);
+            const ey=oy+py*side*reach+uy*(along*len+bend);
+            c.globalAlpha=fadeCrack*(.82-(k%3)*.13);
+            c.strokeStyle=(i+k)%5===0?'#ffffff':'#ffe8bd';
+            c.lineWidth=(i+k)%5===0?2.1:1.15;
+            c.shadowBlur=8;
+            c.beginPath();c.moveTo(ox,oy);
+            c.lineTo(ox+px*side*reach*.48+ux*bend*.35,oy+py*side*reach*.48+uy*bend*.35);
+            c.lineTo(ex,ey);c.stroke();
+            // Fine secondary branches make each fracture look like broken glass.
+            const branchU=.42+(k%2)*.2;
+            const bx=ox+(ex-ox)*branchU, by=oy+(ey-oy)*branchU;
+            const sign=(k%2)?-1:1, bl=spread*.22;
+            c.globalAlpha=fadeCrack*.58;c.lineWidth=.85;
             c.beginPath();c.moveTo(bx,by);
-            c.lineTo(bx+Math.cos(ba)*bl,by+Math.sin(ba)*bl);c.stroke();
+            c.lineTo(bx+ux*bl*.55+px*sign*bl*.45,by+uy*bl*.55+py*sign*bl*.45);
+            c.stroke();
           }
+          // Tiny bright nodes mark where the slash has split the glass.
+          c.globalAlpha=fade*(1-q)*(.35+(i%3)*.12);
+          c.fillStyle='#fff7df';c.beginPath();c.arc(ox,oy,1.3+(i%3)*.55,0,Math.PI*2);c.fill();
         }
-        // Glass-like triangular pieces separate after the cracks spread.
-        for(let i=0;i<12;i++){
-          const a=i*Math.PI*2/12+.17*Math.sin(i*3.2);
-          const dist=(18+q*q*(45+(i%4)*22));
-          const x=ox+Math.cos(a)*dist,y=oy+Math.sin(a)*dist;
-          const size=9+(i%4)*5;
-          c.save();c.translate(x,y);c.rotate(a+q*(i%2?1.2:-1.1));
-          c.globalAlpha=fade*(1-q)*.42;
-          c.fillStyle=i%3===0?'rgba(255,255,255,.22)':'rgba(255,218,150,.13)';
-          c.strokeStyle='rgba(255,248,225,.75)';c.lineWidth=1;
-          c.beginPath();c.moveTo(-size,-size*.5);c.lineTo(size*1.2,-size*.25);
-          c.lineTo(size*.2,size*1.15);c.closePath();c.fill();c.stroke();
+        // Narrow glass splinters peel away from several points along the slash.
+        for(let i=0;i<17;i++){
+          const u=.06+i*.054, base=point(u), side=i%2?1:-1;
+          const drift=(18+q*q*(38+(i%4)*16))*side;
+          const alongDrift=Math.sin(i*4.1)*q*15;
+          const x=base.x+px*drift+ux*alongDrift;
+          const y=base.y+py*drift+uy*alongDrift;
+          const size=5+(i%4)*3;
+          c.save();c.translate(x,y);c.rotate(Math.atan2(uy,ux)+side*(.5+q*.8));
+          c.globalAlpha=fade*(1-q)*.48;
+          c.fillStyle=i%3===0?'rgba(255,255,255,.25)':'rgba(255,218,150,.16)';
+          c.strokeStyle='rgba(255,248,225,.82)';c.lineWidth=1;
+          c.beginPath();c.moveTo(-size,-size*.45);c.lineTo(size*1.5,-size*.18);
+          c.lineTo(size*.15,size*1.2);c.closePath();c.fill();c.stroke();
           c.restore();
         }
         c.restore();
