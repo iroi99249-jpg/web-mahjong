@@ -235,27 +235,58 @@
   }
   function stop() {
     if(!active)return; const s=active;active=null;
-    if(s.raf)cancelAnimationFrame(s.raf);if(s.timer)clearTimeout(s.timer);
-    removeEventListener('resize',s.resize);document.removeEventListener('visibilitychange',s.visibility);
-    const overlay=document.getElementById('winOverlay');if(overlay)overlay.classList.remove('hasNexusCanvasVFX');
-    s.canvas.width=0;s.canvas.height=0;if(s.canvas.parentNode)s.canvas.remove();
+    if(s.raf)cancelAnimationFrame(s.raf);
+    if(s.timer)clearTimeout(s.timer);
+    if(s.shakeTimer)clearTimeout(s.shakeTimer);
+    if(document.body)document.body.classList.remove('nexusSlashHit');
+    removeEventListener('resize',s.resize);
+    document.removeEventListener('visibilitychange',s.visibility);
+    const overlay=document.getElementById('winOverlay');
+    if(overlay)overlay.classList.remove('hasNexusCanvasVFX');
+    s.canvas.width=0;s.canvas.height=0;
+    if(s.canvas.parentNode)s.canvas.remove();
   }
-  function frame(now){if(!active)return;const s=active;if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
-    const elapsed=now-s.startedAt;draw(s,elapsed);s.frames++;
+  function triggerImpactShake(s){
+    if(s.impactTriggered||s.reduced)return;
+    s.impactTriggered=true;
+    const body=document.body;if(!body)return;
+    body.classList.remove('nexusSlashHit');
+    void body.offsetWidth;
+    body.classList.add('nexusSlashHit');
+    s.shakeTimer=setTimeout(()=>{body.classList.remove('nexusSlashHit');s.shakeTimer=0;},260);
+  }
+  function frame(now){
+    if(!active)return;
+    const s=active;
+    if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
+    const elapsed=now-s.startedAt;
+    if(s.id==='ron_dragon'&&elapsed>=625)triggerImpactShake(s);
+    draw(s,elapsed);s.frames++;
     if(now-s.fpsAt>=1200){const fps=s.frames*1000/(now-s.fpsAt);s.lowPower=fps<48;s.frames=0;s.fpsAt=now;}
-    if(elapsed>=DURATION){stop();return;}s.raf=requestAnimationFrame(frame);}
+    if(elapsed>=DURATION){stop();return;}
+    s.raf=requestAnimationFrame(frame);
+  }
   function play(id,options){
-    if(!IDS.includes(id))return false;stop();
-    const overlay=document.getElementById('winOverlay');if(!overlay||overlay.classList.contains('woHidden'))return false;
+    if(!IDS.includes(id))return false;
+    stop();
+    const overlay=document.getElementById('winOverlay');
+    if(!overlay||overlay.classList.contains('woHidden'))return false;
     const made=setupCanvas(overlay);if(!made)return false;
-    const reduced=!!(matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const now=performance.now();const s={...made,id,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now};
-    resize(s);s.resize=()=>{resize(s);if(reduced)draw(s,1400);};
-    s.visibility=()=>{if(document.hidden){if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;s.hiddenAt=s.hiddenAt||performance.now();}
-      else if(s.hiddenAt){s.startedAt+=performance.now()-s.hiddenAt;s.hiddenAt=0;if(!reduced&&!s.raf)s.raf=requestAnimationFrame(frame);}};
-    addEventListener('resize',s.resize,{passive:true});document.addEventListener('visibilitychange',s.visibility);
+    const reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const now=performance.now();
+    const s={...made,id,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,impactTriggered:false,shakeTimer:0};
+    resize(s);
+    const staticFrame=id==='ron_dragon'?660:1400;
+    s.resize=()=>{resize(s);if(reduced)draw(s,staticFrame);};
+    s.visibility=()=>{
+      if(document.hidden){if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;s.hiddenAt=s.hiddenAt||performance.now();}
+      else if(s.hiddenAt){s.startedAt+=performance.now()-s.hiddenAt;s.hiddenAt=0;if(!reduced&&!s.raf)s.raf=requestAnimationFrame(frame);}
+    };
+    addEventListener('resize',s.resize,{passive:true});
+    document.addEventListener('visibilitychange',s.visibility);
     active=s;overlay.classList.add('hasNexusCanvasVFX');
-    if(reduced){draw(s,1400);s.timer=setTimeout(stop,DURATION);}else s.raf=requestAnimationFrame(frame);
+    if(reduced){draw(s,staticFrame);s.timer=setTimeout(stop,DURATION);}
+    else s.raf=requestAnimationFrame(frame);
     return true;
   }
   function getState(){if(!active)return null;const now=performance.now();const hidden=active.hiddenAt?now-active.hiddenAt:0;return{effectId:active.id,elapsed:Math.max(0,now-active.startedAt-hidden)};}
