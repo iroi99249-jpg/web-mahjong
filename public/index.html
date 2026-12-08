@@ -162,6 +162,9 @@
   .lockerBtn { position:absolute; top:calc(118px + env(safe-area-inset-top)); right:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,217,77,.5); color:#ffe9a8; font-size:13px; transition:transform .08s ease; }
   .lockerBtn:active { transform:scale(.95); }
   .perkRow .pdesc { display:block; font-size:11px; color:#9fb3ab; margin-top:1px; }
+  #dropToast { position:fixed; left:50%; top:calc(14px + env(safe-area-inset-top)); transform:translateX(-50%); z-index:90; max-width:88vw; padding:11px 18px; border-radius:999px; background:rgba(24,20,4,.92); border:1px solid rgba(255,215,80,.85); color:#ffedb0; font-size:14px; font-weight:bold; box-shadow:0 0 18px rgba(255,205,60,.45), 0 8px 22px rgba(0,0,0,.5); text-align:center; animation:dropIn .25s ease; }
+  @keyframes dropIn { from { opacity:0; transform:translateX(-50%) translateY(-8px) scale(.94); } to { opacity:1; transform:translateX(-50%) translateY(0) scale(1); } }
+  body.noanim #dropToast { animation:none; }
   #panelBack { position:fixed; left:12px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:40; min-height:44px; padding:9px 16px; border-radius:999px; background:rgba(9,30,22,.82); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; font-size:14px; box-shadow:0 4px 14px rgba(0,0,0,.45); }
   #panelBack:active { transform:scale(.95); }
   .bdg.titleB { background:rgba(255,217,77,.18); color:#ffe9a8; border:1px solid rgba(255,217,77,.45); }
@@ -255,6 +258,94 @@
   .nxRing { position:absolute; left:50%; border-radius:50%; pointer-events:none; }
   .nxRing.n1 { top:26px; width:224px; height:224px; margin-left:-112px; border:2px dashed rgba(85,214,245,.55); animation:woDecoSpin 9s linear infinite; }
   .nxRing.n2 { top:56px; width:164px; height:164px; margin-left:-82px; border:2px solid rgba(119,120,245,.4); animation:woDecoSpinRev 6s linear infinite; }
+  #winOverlay[data-fx="ron_meteor"] .woTitle { color:#ffe3b3; text-shadow:0 0 26px rgba(255,150,60,.95), 0 0 70px rgba(255,110,30,.55); }
+  #winOverlay[data-fx="ron_meteor"] .woDeco { background:radial-gradient(circle, rgba(255,170,90,.32) 0%, rgba(255,120,40,.12) 45%, transparent 70%); }
+  #winOverlay[data-fx="ron_meteor"] { background:radial-gradient(ellipse at 50% 42%, rgba(92,44,10,.9), rgba(2,10,6,.94) 78%); }
+  #winOverlay[data-fx="ron_meteor"] .woFlash { background:radial-gradient(circle, rgba(255,205,140,.72) 0%, rgba(255,140,50,.22) 42%, transparent 72%); }
+  .woParticle.meteor { width:15px; height:4px; border-radius:2px; box-shadow:0 0 8px 1px rgba(255,160,70,.8); }
+  .meteorFx { position:absolute; width:110px; height:5px; border-radius:3px; background:linear-gradient(90deg, rgba(255,170,80,0), #ffb35c 55%, #fff3d6); filter:drop-shadow(0 0 10px rgba(255,150,60,.9)); transform:rotate(38deg); opacity:0; animation:meteorFall 1.15s ease-in infinite; }
+  .meteorFx.m1 { left:6%; top:-30px; }
+  .meteorFx.m2 { left:38%; top:-70px; animation-delay:.3s; width:84px; }
+  .meteorFx.m3 { right:4%; top:-44px; animation-delay:.62s; width:130px; }
+  @keyframes meteorFall { 0% { transform:rotate(38deg) translateX(0); opacity:0; } 12% { opacity:1; } 70% { opacity:1; } 100% { transform:rotate(38deg) translateX(120px) translateY(150px); opacity:0; } }
+  #winOverlay[data-fx="ron_sakura"] .woTitle { color:#ffe3ef; text-shadow:0 0 26px rgba(255,150,190,.95), 0 0 70px rgba(255,110,160,.5); }
+  #winOverlay[data-fx="ron_sakura"] .woDeco { background:radial-gradient(circle, rgba(255,180,210,.3) 0%, rgba(255,140,180,.1) 45%, transparent 70%); }
+  #winOverlay[data-fx="ron_sakura"] { background:radial-gradient(ellipse at 50% 42%, rgba(84,26,48,.9), rgba(2,10,6,.94) 78%); }
+  #winOverlay[data-fx="ron_sakura"] .woFlash { background:radial-gradient(circle, rgba(255,215,235,.68) 0%, rgba(255,150,190,.2) 42%, transparent 72%); }
+  .woParticle.petal { width:11px; height:11px; border-radius:70% 2px 70% 2px; }
+  .sakuraFx { position:absolute; width:16px; height:16px; border-radius:70% 2px 70% 2px; background:linear-gradient(135deg, #ffd7e8, #ff9ec4); box-shadow:0 0 8px rgba(255,160,200,.55); opacity:0; animation:sakuraFall 3.4s linear infinite; }
+  .sakuraFx.s1 { left:10%; top:-24px; }
+  .sakuraFx.s2 { left:28%; top:-60px; animation-delay:.6s; width:12px; height:12px; }
+  .sakuraFx.s3 { left:48%; top:-36px; animation-delay:1.2s; }
+  .sakuraFx.s4 { left:66%; top:-70px; animation-delay:.35s; width:13px; height:13px; }
+  .sakuraFx.s5 { left:82%; top:-28px; animation-delay:1.7s; }
+  .sakuraFx.s6 { left:58%; top:-84px; animation-delay:2.3s; width:12px; height:12px; }
+  @keyframes sakuraFall { 0% { transform:translate(0,0) rotate(0deg); opacity:0; } 10% { opacity:.95; } 85% { opacity:.95; } 100% { transform:translate(-46px, 330px) rotate(320deg); opacity:0; } }
+  #winOverlay[data-fx="tsumo_rainbow"] .woTitle { color:#ffffff; text-shadow:0 0 26px rgba(255,255,255,.8), 0 0 70px rgba(120,220,255,.55); }
+  #winOverlay[data-fx="tsumo_rainbow"] .woDeco { background:radial-gradient(circle, rgba(255,255,255,.26) 0%, rgba(140,220,255,.1) 45%, transparent 70%); }
+  #winOverlay[data-fx="tsumo_rainbow"] { background:radial-gradient(ellipse at 50% 42%, rgba(20,52,66,.9), rgba(2,10,6,.94) 78%); }
+  #winOverlay[data-fx="tsumo_rainbow"] .woFlash { background:radial-gradient(circle, rgba(255,255,255,.62) 0%, rgba(160,220,255,.2) 42%, transparent 72%); }
+  .rainbowFx { position:absolute; left:50%; top:2px; width:380px; height:190px; margin-left:-190px; border-radius:190px 190px 0 0; background:radial-gradient(circle at 50% 100%, transparent 56%, #ff5d5d 57% 62%, #ffb03d 63% 68%, #ffe93d 69% 74%, #7fe07a 75% 80%, #55D6F5 81% 86%, transparent 87%); opacity:0; animation:rainbowIn 3.8s ease-out forwards; }
+  @keyframes rainbowIn { 0% { opacity:0; transform:translateY(14px); } 25% { opacity:.95; } 100% { opacity:.8; transform:translateY(0); } }
+  #winOverlay[data-fx="tsumo_flame"] .woTitle { color:#ffd2a8; text-shadow:0 0 26px rgba(255,120,40,.95), 0 0 70px rgba(240,70,20,.55); }
+  #winOverlay[data-fx="tsumo_flame"] .woDeco { border:3px solid rgba(255,140,60,.5); border-radius:50%; box-shadow:0 0 34px rgba(255,100,30,.45), inset 0 0 34px rgba(255,100,30,.28); animation:woDecoPulse 1.3s ease-in-out infinite; }
+  #winOverlay[data-fx="tsumo_flame"] { background:radial-gradient(ellipse at 50% 42%, rgba(96,30,6,.9), rgba(2,10,6,.94) 78%); }
+  #winOverlay[data-fx="tsumo_flame"] .woFlash { background:radial-gradient(circle, rgba(255,180,110,.7) 0%, rgba(255,110,40,.22) 42%, transparent 72%); }
+  .flameFx { position:absolute; bottom:-46px; width:74px; height:150px; border-radius:50% 50% 50% 50% / 62% 62% 38% 38%; background:radial-gradient(ellipse at 50% 78%, #fff0b8 0%, #ffb03d 34%, #ff6a2a 68%, rgba(255,60,20,0) 78%); filter:blur(1px); opacity:0; animation:flameRise 1.5s ease-in-out infinite; }
+  .flameFx.f1 { left:16%; }
+  .flameFx.f2 { left:50%; margin-left:-37px; animation-delay:.45s; height:180px; }
+  .flameFx.f3 { right:16%; animation-delay:.9s; }
+  @keyframes flameRise { 0% { transform:translateY(26px) scaleY(.82); opacity:0; } 25% { opacity:.85; } 60% { transform:translateY(-8px) scaleY(1.06); opacity:.95; } 100% { transform:translateY(-30px) scaleY(.9); opacity:0; } }
+  #winOverlay[data-fx="ron_wave"] .woTitle { color:#d8f7ff; text-shadow:0 0 26px rgba(90,200,255,.95), 0 0 70px rgba(40,140,230,.55); }
+  #winOverlay[data-fx="ron_wave"] .woDeco { background:radial-gradient(circle, rgba(120,220,255,.3) 0%, rgba(60,160,240,.1) 45%, transparent 70%); }
+  #winOverlay[data-fx="ron_wave"] { background:radial-gradient(ellipse at 50% 42%, rgba(10,52,86,.9), rgba(2,8,16,.94) 78%); }
+  #winOverlay[data-fx="ron_wave"] .woFlash { background:radial-gradient(circle, rgba(190,240,255,.66) 0%, rgba(90,190,255,.2) 42%, transparent 72%); }
+  .waveFx { position:absolute; left:50%; bottom:6%; width:360px; height:130px; margin-left:-180px; border:3px solid rgba(127,231,255,.55); border-radius:50%; opacity:0; animation:waveRise 2.4s ease-out infinite; }
+  .waveFx.w2 { animation-delay:.7s; }
+  .waveFx.w3 { animation-delay:1.4s; }
+  @keyframes waveRise { 0% { transform:scale(.55) translateY(26px); opacity:0; } 25% { opacity:.85; } 100% { transform:scale(1.18) translateY(-16px); opacity:0; } }
+  #winOverlay[data-fx="ron_eclipse"] .woTitle { color:#f2eede; text-shadow:0 0 26px rgba(255,220,150,.9), 0 0 70px rgba(200,170,90,.5); }
+  #winOverlay[data-fx="ron_eclipse"] .woDeco { background:radial-gradient(circle, rgba(255,230,170,.26) 0%, rgba(200,170,90,.1) 45%, transparent 70%); }
+  #winOverlay[data-fx="ron_eclipse"] { background:radial-gradient(ellipse at 50% 42%, rgba(24,24,40,.92), rgba(2,6,12,.95) 78%); }
+  #winOverlay[data-fx="ron_eclipse"] .woFlash { background:radial-gradient(circle, rgba(255,240,200,.55) 0%, rgba(220,190,120,.16) 42%, transparent 72%); }
+  .eclipseFx { position:absolute; left:50%; top:6px; width:170px; height:170px; margin-left:-85px; border-radius:50%; background:#05070d; box-shadow:0 0 0 3px rgba(255,232,170,.85), 0 0 44px 12px rgba(255,220,150,.4), 0 0 90px 30px rgba(255,210,130,.16); animation:woDecoPulse 2.6s ease-in-out infinite; }
+  #winOverlay[data-fx="tsumo_star"] .woTitle { color:#fffbd6; text-shadow:0 0 26px rgba(255,240,140,.95), 0 0 70px rgba(255,210,60,.55); }
+  #winOverlay[data-fx="tsumo_star"] .woDeco { background:radial-gradient(circle, rgba(255,246,180,.3) 0%, rgba(255,220,90,.1) 45%, transparent 70%); }
+  #winOverlay[data-fx="tsumo_star"] { background:radial-gradient(ellipse at 50% 42%, rgba(30,32,74,.92), rgba(2,6,16,.95) 78%); }
+  #winOverlay[data-fx="tsumo_star"] .woFlash { background:radial-gradient(circle, rgba(255,250,200,.66) 0%, rgba(255,225,110,.2) 42%, transparent 72%); }
+  .woParticle.star { width:13px; height:13px; border-radius:0; clip-path:polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%); }
+  .starFx { position:absolute; width:18px; height:18px; background:#fff6b8; clip-path:polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%); filter:drop-shadow(0 0 8px rgba(255,240,150,.9)); animation:starTwinkle 1.6s ease-in-out infinite; }
+  .starFx.st1 { left:18%; top:36px; }
+  .starFx.st2 { right:16%; top:74px; animation-delay:.6s; width:13px; height:13px; }
+  .meteorFx.sm { left:52%; top:-40px; width:96px; background:linear-gradient(90deg, rgba(255,246,184,0), #fff3b0 55%, #ffffff); }
+  @keyframes starTwinkle { 0%, 100% { transform:scale(.7); opacity:.5; } 50% { transform:scale(1.15); opacity:1; } }
+  #winOverlay[data-fx="tsumo_snow"] .woTitle { color:#ffffff; text-shadow:0 0 26px rgba(210,235,255,.95), 0 0 70px rgba(150,190,255,.5); }
+  #winOverlay[data-fx="tsumo_snow"] .woDeco { background:radial-gradient(circle, rgba(235,246,255,.3) 0%, rgba(170,205,255,.1) 45%, transparent 70%); }
+  #winOverlay[data-fx="tsumo_snow"] { background:radial-gradient(ellipse at 50% 42%, rgba(34,52,84,.9), rgba(2,8,16,.94) 78%); }
+  #winOverlay[data-fx="tsumo_snow"] .woFlash { background:radial-gradient(circle, rgba(245,250,255,.66) 0%, rgba(180,215,255,.2) 42%, transparent 72%); }
+  .snowFx { position:absolute; border-radius:50%; background:radial-gradient(circle, #ffffff, rgba(220,238,255,.75)); box-shadow:0 0 7px rgba(220,238,255,.8); opacity:0; animation:sakuraFall 5.2s linear infinite; }
+  .snowFx.n1 { left:12%; top:-20px; width:11px; height:11px; }
+  .snowFx.n2 { left:30%; top:-52px; width:8px; height:8px; animation-delay:.9s; }
+  .snowFx.n3 { left:47%; top:-30px; width:12px; height:12px; animation-delay:1.8s; }
+  .snowFx.n4 { left:64%; top:-58px; width:8px; height:8px; animation-delay:.4s; }
+  .snowFx.n5 { left:81%; top:-24px; width:11px; height:11px; animation-delay:2.6s; }
+  .snowFx.n6 { left:55%; top:-76px; width:7px; height:7px; animation-delay:3.4s; }
+  #winOverlay[data-fx="tsumo_gold"] .woTitle { color:#ffedb0; text-shadow:0 0 26px rgba(255,205,40,.95), 0 0 70px rgba(255,180,20,.55); }
+  #winOverlay[data-fx="tsumo_gold"] .woDeco { border:3px solid rgba(255,205,60,.6); border-radius:50%; box-shadow:0 0 34px rgba(255,195,40,.5), inset 0 0 34px rgba(255,195,40,.3); animation:woDecoPulse 1.5s ease-in-out infinite; }
+  #winOverlay[data-fx="tsumo_gold"] { background:radial-gradient(ellipse at 50% 42%, rgba(88,64,8,.9), rgba(2,10,6,.94) 78%); }
+  #winOverlay[data-fx="tsumo_gold"] .woFlash { background:radial-gradient(circle, rgba(255,238,170,.72) 0%, rgba(255,205,60,.22) 42%, transparent 72%); }
+  #winOverlay[data-fx="tsumo_gold"] .ringFx { border-color:rgba(255,215,80,.7); box-shadow:0 0 24px rgba(255,205,60,.5), inset 0 0 24px rgba(255,205,60,.32); }
+  .woParticle.ring { }
+  #winOverlay[data-fx="tsumo_forest"] .woTitle { color:#e4f7d0; text-shadow:0 0 26px rgba(150,230,110,.9), 0 0 70px rgba(90,180,60,.5); }
+  #winOverlay[data-fx="tsumo_forest"] .woDeco { background:radial-gradient(circle, rgba(180,240,140,.28) 0%, rgba(110,200,80,.1) 45%, transparent 70%); }
+  #winOverlay[data-fx="tsumo_forest"] { background:radial-gradient(ellipse at 50% 42%, rgba(18,58,26,.9), rgba(2,10,6,.94) 78%); }
+  #winOverlay[data-fx="tsumo_forest"] .woFlash { background:radial-gradient(circle, rgba(215,250,180,.62) 0%, rgba(140,220,90,.18) 42%, transparent 72%); }
+  .leafFx { position:absolute; width:15px; height:15px; border-radius:70% 2px 70% 2px; background:linear-gradient(135deg, #c9f29b, #56ab2f); box-shadow:0 0 7px rgba(140,220,90,.5); opacity:0; animation:sakuraFall 4.2s linear infinite; }
+  .leafFx.l1 { left:14%; top:-22px; }
+  .leafFx.l2 { left:36%; top:-56px; animation-delay:.8s; width:12px; height:12px; }
+  .leafFx.l3 { left:55%; top:-32px; animation-delay:1.5s; }
+  .leafFx.l4 { left:74%; top:-64px; animation-delay:.3s; width:12px; height:12px; }
+  .leafFx.l5 { left:86%; top:-26px; animation-delay:2.2s; }
   @keyframes woDecoSpinRev { from { transform:rotate(360deg); } to { transform:rotate(0deg); } }
   @media (prefers-reduced-motion: reduce) { .woDeco, .woFlash, .boltFx, .ringFx, .moonFx, .nxRing { animation:none !important; } }
   .perkRow { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.07); }
@@ -398,7 +489,8 @@
               <p class="muted" style="margin:12px 0 6px">ツモ演出</p>
               <div id="lockerTsumo"></div>
               <p class="muted" id="lockerMsg"></p>
-              <p class="muted">装備した演出は、和了したときに同じ対局の全員に表示されます。特別コードで新しい演出を解放できます（「コード」のページ）。</p>
+              <p class="muted" id="gachaInfo"></p>
+              <p class="muted">装備した演出は、和了したときに同じ対局の全員に表示されます。新しい演出は、和了したときのガチャか、特別コード（「コード」のページ）で解放できます。</p>
             </div>
             <div id="lockerPageTitle" style="display:none">
               <div id="lockerTitles"></div>
@@ -537,6 +629,7 @@
   </section>
 
   <!-- ロビー -->
+  <div id="dropToast" style="display:none"></div>
   <section id="lobbyView" style="display:none">
     <div class="card">
       <h2>ロビー</h2>
@@ -731,6 +824,18 @@ async function copyTextToClipboard(text, msgEl) {
   }
   if (msgEl) setTimeout(() => { msgEl.textContent = ''; }, 2500);
 }
+const PERK_NAMES = { ron_lightning: 'ライトニング', ron_dragon: 'ドラゴン', ron_meteor: 'メテオ', ron_sakura: 'サクラ', ron_wave: 'ビッグウェーブ', ron_eclipse: 'エクリプス', tsumo_moon: 'ムーンライト', tsumo_nexus: 'ネクサス', tsumo_rainbow: 'レインボー', tsumo_flame: 'フレイム', tsumo_star: 'シューティングスター', tsumo_snow: 'スノー', tsumo_gold: 'ゴールデン', tsumo_forest: 'フォレスト' };
+let dropToastTimer = null;
+function showDropToast(perkId){
+  const el = $('dropToast'); if (!el) return;
+  const name = PERK_NAMES[perkId] || perkId;
+  el.textContent = `🎉 演出「${name}」をゲット！ ロッカーで装備できます`;
+  el.style.display = '';
+  playSfx('ron');
+  if (dropToastTimer) clearTimeout(dropToastTimer);
+  dropToastTimer = setTimeout(() => { el.style.display = 'none'; }, 5000);
+  loadAccount();
+}
 function setStatusCard(name, idText, fxText){
   $('menuProfileMain').textContent = name;
   $('menuProfileId').textContent = idText;
@@ -748,6 +853,8 @@ async function loadAccount(){
     $('acctName').value = d.name;
     acctPerks = { catalog: d.catalog || [], perks: d.perks || [], equipped: d.equipped || { ron: null, tsumo: null } };
     acctTitles = { titles: d.titles || [], equipped: d.title || null, stats: d.stats || null };
+    const gi = $('gachaInfo');
+    if (gi) gi.textContent = d.gacha ? (d.gacha.unowned > 0 ? `ガチャ：和了すると抽選（現在 ${d.gacha.rate}%／あと最大 ${Math.max(0, 24 - d.gacha.pity)} 回の和了で必ず当たります）。未所持は残り ${d.gacha.unowned} 種です` : 'ガチャ：演出を全部集めました！') : '';
     acctIsAdmin = !!d.is_admin;
     renderPerks();
     renderTitles();
@@ -1020,6 +1127,7 @@ async function poll(){
     const s = await api(`/api/state?code=${encodeURIComponent(c)}&playerId=${encodeURIComponent(p)}${ep != null ? `&epoch=${ep}` : ''}`);
     if (gen !== viewGen) return; // stale response from a previous view/room
     state = s;
+    if (s.gachaDrop) showDropToast(s.gachaDrop);
     render();
   } catch(e) {
     if (gen !== viewGen) return;
@@ -1266,16 +1374,36 @@ function startCountUp(target){
 const FX_VISUAL = {
   ron_lightning: { colors: ['#fff36b', '#ffe93d', '#ffffff'], shape: 'bolt' },
   ron_dragon: { colors: ['#ff5a3d', '#ffb03d', '#ffd94d'], shape: 'ember' },
+  ron_meteor: { colors: ['#ffc46b', '#ff8a3d', '#ffffff'], shape: 'meteor' },
+  ron_sakura: { colors: ['#ffc2d9', '#ff8fb8', '#fff0f6'], shape: 'petal' },
   tsumo_moon: { colors: ['#dfe9ff', '#aebfff', '#ffffff'], shape: 'orb' },
   tsumo_nexus: { colors: ['#55D6F5', '#7778F5', '#ffffff'], shape: 'ring' },
+  tsumo_rainbow: { colors: ['#ff5d5d', '#ffb03d', '#ffe93d', '#7fe07a', '#55D6F5'], shape: 'orb' },
+  tsumo_flame: { colors: ['#ff7a3d', '#ffb03d', '#ff5a3d'], shape: 'ember' },
+  ron_wave: { colors: ['#7fe7ff', '#3fb2dd', '#ffffff'], shape: 'orb' },
+  ron_eclipse: { colors: ['#cfd6ff', '#ffd98a', '#ffffff'], shape: 'orb' },
+  tsumo_star: { colors: ['#fff6b8', '#ffe93d', '#ffffff'], shape: 'star' },
+  tsumo_snow: { colors: ['#ffffff', '#dfeeff', '#bcd8ff'], shape: 'orb' },
+  tsumo_gold: { colors: ['#ffe066', '#ffd700', '#fff3b0'], shape: 'ring' },
+  tsumo_forest: { colors: ['#a8e063', '#56ab2f', '#dff5c8'], shape: 'petal' },
 };
 // Per-effect stage markup (bolts / flame waves / moon / nexus rings),
 // rendered behind the win card content when a special effect plays.
 const FX_STAGE = {
   ron_lightning: '<span class="boltFx b1"></span><span class="boltFx b2"></span><span class="boltFx b3"></span>',
   ron_dragon: '<span class="ringFx r1"></span><span class="ringFx r2"></span><span class="ringFx r3"></span>',
+  ron_meteor: '<span class="meteorFx m1"></span><span class="meteorFx m2"></span><span class="meteorFx m3"></span>',
+  ron_sakura: '<span class="sakuraFx s1"></span><span class="sakuraFx s2"></span><span class="sakuraFx s3"></span><span class="sakuraFx s4"></span><span class="sakuraFx s5"></span><span class="sakuraFx s6"></span>',
   tsumo_moon: '<span class="moonFx"></span>',
   tsumo_nexus: '<span class="nxRing n1"></span><span class="nxRing n2"></span><span class="ringFx r1"></span>',
+  tsumo_rainbow: '<span class="rainbowFx"></span>',
+  tsumo_flame: '<span class="flameFx f1"></span><span class="flameFx f2"></span><span class="flameFx f3"></span>',
+  ron_wave: '<span class="waveFx w1"></span><span class="waveFx w2"></span><span class="waveFx w3"></span>',
+  ron_eclipse: '<span class="eclipseFx"></span>',
+  tsumo_star: '<span class="starFx st1"></span><span class="starFx st2"></span><span class="meteorFx sm"></span>',
+  tsumo_snow: '<span class="snowFx n1"></span><span class="snowFx n2"></span><span class="snowFx n3"></span><span class="snowFx n4"></span><span class="snowFx n5"></span><span class="snowFx n6"></span>',
+  tsumo_gold: '<span class="ringFx r1"></span><span class="ringFx r2"></span>',
+  tsumo_forest: '<span class="leafFx l1"></span><span class="leafFx l2"></span><span class="leafFx l3"></span><span class="leafFx l4"></span><span class="leafFx l5"></span>',
 };
 function showWinOverlay(g){
   const r = g.result; if (!r || r.winner == null) return;

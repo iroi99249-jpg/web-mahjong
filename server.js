@@ -907,6 +907,13 @@ function endHand(room, result, dealerTenpai) {
         ippatsu: !!(wp && wp.riichi && wp.ippatsu),
       }).catch(() => {});
     }
+    // Gacha: every win rolls once for a random unowned effect. The
+    // drop is delivered to the winner's client on its next poll.
+    if (m && m.accountId && accountDb.gachaRoll) {
+      accountDb.gachaRoll(m.accountId).then(r => {
+        if (r && r.ok && r.drop) m.gachaDrop = r.drop;
+      }).catch(() => {});
+    }
   }
   g.result = result;
   g.phase = 'handEnd';
@@ -1033,6 +1040,9 @@ function publicState(room, playerId) {
     isHost: room.members.length > 0 && room.members[0].id === playerId,
     mySeat,
   };
+  // One-shot delivery of a gacha drop to the winning member only.
+  const meMember = room.members.find(m => m.id === playerId);
+  if (meMember && meMember.gachaDrop) { base.gachaDrop = meMember.gachaDrop; meMember.gachaDrop = null; }
   if (!g) return base;
   const winds = ['東', '南', '西', '北'];
   base.game = {
@@ -1418,6 +1428,7 @@ const server = http.createServer(async (req, res) => {
         const perksRes = await accountDb.listPerks(r.account.id);
         if (!perksRes.ok) return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
         const titlesRes = await accountDb.listTitles(r.account.id, { admin: ADMIN_PLAYER_CODES.has(r.account.playerCode) }).catch(() => ({ ok: false }));
+        const gachaRes = accountDb.gachaState ? await accountDb.gachaState(r.account.id).catch(() => ({ ok: false })) : { ok: false };
         return sendJSON(res, 200, {
           player_code: r.account.playerCode, name: r.account.name, is_guest: r.account.isGuest, username: r.account.username,
           is_admin: ADMIN_PLAYER_CODES.has(r.account.playerCode),
@@ -1427,6 +1438,7 @@ const server = http.createServer(async (req, res) => {
           title: titlesRes.ok ? titlesRes.equipped : (r.account.title || null),
           titles: titlesRes.ok ? titlesRes.titles : [],
           stats: titlesRes.ok ? titlesRes.stats : null,
+          gacha: gachaRes.ok ? { pity: gachaRes.pity, rate: gachaRes.rate, unowned: gachaRes.unowned, total: gachaRes.total } : null,
         });
       }
       if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });

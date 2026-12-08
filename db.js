@@ -168,6 +168,7 @@ const SCHEMA = [
      stat_yakuman INTEGER NOT NULL DEFAULT 0,
      stat_riichi INTEGER NOT NULL DEFAULT 0,
      stat_ippatsu INTEGER NOT NULL DEFAULT 0,
+     gacha_pity INTEGER NOT NULL DEFAULT 0,
      updated_at INTEGER NOT NULL
    )`,
   `CREATE TABLE IF NOT EXISTS friends (
@@ -202,8 +203,18 @@ function sha256Hex(s) {
 const PERK_CATALOG = [
   { id: 'ron_lightning', type: 'ron', name: 'ライトニング' },
   { id: 'ron_dragon', type: 'ron', name: 'ドラゴン' },
+  { id: 'ron_meteor', type: 'ron', name: 'メテオ' },
+  { id: 'ron_sakura', type: 'ron', name: 'サクラ' },
+  { id: 'ron_wave', type: 'ron', name: 'ビッグウェーブ' },
+  { id: 'ron_eclipse', type: 'ron', name: 'エクリプス' },
   { id: 'tsumo_moon', type: 'tsumo', name: 'ムーンライト' },
   { id: 'tsumo_nexus', type: 'tsumo', name: 'ネクサス' },
+  { id: 'tsumo_rainbow', type: 'tsumo', name: 'レインボー' },
+  { id: 'tsumo_flame', type: 'tsumo', name: 'フレイム' },
+  { id: 'tsumo_star', type: 'tsumo', name: 'シューティングスター' },
+  { id: 'tsumo_snow', type: 'tsumo', name: 'スノー' },
+  { id: 'tsumo_gold', type: 'tsumo', name: 'ゴールデン' },
+  { id: 'tsumo_forest', type: 'tsumo', name: 'フォレスト' },
 ];
 const PERKS_BY_ID = new Map(PERK_CATALOG.map(p => [p.id, p]));
 
@@ -272,8 +283,18 @@ const TITLE_CATALOG = [
   // One title per owned special effect.
   { id: 'lightning', name: '稲妻の使い手', desc: 'ロン演出「ライトニング」を所有', perk: 'ron_lightning', group: '演出' },
   { id: 'dragon', name: '龍を呼ぶ者', desc: 'ロン演出「ドラゴン」を所有', perk: 'ron_dragon', group: '演出' },
+  { id: 'meteor', name: '隕石の使者', desc: 'ロン演出「メテオ」を所有', perk: 'ron_meteor', group: '演出' },
+  { id: 'sakura', name: '桜の舞い手', desc: 'ロン演出「サクラ」を所有', perk: 'ron_sakura', group: '演出' },
   { id: 'moon', name: '月夜の勝者', desc: 'ツモ演出「ムーンライト」を所有', perk: 'tsumo_moon', group: '演出' },
   { id: 'nexus', name: 'ネクサスの継承者', desc: 'ツモ演出「ネクサス」を所有', perk: 'tsumo_nexus', group: '演出' },
+  { id: 'rainbow', name: '虹を渡る者', desc: 'ツモ演出「レインボー」を所有', perk: 'tsumo_rainbow', group: '演出' },
+  { id: 'flame', name: '炎帝', desc: 'ツモ演出「フレイム」を所有', perk: 'tsumo_flame', group: '演出' },
+  { id: 'wave', name: '波乗り雀士', desc: 'ロン演出「ビッグウェーブ」を所有', perk: 'ron_wave', group: '演出' },
+  { id: 'eclipse', name: '日食の目撃者', desc: 'ロン演出「エクリプス」を所有', perk: 'ron_eclipse', group: '演出' },
+  { id: 'star', name: '星に願いを', desc: 'ツモ演出「シューティングスター」を所有', perk: 'tsumo_star', group: '演出' },
+  { id: 'snow', name: '雪国の勝者', desc: 'ツモ演出「スノー」を所有', perk: 'tsumo_snow', group: '演出' },
+  { id: 'gold', name: '黄金の手', desc: 'ツモ演出「ゴールデン」を所有', perk: 'tsumo_gold', group: '演出' },
+  { id: 'forest', name: '森の番人', desc: 'ツモ演出「フォレスト」を所有', perk: 'tsumo_forest', group: '演出' },
   // Collection milestones.
   { id: 'hunter', name: '演出ハンター', desc: '特別演出を1つ所有', perk: 'any1', group: '演出' },
   { id: 'mania', name: '演出マニア', desc: '特別演出を2つ所有', perk: 'any2', group: '演出' },
@@ -317,8 +338,8 @@ function titleUnlocked(title, ctx) {
   if (!title.perk) return true;
   if (title.perk === 'admin') return !!(ctx && ctx.admin);
   if (title.perk === 'all') return PERK_CATALOG.every(p => ownedPerkIds.has(p.id));
-  if (title.perk === 'ron_both') return ownedPerkIds.has('ron_lightning') && ownedPerkIds.has('ron_dragon');
-  if (title.perk === 'tsumo_both') return ownedPerkIds.has('tsumo_moon') && ownedPerkIds.has('tsumo_nexus');
+  if (title.perk === 'ron_both') return PERK_CATALOG.filter(p => p.type === 'ron').every(p => ownedPerkIds.has(p.id));
+  if (title.perk === 'tsumo_both') return PERK_CATALOG.filter(p => p.type === 'tsumo').every(p => ownedPerkIds.has(p.id));
   const m = /^any([1-9])$/.exec(title.perk);
   if (m) return ownedPerkIds.size >= Number(m[1]);
   return ownedPerkIds.has(title.perk);
@@ -1050,6 +1071,60 @@ function createDb(options) {
     return { ok: true, title: value };
   }
 
+  /*
+   * Gacha roll for one win. Base rate 8%, +4% for every win since the
+   * last drop (pity counter), so a drop is guaranteed within 24 wins.
+   * The prize is a random effect the account does not own yet; codes
+   * remain a separate acquisition path. rng is injectable for tests.
+   */
+  const GACHA_BASE_RATE = 8;
+  const GACHA_PITY_STEP = 4;
+  async function gachaRoll(accountId, rng) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    let ownedRows, s;
+    try {
+      ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
+      s = await exec('SELECT gacha_pity FROM account_settings WHERE account_id = ?', [accountId]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
+    const unowned = PERK_CATALOG.filter(p => !owned.has(p.id));
+    const pity = s.rows.length ? (s.rows[0][0] || 0) : 0;
+    if (!unowned.length) return { ok: true, drop: null, allOwned: true, rate: 100, pity };
+    const rate = Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP);
+    const hit = rand() * 100 < rate;
+    const ts = now();
+    try {
+      if (hit) {
+        const prize = unowned[Math.floor(rand() * unowned.length)];
+        await exec('INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, prize.id, ts]);
+        await exec('INSERT INTO account_settings (account_id, gacha_pity, updated_at) VALUES (?, 0, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = 0, updated_at = excluded.updated_at', [accountId, ts]);
+        return { ok: true, drop: prize.id, rate, pity: 0 };
+      }
+      await exec('INSERT INTO account_settings (account_id, gacha_pity, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = excluded.gacha_pity, updated_at = excluded.updated_at', [accountId, pity + 1, ts]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    return { ok: true, drop: null, rate, pity: pity + 1 };
+  }
+
+  async function gachaState(accountId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    let ownedRows, s;
+    try {
+      ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
+      s = await exec('SELECT gacha_pity FROM account_settings WHERE account_id = ?', [accountId]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
+    const pity = s.rows.length ? (s.rows[0][0] || 0) : 0;
+    const rate = Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP);
+    return { ok: true, pity, rate, unowned: PERK_CATALOG.length - owned.size, total: PERK_CATALOG.length };
+  }
+
   // ---- Friends ----
   // Friendship is stored as two symmetric rows; requests are single
   // rows from requester to target. Player codes are the public handle.
@@ -1177,6 +1252,7 @@ function createDb(options) {
       'ALTER TABLE account_settings ADD COLUMN stat_yakuman INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN stat_riichi INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN stat_ippatsu INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE account_settings ADD COLUMN gacha_pity INTEGER NOT NULL DEFAULT 0',
     ]) {
       try { await exec(ddl); } catch (e) { /* already migrated */ }
     }
@@ -1290,7 +1366,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the three operations below (A2), so callers can
   // never compose their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, gachaRoll, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -1315,6 +1391,8 @@ module.exports = {
   listTitles: (accountId, opts) => defaultDb.listTitles(accountId, opts),
   equipTitle: (accountId, titleId, opts) => defaultDb.equipTitle(accountId, titleId, opts),
   recordWinStats: (accountId, delta) => defaultDb.recordWinStats(accountId, delta),
+  gachaRoll: (accountId, rng) => defaultDb.gachaRoll(accountId, rng),
+  gachaState: (accountId) => defaultDb.gachaState(accountId),
   findAccountByPlayerCode: (code) => defaultDb.findAccountByPlayerCode(code),
   sendFriendRequest: (fromId, code) => defaultDb.sendFriendRequest(fromId, code),
   respondFriendRequest: (accountId, fromId, accept) => defaultDb.respondFriendRequest(accountId, fromId, accept),
