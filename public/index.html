@@ -397,6 +397,22 @@
 </style>
 <link rel="stylesheet" href="/css/vfx-lightning.css">
 
+<style>
+/* PR #2 preview-only VFX tester. The script is hostname-gated as a second barrier. */
+.nexusVfxTestTrigger{position:fixed;z-index:130;top:calc(12px + env(safe-area-inset-top));right:12px;padding:10px 13px;border:1px solid rgba(85,214,245,.8);border-radius:999px;background:rgba(4,28,34,.94);color:#dffaff;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.nexusVfxTestPanel{position:fixed;z-index:131;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:460px;margin:0 auto;padding:14px;border:1px solid rgba(85,214,245,.65);border-radius:16px;background:rgba(4,18,20,.97);color:#eaf6f8;box-shadow:0 12px 36px rgba(0,0,0,.65);max-height:72dvh;overflow:auto}
+.nexusVfxTestPanel[hidden]{display:none}
+.nexusVfxTestHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:17px}
+.nexusVfxTestClose,.nexusVfxTestStop{background:#203b3d;color:#eaf6f8;border:1px solid rgba(255,255,255,.25);padding:9px 12px;font-size:13px}
+.nexusVfxTestNote{margin:9px 0 12px;color:#a9c8ca;font-size:12px;line-height:1.5}
+.nexusVfxTestList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nexusVfxTestItem{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:46px;padding:9px 11px;border:1px solid rgba(85,214,245,.45);border-radius:9px;background:#102d2c;color:#eaf6f8;font-size:14px;text-align:left}
+.nexusVfxTestItem.tsumo{border-color:rgba(226,194,102,.55);background:#302a18}
+.nexusVfxTestItem small{font-size:10px;opacity:.72}
+.nexusVfxTestStop{width:100%;margin-top:10px;background:#3b2525;border-color:rgba(255,130,130,.5)}
+.nexusVfxTestHint{margin-top:14px;color:#d9f5fb;font-size:13px;text-shadow:0 1px 4px #000}
+@media(prefers-reduced-motion:reduce){.nexusVfxTestPanel *{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <header><h1>麻雀</h1><span id="roomInfo"></span></header>
@@ -1542,7 +1558,10 @@ function showWinOverlay(g){
   else if (r.fx && /^(ron_|tsumo_)/.test(r.fx) && window.NexusRonVFX) window.NexusRonVFX.play(r.fx, { eventId: key });
 }
 function skipWinOverlay(){
-  if (!woState) return;
+  if (!woState) {
+    if (window.__nexusVfxTestActive && window.NexusVfxTester) window.NexusVfxTester.stop();
+    return;
+  }
   if (woState.done) { closeWinOverlay(true); return; }
   woState.timers.forEach(clearTimeout);
   woState.timers = [setTimeout(() => closeWinOverlay(), 4500)];
@@ -2119,6 +2138,7 @@ async function nextHand(){
   catch(e){ playSfx('error'); alert(e.message); }
 }
 </script>
+<script src="/js/vfx/vfx-tester.js"></script>
 
 </body>
 </html>
