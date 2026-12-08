@@ -33,3 +33,11 @@
 }
 #winOverlay.hasNexusCanvasVFX .woFx,
 #winOverlay.hasNexusCanvasVFX .woDeco { opacity: .35; }
+
+/* NEXUS SLASH: high-contrast gold cut; the Canvas supplies the moving blade. */
+#winOverlay[data-fx="ron_dragon"] .woDeco { border-color:rgba(255,231,180,.48); }
+#winOverlay[data-fx="ron_dragon"] .woTitle { letter-spacing:.12em; }
+#winOverlay[data-fx="ron_dragon"] .woFlash { mix-blend-mode:screen; }
+@media (prefers-reduced-motion: reduce) {
+  #winOverlay[data-fx="ron_dragon"] .woDeco { animation:none; }
+}
