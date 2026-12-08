@@ -42,7 +42,9 @@
 
   const list=document.createElement('div');list.className='nexusVfxTestList';
   let currentId=null;
+  let previewTimers=[];
   function stopPreview(){
+    previewTimers.forEach(clearTimeout);previewTimers=[];
     if(window.NexusVFX)window.NexusVFX.stop('tester-stop');
     if(window.NexusRonVFX)window.NexusRonVFX.stop();
     const overlay=document.getElementById('winOverlay');
@@ -60,31 +62,54 @@
     const title=document.createElement('div');
     title.className='woTitle'+(kind==='TSUMO'?' tsumo':'');
     title.textContent=kind+' — '+label;
+
+    const winner=document.createElement('div');
+    winner.className='woWinner woFade';winner.id='woStage1';
+    winner.textContent='東家  テストプレイヤー';
+
     const hand=document.createElement('div');
-    hand.className='woHand nexusVfxTestHand';
+    hand.className='woHand woFade nexusVfxTestHand';hand.id='woStage2';
     if(id==='ron_dragon'){
       const sample=['一','二','三','四','五','六','七','八','九','東','東','白','發','中'];
       sample.forEach((value,index)=>{
         const tile=document.createElement('span');
-        tile.className='tile'+(index===sample.length-1?' winTile':'');
+        tile.className='tile';
         tile.textContent=value;
         tile.style.cssText='display:inline-flex;align-items:center;justify-content:center;width:min(30px,6.2vw);height:min(42px,8.7vw);margin:0 .5px;border-radius:4px;background:linear-gradient(145deg,#fffdf5,#e7dcc1);color:#17242b;font-weight:900;font-size:min(16px,3.4vw);box-shadow:inset 0 -3px 0 rgba(120,100,60,.22),0 3px 5px rgba(0,0,0,.4)';
         hand.append(tile);
       });
     }
+
+    const yaku=document.createElement('div');
+    yaku.className='woYaku';
+    const yakuItem=document.createElement('div');
+    yakuItem.className='yk in';yakuItem.textContent='清一色  6翻';
+    yaku.append(yakuItem);
+
+    const score=document.createElement('div');
+    score.className='woScoreLine woFade';score.id='woStage3';
+    score.textContent='跳満  30符  18,000点';
+
+    const points=document.createElement('div');
+    points.className='woPoints woFade';points.id='woPoints';
+    points.textContent='+18,000点';
+
     const hint=document.createElement('div');
     hint.className='nexusVfxTestHint';
     hint.textContent='画面をタップすると終了';
-    card.append(title);
-    if(id==='ron_dragon')card.append(hand);
-    card.append(hint);
+
+    card.append(title,winner,hand,yaku,score,points,hint);
     overlay.classList.remove('woHidden');
     window.__nexusVfxTestActive=true;
     currentId=id;
     let ok=false;
     if(id==='ron_lightning'&&window.NexusVFX)ok=window.NexusVFX.play({eventId:'preview-'+id,duration:4500});
     else if(window.NexusRonVFX)ok=window.NexusRonVFX.play(id,{eventId:'preview-'+id});
-    if(!ok){stopPreview();card.textContent='演出を開始できませんでした。ページを再読み込みしてください。';}
+    if(!ok){stopPreview();card.textContent='演出を開始できませんでした。ページを再読み込みしてください。';return;}
+    if(id==='ron_dragon'){
+      previewTimers.push(setTimeout(()=>{winner.classList.add('in');hand.classList.add('in');},520));
+      previewTimers.push(setTimeout(()=>{score.classList.add('in');points.classList.add('in');},1320));
+    }
   }
 
   for(const [id,kind,label] of effects){
