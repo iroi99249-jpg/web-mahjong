@@ -139,3 +139,45 @@ body.nexusSlashHit > main {
 @media (prefers-reduced-motion:reduce) {
   #winOverlay .woHand.nexusHandRevealed { animation:none; }
 }
+
+
+/* NEXUS SLASH cleanup: separate the title from the hand and keep the glass tight. */
+#winOverlay[data-fx="ron_dragon"] #woCard {
+  position:relative;
+  padding-top:20px;
+  padding-bottom:26px;
+}
+#winOverlay[data-fx="ron_dragon"] #woCard > .woTitle {
+  position:absolute !important;
+  top:-clamp(104px,15vh,132px);
+  left:0;right:0;
+  width:100%;
+  margin:0;
+  z-index:8;
+  font-size:clamp(36px,9vw,50px);
+  line-height:1.05;
+  letter-spacing:.1em;
+}
+#winOverlay[data-fx="ron_dragon"] .woHand {
+  display:flex;
+  flex-wrap:nowrap;
+  justify-content:center;
+  align-items:flex-end;
+  gap:1px;
+  min-height:48px;
+  margin-top:18px;
+}
+#winOverlay[data-fx="ron_dragon"] .woHand .meld { flex-shrink:0; }
+#winOverlay[data-fx="ron_dragon"] .nexusVfxTestHint {
+  margin-top:22px;
+  font-size:11px;
+  opacity:.72;
+}
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .nexusRonCanvas { z-index:3; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHand { z-index:4; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woTitle,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woWinner,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woYaku,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woScoreLine,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woPoints,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHint { z-index:8; }
