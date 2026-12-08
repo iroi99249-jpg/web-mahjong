@@ -149,7 +149,7 @@ body.nexusSlashHit > main {
 }
 #winOverlay[data-fx="ron_dragon"] #woCard > .woTitle {
   position:absolute !important;
-  top:-clamp(104px,15vh,132px);
+  top:calc(-1 * clamp(104px,15vh,132px));
   left:0;right:0;
   width:100%;
   margin:0;
