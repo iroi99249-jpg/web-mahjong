@@ -53,131 +53,126 @@
     c.clearRect(0,0,w,h); c.save(); c.globalCompositeOperation='lighter';
     const fade=Math.min(1,t/250)*Math.min(1,(DURATION-t)/650);
     if (id==='ron_dragon') {
-      // NEXUS SLASH: one decisive diagonal cut across the viewport.
-      // The blade is progressively revealed, then its trail disappears quickly.
+      // NEXUS SLASH: a full-screen cinematic cut with a hard impact.
       const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
-      const cutStart=230, cutEnd=650, trailEnd=1120, impactAt=625;
-      const p0={x:w*.08,y:h*.72};
-      const p1={x:w*.92,y:h*.38};
-      const dx=p1.x-p0.x, dy=p1.y-p0.y;
-      const length=Math.hypot(dx,dy)||1;
-      const nx=-dy/length, ny=dx/length;
-      const control={x:(p0.x+p1.x)*.5+nx*12,y:(p0.y+p1.y)*.5+ny*12};
-      const progress=clamp((t-cutStart)/(cutEnd-cutStart));
-      const tail= t<cutEnd ? 1 : clamp(1-(t-cutEnd)/(trailEnd-cutEnd));
-      const reveal=clamp((t-cutStart)/75);
-      const bladeAlpha=fade*reveal*tail;
-
-      const pointOnCurve=q=>{
-        const inv=1-q;
-        return {
-          x:inv*inv*p0.x+2*inv*q*control.x+q*q*p1.x,
-          y:inv*inv*p0.y+2*inv*q*control.y+q*q*p1.y
-        };
-      };
-      const drawBlade=(width,color,alpha,blur)=>{
+      const easeOut=q=>1-Math.pow(1-q,3);
+      const impactAt=690, cutStart=220, cutEnd=650, trailEnd=1450;
+      const p0={x:-w*.06,y:h*.79}, p1={x:w*1.06,y:h*.22};
+      const dx=p1.x-p0.x, dy=p1.y-p0.y, len=Math.hypot(dx,dy)||1;
+      const nx=-dy/len, ny=dx/len;
+      const control={x:(p0.x+p1.x)*.5+nx*18,y:(p0.y+p1.y)*.5+ny*18};
+      const progress=easeOut(clamp((t-cutStart)/(cutEnd-cutStart)));
+      const tail=clamp(1-(t-cutEnd)/(trailEnd-cutEnd));
+      const bladeAlpha=fade*clamp((t-cutStart)/55)*tail;
+      const point=q=>{const z=1-q;return{x:z*z*p0.x+2*z*q*control.x+q*q*p1.x,y:z*z*p0.y+2*z*q*control.y+q*q*p1.y};};
+      const stroke=(width,color,alpha,blur,offset=0)=>{
         if(alpha<=.001||progress<=0)return;
-        const endPoint=pointOnCurve(progress);
-        c.save();
-        c.globalCompositeOperation='lighter';
-        c.globalAlpha=alpha;
-        c.lineCap='round';c.lineJoin='round';
-        c.strokeStyle=color;c.lineWidth=width;
-        c.shadowColor='#ffe7ae';c.shadowBlur=blur;
-        c.beginPath();c.moveTo(p0.x,p0.y);
-        c.quadraticCurveTo(control.x,control.y,endPoint.x,endPoint.y);
+        const a=point(0),b=point(progress);
+        c.save();c.globalCompositeOperation='lighter';c.globalAlpha=alpha;
+        c.lineCap='round';c.lineJoin='round';c.lineWidth=width;
+        c.strokeStyle=color;c.shadowColor='#fff0c8';c.shadowBlur=blur;
+        c.beginPath();c.moveTo(a.x+nx*offset,a.y+ny*offset);
+        const m=point(progress*.5);
+        c.quadraticCurveTo(m.x+nx*offset,m.y+ny*offset,b.x+nx*offset,b.y+ny*offset);
         c.stroke();c.restore();
       };
 
-      c.save();
-      c.globalCompositeOperation='source-over';
+      // A visible anticipation beat: the battlefield briefly drops in brightness.
+      const anticipation=clamp((t-80)/180)*(1-clamp((t-470)/180));
+      c.save();c.globalCompositeOperation='source-over';
+      c.globalAlpha=fade*.42*anticipation;c.fillStyle='#02050a';c.fillRect(0,0,w,h);
+      c.restore();
 
-      // A brief pre-cut dim makes the strike read as a deliberate impact.
-      const preDim=clamp((t-80)/160)*(1-clamp((t-520)/220));
-      c.globalAlpha=fade*.24*preDim;
-      c.fillStyle='#02050b';c.fillRect(0,0,w,h);
+      // Broad warm aura, hot gold body, and white cutting edge.
+      const blade=c.createLinearGradient(p0.x,p0.y,p1.x,p1.y);
+      blade.addColorStop(0,'rgba(255,178,72,.08)');
+      blade.addColorStop(.16,'rgba(255,190,88,.9)');
+      blade.addColorStop(.5,'rgba(255,255,239,1)');
+      blade.addColorStop(.84,'rgba(255,198,103,.95)');
+      blade.addColorStop(1,'rgba(255,178,72,.08)');
+      stroke(76,blade,bladeAlpha*.36,62);
+      stroke(38,'#ffb94f',bladeAlpha*.55,34);
+      stroke(19,'#fff0c5',bladeAlpha*.95,18);
+      stroke(7,'#ffffff',bladeAlpha,8);
+      stroke(2,'#ffffff',bladeAlpha,2);
+      // A parallel after-image gives the cut a sense of speed and depth.
+      stroke(9,'#ffcf78',bladeAlpha*.34,18,13);
 
-      // One bright blade with a warm outer glow and a clean white cutting edge.
-      const bladeGradient=c.createLinearGradient(p0.x,p0.y,p1.x,p1.y);
-      bladeGradient.addColorStop(0,'rgba(222,170,82,.08)');
-      bladeGradient.addColorStop(.18,'rgba(235,190,111,.8)');
-      bladeGradient.addColorStop(.48,'rgba(255,250,225,1)');
-      bladeGradient.addColorStop(.78,'rgba(245,211,151,.95)');
-      bladeGradient.addColorStop(1,'rgba(222,170,82,.08)');
-      drawBlade(32,bladeGradient,bladeAlpha*.28,30);
-      drawBlade(13,'#e7bd73',bladeAlpha*.82,13);
-      drawBlade(4,'#fffdf2',bladeAlpha,5);
-      drawBlade(1.2,'#ffffff',bladeAlpha*.96,2);
-
-      // Small shards peel off the completed cut; all paths are deterministic per frame.
-      if(t>cutStart+90&&t<1700){
-        const shardAge=clamp((t-impactAt)/850);
-        for(let i=0;i<34;i++){
-          const q=(i*0.61803398875)%1;
-          const base=pointOnCurve(q);
-          const side=(i%2?1:-1);
-          const travel=Math.max(0,t-impactAt)*(.035+(i%5)*.009);
-          const along=(i%7-3)*travel*.12;
-          const px=base.x+nx*(side*travel)+dx/length*along;
-          const py=base.y+ny*(side*travel)+dy/length*along;
-          const alpha=fade*(1-shardAge)*(.24+(i%4)*.14);
-          if(alpha<=.005)continue;
-          c.save();c.globalAlpha=alpha;c.translate(px,py);
-          c.rotate(Math.atan2(dy,dx)+(i%3-.9)*.8);
-          c.fillStyle=i%5===0?'#fff8dc':(i%2?'#e5b766':'#f6d79e');
-          c.fillRect(-1.2,-(2+i%4),2.4,5+i%4);c.restore();
-        }
+      // Impact flash: a short full-screen white/gold punch, then a hot core.
+      const hit=clamp(1-Math.abs(t-impactAt)/145);
+      if(hit>0){
+        c.save();c.globalCompositeOperation='screen';
+        c.globalAlpha=fade*hit*.46;c.fillStyle='#fff4d8';c.fillRect(0,0,w,h);
+        const g=c.createRadialGradient(w*.5,h*.51,0,w*.5,h*.51,Math.max(w,h)*.72);
+        g.addColorStop(0,'rgba(255,255,245,.98)');
+        g.addColorStop(.12,'rgba(255,218,143,.68)');
+        g.addColorStop(.42,'rgba(255,164,66,.18)');
+        g.addColorStop(1,'rgba(255,255,255,0)');
+        c.globalAlpha=fade*hit;c.fillStyle=g;c.fillRect(0,0,w,h);
+        c.restore();
       }
 
-      // The impact flash is very short; it never leaves a permanent beam on screen.
-      const flash=clamp(1-Math.abs(t-impactAt)/115);
-      if(flash>0){
-        c.globalAlpha=fade*flash*.22;
-        c.fillStyle='#fff5db';c.fillRect(0,0,w,h);
-        const burst=c.createRadialGradient(w*.52,h*.49,0,w*.52,h*.49,Math.max(w,h)*.52);
-        burst.addColorStop(0,'rgba(255,241,200,.72)');
-        burst.addColorStop(.24,'rgba(227,178,99,.22)');
-        burst.addColorStop(1,'rgba(255,255,255,0)');
-        c.globalAlpha=fade*flash*.75;c.fillStyle=burst;c.fillRect(0,0,w,h);
-      }
-
-      // Portrait-safe elliptical shockwaves: they expand within the visible screen.
-      const ring=(delay,duration,opacity,scale)=>{
+      // Thick elliptical shock-fronts expand across most of the portrait display.
+      const ring=(delay,duration,alpha,scale,width)=>{
         const q=clamp((t-impactAt-delay)/duration);
         if(t<impactAt+delay||q>=1)return;
-        const eased=1-Math.pow(1-q,2);
-        const rx=4+eased*w*.435*scale;
-        const ry=3+eased*h*.205*scale;
+        const e=easeOut(q), rx=8+e*w*.53*scale, ry=5+e*h*.29*scale;
         c.save();c.globalCompositeOperation='lighter';
-        c.globalAlpha=fade*(1-q)*opacity;
-        c.strokeStyle='#ffe3ae';c.lineWidth=1.8+3.8*(1-q);
-        c.shadowColor='#e9bd78';c.shadowBlur=11*(1-q);
-        c.beginPath();c.ellipse(w*.5,h*.54,rx,ry,-.06,0,Math.PI*2);c.stroke();
-        c.globalAlpha*=.34;c.lineWidth+=3;
-        c.beginPath();c.ellipse(w*.5,h*.54,Math.max(1,rx-3),Math.max(1,ry-2),-.06,0,Math.PI*2);c.stroke();
+        c.globalAlpha=fade*(1-q)*alpha;c.strokeStyle='#fff0c8';
+        c.lineWidth=width*(1-q)+1;c.shadowColor='#ffb84e';c.shadowBlur=24*(1-q);
+        c.beginPath();c.ellipse(w*.5,h*.51,rx,ry,-.08,0,Math.PI*2);c.stroke();
+        c.globalAlpha*=.45;c.lineWidth+=7;
+        c.beginPath();c.ellipse(w*.5,h*.51,Math.max(1,rx-5),Math.max(1,ry-3),-.08,0,Math.PI*2);c.stroke();
         c.restore();
       };
-      ring(0,720,.76,1);
-      ring(115,860,.38,.84);
+      ring(0,900,.95,1,10);
+      ring(85,1080,.64,.84,6);
+      ring(180,1220,.32,.68,4);
 
-      // Radial impact rays are short and restrained, not another permanent ring.
-      const rayProgress=clamp((t-impactAt-15)/420);
-      if(rayProgress>0&&t<impactAt+520){
-        const rayFade=1-rayProgress;
-        for(let i=0;i<20;i++){
-          const a=i*Math.PI*2/20-.18;
-          const inner=(18+rayProgress*36);
-          const outer=inner+rayProgress*(28+(i%4)*13);
-          c.globalAlpha=fade*rayFade*.55;
-          c.strokeStyle=i%4===0?'#fff2cf':'#dfb66e';
-          c.lineWidth=i%4===0?2:1;
-          c.beginPath();
-          c.moveTo(w*.52+Math.cos(a)*inner,h*.49+Math.sin(a)*inner);
-          c.lineTo(w*.52+Math.cos(a)*outer,h*.49+Math.sin(a)*outer);
-          c.stroke();
+      // Long, sharp radial rays make the impact read as a burst, not a quiet ripple.
+      const rayQ=clamp((t-impactAt-5)/620);
+      if(rayQ>0&&t<impactAt+650){
+        const rayFade=1-rayQ;
+        c.save();c.globalCompositeOperation='lighter';
+        for(let i=0;i<32;i++){
+          const a=i*Math.PI*2/32-.12;
+          const inner=18+easeOut(rayQ)*Math.min(w,h)*.07;
+          const outer=inner+easeOut(rayQ)*(34+(i%5)*18);
+          c.globalAlpha=fade*rayFade*(i%4===0?.9:.48);
+          c.strokeStyle=i%4===0?'#fff8e7':'#ffc66d';
+          c.lineWidth=i%4===0?3:1.5;
+          c.beginPath();c.moveTo(w*.5+Math.cos(a)*inner,h*.51+Math.sin(a)*inner);
+          c.lineTo(w*.5+Math.cos(a)*outer,h*.51+Math.sin(a)*outer);c.stroke();
         }
+        c.restore();
       }
-      c.restore();
+
+      // Bright fragments are thrown away from the cut at the instant of impact.
+      if(t>impactAt&&t<impactAt+1050){
+        const age=clamp((t-impactAt)/1050);
+        c.save();c.globalCompositeOperation='lighter';
+        for(let i=0;i<54;i++){
+          const q=(i*.61803398875)%1, base=point(q);
+          const side=i%2?1:-1, speed=24+(i%7)*11;
+          const travel=age*speed, along=(i%9-4)*age*8;
+          const x=base.x+nx*side*travel+dx/len*along;
+          const y=base.y+ny*side*travel+dy/len*along;
+          c.globalAlpha=fade*(1-age)*(.42+(i%4)*.15);
+          c.fillStyle=i%5===0?'#ffffff':(i%2?'#fff0c5':'#ffb84e');
+          c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx)+(i%3-.8)*.75);
+          c.fillRect(-1.5,-(3+i%5),3,8+i%7);c.restore();
+        }
+        c.restore();
+      }
+
+      // The cut leaves a faint diagonal seam for a moment, then the screen clears.
+      const seam=clamp(1-(t-800)/900)*clamp((t-650)/100);
+      if(seam>0){
+        c.save();c.globalCompositeOperation='screen';c.globalAlpha=fade*seam*.2;
+        c.strokeStyle='#ffe8b4';c.lineWidth=2;c.shadowColor='#ffcf7b';c.shadowBlur=18;
+        c.beginPath();c.moveTo(p0.x,p0.y);c.quadraticCurveTo(control.x,control.y,p1.x,p1.y);c.stroke();
+        c.restore();
+      }
     } else if (id==='ron_meteor') {
       for(let i=0;i<4;i++){const start=500+i*430, q=Math.max(0,Math.min(1,(t-start)/620)); if(q<=0||q>=1)continue;
         const x=w*(.18+i*.21)+(i%2?1:-1)*q*w*.25, y=-40+q*(h*.62);
