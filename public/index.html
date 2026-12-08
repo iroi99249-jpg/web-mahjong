@@ -140,8 +140,11 @@
   .setBtn:active { transform:scale(.95); }
   .setRow { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 2px; border-bottom:1px solid rgba(255,255,255,.09); font-size:15px; }
   .setOpts { display:flex; gap:6px; flex:none; }
-  .setOpts button { min-height:36px; padding:6px 15px; border-radius:999px; }
+  .setOpts button { min-height:36px; padding:6px 15px; border-radius:999px; background:rgba(255,255,255,.06); color:#8fa89d; border:1px solid rgba(255,255,255,.20); font-weight:normal; }
   .setOpts button.on { background:#55D6F5; border-color:#55D6F5; color:#06222b; font-weight:bold; }
+  .setSection { margin:20px 0 2px; font-size:13px; font-weight:bold; letter-spacing:.14em; color:#55D6F5; text-align:left; }
+  .setSection:first-of-type { margin-top:6px; }
+  .setRow.dim { opacity:.4; }
   body.noanim .discZone .tile.justDiscarded, body.noanim .plate.current, body.noanim .riichiStick.just, body.noanim #resultBox.celebrate, body.noanim .star, body.noanim .pt { animation:none !important; }
   body.nolabel .souNum { display:none; }
   .myHand .tile.sel { outline:3px solid #f5c86e; outline-offset:1px; transform:translateY(-6px); }
@@ -264,11 +267,14 @@
     </div>
     <div id="panelSettings" style="display:none">
       <h2>設定</h2>
+      <div class="setSection">サウンド</div>
       <div class="setRow"><span>効果音</span><span class="setOpts"><button id="setSoundOn" onclick="setSetting('sound', true)">オン</button><button id="setSoundOff" onclick="setSetting('sound', false)">オフ</button></span></div>
-      <div class="setRow"><span>音量</span><span class="setOpts"><button id="setVolLow" onclick="setSetting('volume', 'low')">小</button><button id="setVolMid" onclick="setSetting('volume', 'mid')">中</button><button id="setVolHigh" onclick="setSetting('volume', 'high')">大</button></span></div>
+      <div class="setRow" id="setVolRow"><span>音量</span><span class="setOpts"><button id="setVolLow" onclick="setSetting('volume', 'low')">小</button><button id="setVolMid" onclick="setSetting('volume', 'mid')">中</button><button id="setVolHigh" onclick="setSetting('volume', 'high')">大</button></span></div>
+      <div class="setSection">表示</div>
       <div class="setRow"><span>和了演出</span><span class="setOpts"><button id="setFxOn" onclick="setSetting('winFx', true)">オン</button><button id="setFxOff" onclick="setSetting('winFx', false)">オフ</button></span></div>
       <div class="setRow"><span>アニメーション</span><span class="setOpts"><button id="setAnimOn" onclick="setSetting('anim', true)">オン</button><button id="setAnimOff" onclick="setSetting('anim', false)">オフ</button></span></div>
       <div class="setRow"><span>牌の数字ラベル</span><span class="setOpts"><button id="setNumOn" onclick="setSetting('tileNum', true)">オン</button><button id="setNumOff" onclick="setSetting('tileNum', false)">オフ</button></span></div>
+      <div class="setSection">操作</div>
       <div class="setRow"><span>打牌の確認（誤タップ防止）</span><span class="setOpts"><button id="setConfOn" onclick="setSetting('confirmDiscard', true)">オン</button><button id="setConfOff" onclick="setSetting('confirmDiscard', false)">オフ</button></span></div>
       <p class="muted">設定はこの端末に保存されます。打牌の確認をオンにすると、牌を1回タップで選んで、もう1回タップで打つようになります。</p>
       <button class="sub" onclick="showHomePanel('menu')">戻る</button>
@@ -713,6 +719,7 @@ function renderSettings(){
     setConfOn: settings.confirmDiscard, setConfOff: !settings.confirmDiscard,
   };
   for (const id in map) { const el = $(id); if (el) el.classList.toggle('on', !!map[id]); }
+  const vr = $('setVolRow'); if (vr) vr.classList.toggle('dim', !settings.sound);
 }
 function setSetting(key, value){
   settings[key] = value;
