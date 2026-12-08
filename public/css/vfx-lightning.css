@@ -15,3 +15,8 @@
 }
 
 #winOverlay.hasNexusVFX .boltFx { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  #winOverlay[data-fx="ron_lightning"] .woFlash { animation: none; opacity: 0; }
+  #winOverlay:not(.hasNexusVFX) .boltFx { animation: none; opacity: .35; }
+}
