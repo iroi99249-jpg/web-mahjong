@@ -56,14 +56,14 @@
       // NEXUS SLASH: a full-screen cinematic cut with a hard impact.
       const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
       const easeOut=q=>1-Math.pow(1-q,3);
-      const impactAt=690, cutStart=220, cutEnd=650, trailEnd=1450;
+      const impactAt=430, cutStart=280, cutEnd=400, trailEnd=1120;
       const p0={x:-w*.06,y:h*.79}, p1={x:w*1.06,y:h*.22};
       const dx=p1.x-p0.x, dy=p1.y-p0.y, len=Math.hypot(dx,dy)||1;
       const nx=-dy/len, ny=dx/len;
       const control={x:(p0.x+p1.x)*.5+nx*18,y:(p0.y+p1.y)*.5+ny*18};
       const progress=easeOut(clamp((t-cutStart)/(cutEnd-cutStart)));
       const tail=clamp(1-(t-cutEnd)/(trailEnd-cutEnd));
-      const bladeAlpha=fade*clamp((t-cutStart)/55)*tail;
+      const bladeAlpha=fade*clamp((t-cutStart)/24)*tail;
       const point=q=>{const z=1-q;return{x:z*z*p0.x+2*z*q*control.x+q*q*p1.x,y:z*z*p0.y+2*z*q*control.y+q*q*p1.y};};
       const stroke=(width,color,alpha,blur,offset=0)=>{
         if(alpha<=.001||progress<=0)return;
@@ -259,7 +259,7 @@
     const s=active;
     if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
     const elapsed=now-s.startedAt;
-    if(s.id==='ron_dragon'&&elapsed>=625)triggerImpactShake(s);
+    if(s.id==='ron_dragon'&&elapsed>=430)triggerImpactShake(s);
     draw(s,elapsed);s.frames++;
     if(now-s.fpsAt>=1200){const fps=s.frames*1000/(now-s.fpsAt);s.lowPower=fps<48;s.frames=0;s.fpsAt=now;}
     if(elapsed>=DURATION){stop();return;}
