@@ -1631,7 +1631,7 @@ function closeWinOverlay(force){
   if (window.NexusVFX) window.NexusVFX.stop('overlay-closed');
   if (window.NexusRonVFX) window.NexusRonVFX.stop('overlay-closed');
   if (woState) { woState.timers.forEach(clearTimeout); if (woState.deferTimer) clearTimeout(woState.deferTimer); if (woState.raf) cancelAnimationFrame(woState.raf); woState = null; }
-  const o = $('winOverlay'); if (o) { o.classList.add('woHidden'); o.dataset.fx = ''; }
+  const o = $('winOverlay'); if (o) { o.classList.add('woHidden'); o.classList.remove('nexusScoreReveal'); o.dataset.fx = ''; }
 }
 let lastWinSfxAt = 0;
 function playWin(mine){
