@@ -174,7 +174,6 @@
     const primary = strikePulse(880, 520);
     const secondary = strikePulse(1510, 410);
     const tertiary = strikePulse(2210, 360);
-    const pulses = [primary, secondary, tertiary];
     current.bolts.forEach((bolt, index) => {
       const strength = index === 0 ? primary : index === 1 ? secondary * 0.78 : tertiary * 0.88;
       drawBolt(ctx, bolt, strength * fade, index === 0 ? 7 : 4.2, reduced);
