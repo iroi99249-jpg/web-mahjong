@@ -1559,8 +1559,10 @@ function closeWinOverlay(force){
   // immediate.
   if (woState && !force) {
     const elapsed = Date.now() - (woState.since || 0);
-    if (elapsed < WO_MIN_MS) {
-      if (!woState.deferTimer) woState.deferTimer = setTimeout(() => closeWinOverlay(true), WO_MIN_MS - elapsed);
+    const activeFx = window.NexusVFX ? window.NexusVFX.getState() : null;
+    const minVisibleMs = activeFx && activeFx.effectId === 'ron_lightning' ? 4500 : WO_MIN_MS;
+    if (elapsed < minVisibleMs) {
+      if (!woState.deferTimer) woState.deferTimer = setTimeout(() => closeWinOverlay(true), minVisibleMs - elapsed);
       return;
     }
   }
