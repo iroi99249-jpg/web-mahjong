@@ -57,8 +57,8 @@
       // The blade is progressively revealed, then its trail disappears quickly.
       const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
       const cutStart=230, cutEnd=650, trailEnd=1120, impactAt=625;
-      const p0={x:w*.075,y:h*.77};
-      const p1={x:w*.925,y:h*.23};
+      const p0={x:w*.08,y:h*.72};
+      const p1={x:w*.92,y:h*.38};
       const dx=p1.x-p0.x, dy=p1.y-p0.y;
       const length=Math.hypot(dx,dy)||1;
       const nx=-dy/length, ny=dx/length;
@@ -141,23 +141,24 @@
         c.globalAlpha=fade*flash*.75;c.fillStyle=burst;c.fillRect(0,0,w,h);
       }
 
-      // Broad circular shockwaves expand beyond the hand area and fade at the edges.
-      const ring=(delay,duration,opacity)=>{
+      // Portrait-safe elliptical shockwaves: they expand within the visible screen.
+      const ring=(delay,duration,opacity,scale)=>{
         const q=clamp((t-impactAt-delay)/duration);
         if(t<impactAt+delay||q>=1)return;
         const eased=1-Math.pow(1-q,2);
-        const radius=10+eased*Math.max(w,h)*.58;
+        const rx=4+eased*w*.435*scale;
+        const ry=3+eased*h*.205*scale;
         c.save();c.globalCompositeOperation='lighter';
         c.globalAlpha=fade*(1-q)*opacity;
-        c.strokeStyle='#ffe3ae';c.lineWidth=1.5+5*(1-q);
-        c.shadowColor='#e9bd78';c.shadowBlur=14*(1-q);
-        c.beginPath();c.arc(w*.52,h*.49,radius,0,Math.PI*2);c.stroke();
-        c.globalAlpha*=.34;c.lineWidth+=5;
-        c.beginPath();c.arc(w*.52,h*.49,radius-5,0,Math.PI*2);c.stroke();
+        c.strokeStyle='#ffe3ae';c.lineWidth=1.8+3.8*(1-q);
+        c.shadowColor='#e9bd78';c.shadowBlur=11*(1-q);
+        c.beginPath();c.ellipse(w*.5,h*.54,rx,ry,-.06,0,Math.PI*2);c.stroke();
+        c.globalAlpha*=.34;c.lineWidth+=3;
+        c.beginPath();c.ellipse(w*.5,h*.54,Math.max(1,rx-3),Math.max(1,ry-2),-.06,0,Math.PI*2);c.stroke();
         c.restore();
       };
-      ring(0,980,.78);
-      ring(145,1120,.42);
+      ring(0,720,.76,1);
+      ring(115,860,.38,.84);
 
       // Radial impact rays are short and restrained, not another permanent ring.
       const rayProgress=clamp((t-impactAt-15)/420);
