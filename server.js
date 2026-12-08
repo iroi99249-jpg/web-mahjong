@@ -1390,7 +1390,7 @@ const server = http.createServer(async (req, res) => {
         // catalog — all information belonging to the caller.
         const perksRes = await accountDb.listPerks(r.account.id);
         if (!perksRes.ok) return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
-        const titlesRes = await accountDb.listTitles(r.account.id).catch(() => ({ ok: false }));
+        const titlesRes = await accountDb.listTitles(r.account.id, { admin: ADMIN_PLAYER_CODES.has(r.account.playerCode) }).catch(() => ({ ok: false }));
         return sendJSON(res, 200, {
           player_code: r.account.playerCode, name: r.account.name, is_guest: r.account.isGuest, username: r.account.username,
           is_admin: ADMIN_PLAYER_CODES.has(r.account.playerCode),
@@ -1491,7 +1491,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       const titleId = b.titleId === undefined ? null : b.titleId;
       if (titleId !== null && typeof titleId !== 'string') return sendJSON(res, 400, { error: '称号の指定が不正です', code: 'invalid-title' });
-      const r = await accountDb.equipTitle(auth.account.id, titleId);
+      const r = await accountDb.equipTitle(auth.account.id, titleId, { admin: ADMIN_PLAYER_CODES.has(auth.account.playerCode) });
       if (!r.ok) {
         if (r.category === 'invalid-title') return sendJSON(res, 400, { error: '称号の指定が不正です', code: 'invalid-title' });
         if (r.category === 'locked') return sendJSON(res, 403, { error: 'まだ解放されていない称号です', code: 'title-locked' });

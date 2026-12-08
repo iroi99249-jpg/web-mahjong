@@ -210,12 +210,35 @@ function sanitizeEquipped(ron, tsumo) {
  * Ids are immutable once issued.
  */
 const TITLE_CATALOG = [
+  // Free titles: anyone can wear these from the start.
   { id: 'beginner', name: '初心者雀士', desc: '誰でも名乗れる、最初の称号', perk: null },
+  { id: 'regular', name: 'よりみちの常連', desc: '誰でも装備できます', perk: null },
+  { id: 'nightowl', name: '夜更かし雀士', desc: '誰でも装備できます', perk: null },
+  { id: 'chill', name: 'のんびり雀士', desc: '誰でも装備できます', perk: null },
+  { id: 'riichi_fan', name: 'リーチ好き', desc: '誰でも装備できます', perk: null },
+  { id: 'tsumo_fan', name: 'ツモ派', desc: '誰でも装備できます', perk: null },
+  { id: 'ron_fan', name: 'ロン派', desc: '誰でも装備できます', perk: null },
+  { id: 'dora_fan', name: 'ドラ好き', desc: '誰でも装備できます', perk: null },
+  { id: 'aka_killer', name: '赤5キラー', desc: '誰でも装備できます', perk: null },
+  { id: 'speedy', name: 'スピード雀士', desc: '誰でも装備できます', perk: null },
+  { id: 'careful', name: '慎重派', desc: '誰でも装備できます', perk: null },
+  { id: 'gambler', name: 'ギャンブラー', desc: '誰でも装備できます', perk: null },
+  { id: 'lucky', name: 'ラッキー雀士', desc: '誰でも装備できます', perk: null },
+  // One title per owned special effect.
   { id: 'lightning', name: '稲妻の使い手', desc: 'ロン演出「ライトニング」を所有', perk: 'ron_lightning' },
   { id: 'dragon', name: '龍を呼ぶ者', desc: 'ロン演出「ドラゴン」を所有', perk: 'ron_dragon' },
   { id: 'moon', name: '月夜の勝者', desc: 'ツモ演出「ムーンライト」を所有', perk: 'tsumo_moon' },
   { id: 'nexus', name: 'ネクサスの継承者', desc: 'ツモ演出「ネクサス」を所有', perk: 'tsumo_nexus' },
+  // Collection milestones.
+  { id: 'hunter', name: '演出ハンター', desc: '特別演出を1つ所有', perk: 'any1' },
+  { id: 'mania', name: '演出マニア', desc: '特別演出を2つ所有', perk: 'any2' },
+  { id: 'connoisseur', name: '演出の目利き', desc: '特別演出を3つ所有', perk: 'any3' },
   { id: 'collector', name: '演出コレクター', desc: '特別演出をすべて所有', perk: 'all' },
+  // Slot completions.
+  { id: 'ron_master', name: 'ロンの求道者', desc: 'ロン演出をすべて所有', perk: 'ron_both' },
+  { id: 'tsumo_master', name: 'ツモの求道者', desc: 'ツモ演出をすべて所有', perk: 'tsumo_both' },
+  // Admin only (the server passes the admin flag in).
+  { id: 'admin', name: '管理者', desc: '管理者だけの称号', perk: 'admin' },
 ];
 const TITLES_BY_ID = new Map(TITLE_CATALOG.map(t => [t.id, t]));
 
@@ -228,10 +251,15 @@ function sanitizeTitle(v) {
   return t ? t.id : null;
 }
 
-function titleUnlocked(title, ownedPerkIds) {
+function titleUnlocked(title, ownedPerkIds, isAdmin) {
   if (!title) return false;
   if (!title.perk) return true;
+  if (title.perk === 'admin') return !!isAdmin;
   if (title.perk === 'all') return PERK_CATALOG.every(p => ownedPerkIds.has(p.id));
+  if (title.perk === 'ron_both') return ownedPerkIds.has('ron_lightning') && ownedPerkIds.has('ron_dragon');
+  if (title.perk === 'tsumo_both') return ownedPerkIds.has('tsumo_moon') && ownedPerkIds.has('tsumo_nexus');
+  const m = /^any([1-9])$/.exec(title.perk);
+  if (m) return ownedPerkIds.size >= Number(m[1]);
   return ownedPerkIds.has(title.perk);
 }
 
@@ -875,8 +903,9 @@ function createDb(options) {
    * currently equipped title (Locker). Unlocks are computed from the
    * account's owned perks only.
    */
-  async function listTitles(accountId) {
+  async function listTitles(accountId, opts) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
+    const isAdmin = !!(opts && opts.admin);
     let ownedRows, s;
     try {
       ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
@@ -886,9 +915,9 @@ function createDb(options) {
     }
     const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
     const equipped = s.rows.length ? sanitizeTitle(s.rows[0][0]) : null;
-    const titles = TITLE_CATALOG.map(t => ({ id: t.id, name: t.name, desc: t.desc, unlocked: titleUnlocked(t, owned) }));
+    const titles = TITLE_CATALOG.map(t => ({ id: t.id, name: t.name, desc: t.desc, unlocked: titleUnlocked(t, owned, isAdmin) }));
     // An equipped title whose unlock was somehow lost reads as none.
-    return { ok: true, titles, equipped: equipped && titleUnlocked(titleById(equipped), owned) ? equipped : null };
+    return { ok: true, titles, equipped: equipped && titleUnlocked(titleById(equipped), owned, isAdmin) ? equipped : null };
   }
 
   /*
@@ -896,8 +925,9 @@ function createDb(options) {
    * pattern as equipPerk, so it never touches the effect columns.
    * Categories: 'invalid-title' | 'locked' | 'disabled' | 'unavailable'.
    */
-  async function equipTitle(accountId, titleId) {
+  async function equipTitle(accountId, titleId, opts) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
+    const isAdmin = !!(opts && opts.admin);
     let value = null;
     if (titleId !== null && titleId !== undefined) {
       const title = titleById(titleId);
@@ -909,7 +939,7 @@ function createDb(options) {
         return { ok: false, category: 'unavailable' };
       }
       const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
-      if (!titleUnlocked(title, owned)) return { ok: false, category: 'locked' };
+      if (!titleUnlocked(title, owned, isAdmin)) return { ok: false, category: 'locked' };
       value = title.id;
     }
     const ts = now();
@@ -1073,8 +1103,8 @@ module.exports = {
   listPerks: (accountId) => defaultDb.listPerks(accountId),
   redeemCode: (accountId, rawCode) => defaultDb.redeemCode(accountId, rawCode),
   equipPerk: (accountId, slot, perkId) => defaultDb.equipPerk(accountId, slot, perkId),
-  listTitles: (accountId) => defaultDb.listTitles(accountId),
-  equipTitle: (accountId, titleId) => defaultDb.equipTitle(accountId, titleId),
+  listTitles: (accountId, opts) => defaultDb.listTitles(accountId, opts),
+  equipTitle: (accountId, titleId, opts) => defaultDb.equipTitle(accountId, titleId, opts),
   normalizeCode: (raw) => defaultDb.normalizeCode(raw),
   PERK_CATALOG,
   TITLE_CATALOG,
