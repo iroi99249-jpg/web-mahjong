@@ -54,8 +54,8 @@
     const fade=Math.min(1,t/250)*Math.min(1,(DURATION-t)/650);
     if (id==='ron_dragon') {
       // Readable eastern dragon: curled body, horned head, whiskers, eye and dorsal spines.
-      const unit=Math.min(w,h)*.88, bob=Math.sin(t*.0035)*.012;
-      glow(c,cx,cy,unit*.48,'rgb(255,105,35)',.14*fade);
+      const unit=Math.min(w,h)*.72, bob=Math.sin(t*.0035)*.012;
+      glow(c,cx,cy,unit*.40,'rgb(255,105,35)',.08*fade);
       c.save();c.translate(cx,cy);c.scale(unit,unit);
       c.lineCap='round';c.lineJoin='round';
 
@@ -68,8 +68,8 @@
         c.bezierCurveTo(-.082,-.205,.075,-.265,.205,-.205);
       };
       // Tail-to-neck body, with a hot inner highlight and warm gold rim.
-      bodyPath();c.strokeStyle='#8c241d';c.globalAlpha=fade*.72;c.lineWidth=.125;c.shadowColor=p[0];c.shadowBlur=25;c.stroke();
-      bodyPath();c.strokeStyle='#f34b2e';c.globalAlpha=fade*.96;c.lineWidth=.082;c.shadowColor='#ff6a35';c.shadowBlur=13;c.stroke();
+      bodyPath();c.strokeStyle='#8c241d';c.globalAlpha=fade*.72;c.lineWidth=.125;c.shadowColor=p[0];c.shadowBlur=12;c.stroke();
+      bodyPath();c.strokeStyle='#f34b2e';c.globalAlpha=fade*.96;c.lineWidth=.082;c.shadowColor='#ff6a35';c.shadowBlur=7;c.stroke();
       bodyPath();c.strokeStyle='#ffc36a';c.globalAlpha=fade*.72;c.lineWidth=.018;c.shadowBlur=5;c.stroke();
 
       // Distinct triangular dorsal spines along the outer curve.
@@ -88,7 +88,7 @@
       c.save();c.translate(.205,-.205+bob);
       const head=c.createLinearGradient(-.08,-.18,.17,.08);
       head.addColorStop(0,'#ffb24d');head.addColorStop(.48,'#f45132');head.addColorStop(1,'#a92325');
-      c.globalAlpha=fade;c.fillStyle=head;c.strokeStyle='#ffd27a';c.lineWidth=.012;c.shadowColor='#ff6338';c.shadowBlur=18;
+      c.globalAlpha=fade;c.fillStyle=head;c.strokeStyle='#ffd27a';c.lineWidth=.012;c.shadowColor='#ff6338';c.shadowBlur=7;
       c.beginPath();
       c.moveTo(-.085,-.035);
       c.quadraticCurveTo(-.105,-.115,-.025,-.155);
@@ -109,7 +109,7 @@
       c.strokeStyle='#ffd27a';c.lineWidth=.022;c.shadowBlur=10;c.stroke();
 
       // Bright eye with a narrow pupil.
-      c.shadowColor='#fff1a8';c.shadowBlur=12;c.fillStyle='#fff3ad';c.beginPath();c.ellipse(.105,-.105,.027,.021,-.2,0,Math.PI*2);c.fill();
+      c.shadowColor='#fff1a8';c.shadowBlur=4;c.fillStyle='#fff3ad';c.beginPath();c.ellipse(.105,-.105,.027,.021,-.2,0,Math.PI*2);c.fill();
       c.fillStyle='#35131a';c.beginPath();c.ellipse(.112,-.105,.007,.019,0,0,Math.PI*2);c.fill();
 
       // Nostrils, teeth and long whiskers make the muzzle readable.
@@ -131,8 +131,8 @@
         c.beginPath();c.arc(x,y,.023,.15,Math.PI*.92);c.stroke();
       }
       // Floating embers follow the dragon's coil.
-      c.globalAlpha=fade*.8;
-      for(let i=0;i<18;i++){
+      c.globalAlpha=fade*.58;
+      for(let i=0;i<12;i++){
         const a=i*2.399+t*.00035,rr=.22+(i%5)*.035;
         c.fillStyle=i%3===0?'#fff0af':p[i%3];
         c.beginPath();c.arc(Math.cos(a)*rr,Math.sin(a)*rr*.72, .006+(i%3)*.002,0,Math.PI*2);c.fill();
