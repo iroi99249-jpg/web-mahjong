@@ -416,13 +416,14 @@
 <style>
 /* NEXUS SLASH hierarchy: a centered title, with Canvas owning the strike flash. */
 #winOverlay[data-fx="ron_dragon"] .woTitle{
-  position:fixed;
-  top:clamp(76px,12vh,126px);
-  left:12px;right:12px;
-  z-index:6;
+  position:absolute;
+  top:-clamp(104px,15vh,132px);
+  left:0;right:0;
+  z-index:8;
   margin:0 auto;
-  font-size:clamp(38px,10vw,56px);
-  line-height:1.04;letter-spacing:.12em;
+  width:100%;
+  font-size:clamp(36px,9vw,50px);
+  line-height:1.05;letter-spacing:.1em;
   color:#fff1c4;
   text-shadow:0 0 16px rgba(255,235,180,.86),0 3px 12px rgba(0,0,0,.92);
   pointer-events:none;
