@@ -147,6 +147,8 @@
   .lockerBtn { position:absolute; top:calc(118px + env(safe-area-inset-top)); right:12px; min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; background:rgba(9,30,22,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(255,217,77,.5); color:#ffe9a8; font-size:13px; transition:transform .08s ease; }
   .lockerBtn:active { transform:scale(.95); }
   .perkRow .pdesc { display:block; font-size:11px; color:#9fb3ab; margin-top:1px; }
+  #panelBack { position:fixed; left:12px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:40; min-height:44px; padding:9px 16px; border-radius:999px; background:rgba(9,30,22,.82); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; font-size:14px; box-shadow:0 4px 14px rgba(0,0,0,.45); }
+  #panelBack:active { transform:scale(.95); }
   .bdg.titleB { background:rgba(255,217,77,.18); color:#ffe9a8; border:1px solid rgba(255,217,77,.45); }
   .setRow { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 2px; border-bottom:1px solid rgba(255,255,255,.09); font-size:15px; }
   .setOpts { display:flex; gap:6px; flex:none; }
@@ -285,6 +287,7 @@
   <!-- ホーム -->
   <section id="homeView">
     <div id="homeError" class="toast" role="alert"></div>
+    <button id="panelBack" style="display:none" onclick="showHomePanel('menu')">← もどる</button>
     <div id="panelMenu">
       <div class="hudBg" aria-hidden="true">
         <div class="hudMoon"></div>
@@ -381,7 +384,7 @@
             <div id="lockerPageTitle" style="display:none">
               <div id="lockerTitles"></div>
               <p class="muted" id="titleMsg"></p>
-              <p class="muted">称号は名前の横に表示されます。誰でも付けられる称号と、特別演出を集めると解放される称号があります。</p>
+              <p class="muted">称号は名前の横に表示されます。実績の回数は、この機能が始まってからのカウントです。</p>
             </div>
             <div id="lockerPageCode" style="display:none">
               <div class="row">
@@ -653,6 +656,7 @@ function showHomePanel(name){
   for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings', 'panelLocker']) {
     $(p).style.display = p === target ? '' : 'none';
   }
+  const pb = $('panelBack'); if (pb) pb.style.display = name === 'menu' ? 'none' : '';
   if (name === 'account') loadAccount();
   if (name === 'locker') { loadAccount(); showLockerCat(lockerCat); }
   if (name === 'settings') { renderSettings(); showSettingsCat(settingsCat); }
@@ -673,7 +677,7 @@ async function loadAccount(){
     $('acctKind').textContent = d.is_guest ? 'ゲスト' : (d.username || '');
     $('acctName').value = d.name;
     acctPerks = { catalog: d.catalog || [], perks: d.perks || [], equipped: d.equipped || { ron: null, tsumo: null } };
-    acctTitles = { titles: d.titles || [], equipped: d.title || null };
+    acctTitles = { titles: d.titles || [], equipped: d.title || null, stats: d.stats || null };
     acctIsAdmin = !!d.is_admin;
     renderPerks();
     renderTitles();
@@ -722,16 +726,32 @@ function titleRowHtml(t, equippedId) {
   const right = state === 'equipped' ? '<span class="pstate muted">装備中</span>'
     : state === 'owned' ? `<button class="pstate" data-title-equip="1" data-title="${t.id}">装備する</button>`
     : '<span class="pstate muted">未解放</span>';
-  return `<div class="perkRow"><span class="pname">${escapeHtml(t.name)}<span class="pdesc">${escapeHtml(t.desc || '')}</span></span><span class="prow">${right}</span></div>`;
+  const prog = t.goal ? `<span class="pdesc">${escapeHtml(t.desc || '')}（現在 ${t.progress || 0}回）</span>` : `<span class="pdesc">${escapeHtml(t.desc || '')}</span>`;
+  return `<div class="perkRow"><span class="pname">${escapeHtml(t.name)}${prog}</span><span class="prow">${right}</span></div>`;
 }
+const TITLE_GROUP_ORDER = ['フリー', '実績：ロン', '実績：ツモ', '実績：勝利数', '実績：役満', '実績：リーチ・一発', '演出', 'その他'];
 function renderTitles(){
   const box = $('lockerTitles');
   if (!box) return;
   if (!acctTitles || !acctTitles.titles.length) { box.innerHTML = '<p class="muted">称号がありません</p>'; return; }
-  let html = '';
   const eq = acctTitles.equipped;
+  const s = acctTitles.stats;
+  let html = '';
+  if (s) html += `<p class="muted" style="margin:2px 0 8px">あなたの記録： ロン ${s.ron}回 ／ ツモ ${s.tsumo}回 ／ 役満 ${s.yakuman}回 ／ リーチ和了 ${s.riichi}回 ／ 一発 ${s.ippatsu}回</p>`;
   html += `<div class="perkRow"><span class="pname">称号なし</span><span class="prow">${eq === null ? '<span class="pstate muted">装備中</span>' : '<button class="pstate" data-title-equip="1" data-title="">外す</button>'}</span></div>`;
-  for (const t of acctTitles.titles) html += titleRowHtml(t, eq);
+  const groups = new Map();
+  for (const t of acctTitles.titles) {
+    const g = t.group || 'その他';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(t);
+  }
+  const order = [...TITLE_GROUP_ORDER.filter(g => groups.has(g)), ...[...groups.keys()].filter(g => !TITLE_GROUP_ORDER.includes(g))];
+  for (const g of order) {
+    const list = groups.get(g);
+    const unlockedCount = list.filter(t => t.unlocked).length;
+    html += `<p class="muted" style="margin:14px 0 2px">${escapeHtml(g)}（${unlockedCount}／${list.length}）</p>`;
+    for (const t of list) html += titleRowHtml(t, eq);
+  }
   box.innerHTML = html;
   box.querySelectorAll('button[data-title-equip]').forEach(btn => {
     btn.onclick = () => equipTitle(btn.getAttribute('data-title') || null);

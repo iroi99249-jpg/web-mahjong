@@ -163,6 +163,11 @@ const SCHEMA = [
      equipped_ron TEXT,
      equipped_tsumo TEXT,
      equipped_title TEXT,
+     stat_ron INTEGER NOT NULL DEFAULT 0,
+     stat_tsumo INTEGER NOT NULL DEFAULT 0,
+     stat_yakuman INTEGER NOT NULL DEFAULT 0,
+     stat_riichi INTEGER NOT NULL DEFAULT 0,
+     stat_ippatsu INTEGER NOT NULL DEFAULT 0,
      updated_at INTEGER NOT NULL
    )`,
   `CREATE TABLE IF NOT EXISTS meta (
@@ -211,35 +216,76 @@ function sanitizeEquipped(ron, tsumo) {
  */
 const TITLE_CATALOG = [
   // Free titles: anyone can wear these from the start.
-  { id: 'beginner', name: '初心者雀士', desc: '誰でも名乗れる、最初の称号', perk: null },
-  { id: 'regular', name: 'よりみちの常連', desc: '誰でも装備できます', perk: null },
-  { id: 'nightowl', name: '夜更かし雀士', desc: '誰でも装備できます', perk: null },
-  { id: 'chill', name: 'のんびり雀士', desc: '誰でも装備できます', perk: null },
-  { id: 'riichi_fan', name: 'リーチ好き', desc: '誰でも装備できます', perk: null },
-  { id: 'tsumo_fan', name: 'ツモ派', desc: '誰でも装備できます', perk: null },
-  { id: 'ron_fan', name: 'ロン派', desc: '誰でも装備できます', perk: null },
-  { id: 'dora_fan', name: 'ドラ好き', desc: '誰でも装備できます', perk: null },
-  { id: 'aka_killer', name: '赤5キラー', desc: '誰でも装備できます', perk: null },
-  { id: 'speedy', name: 'スピード雀士', desc: '誰でも装備できます', perk: null },
-  { id: 'careful', name: '慎重派', desc: '誰でも装備できます', perk: null },
-  { id: 'gambler', name: 'ギャンブラー', desc: '誰でも装備できます', perk: null },
-  { id: 'lucky', name: 'ラッキー雀士', desc: '誰でも装備できます', perk: null },
+  { id: 'beginner', name: '初心者雀士', desc: '誰でも名乗れる、最初の称号', perk: null, group: 'フリー' },
+  { id: 'regular', name: 'よりみちの常連', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  { id: 'nightowl', name: '夜更かし雀士', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  { id: 'chill', name: 'のんびり雀士', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  { id: 'riichi_fan', name: 'リーチ好き', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  { id: 'tsumo_fan', name: 'ツモ派', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  { id: 'ron_fan', name: 'ロン派', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  { id: 'dora_fan', name: 'ドラ好き', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  { id: 'aka_killer', name: '赤5キラー', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  { id: 'speedy', name: 'スピード雀士', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  { id: 'careful', name: '慎重派', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  { id: 'gambler', name: 'ギャンブラー', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  { id: 'lucky', name: 'ラッキー雀士', desc: '誰でも装備できます', perk: null, group: 'フリー' },
+  // Achievement titles: unlocked by lifetime win counters (counted
+  // from when the counters were introduced; earlier wins are unknown).
+  { id: 'ron_1', name: '初ロン', stat: 'ron', n: 1, group: '実績：ロン' },
+  { id: 'ron_5', name: 'ロン職人', stat: 'ron', n: 5, group: '実績：ロン' },
+  { id: 'ron_10', name: 'ロンの達人', stat: 'ron', n: 10, group: '実績：ロン' },
+  { id: 'ron_25', name: 'ロン王', stat: 'ron', n: 25, group: '実績：ロン' },
+  { id: 'ron_50', name: 'ロン皇帝', stat: 'ron', n: 50, group: '実績：ロン' },
+  { id: 'ron_100', name: '伝説のロン', stat: 'ron', n: 100, group: '実績：ロン' },
+  { id: 'tsumo_1', name: '初ツモ', stat: 'tsumo', n: 1, group: '実績：ツモ' },
+  { id: 'tsumo_5', name: 'ツモ職人', stat: 'tsumo', n: 5, group: '実績：ツモ' },
+  { id: 'tsumo_10', name: 'ツモの達人', stat: 'tsumo', n: 10, group: '実績：ツモ' },
+  { id: 'tsumo_25', name: 'ツモ王', stat: 'tsumo', n: 25, group: '実績：ツモ' },
+  { id: 'tsumo_50', name: 'ツモ皇帝', stat: 'tsumo', n: 50, group: '実績：ツモ' },
+  { id: 'tsumo_100', name: '伝説のツモ', stat: 'tsumo', n: 100, group: '実績：ツモ' },
+  { id: 'win_10', name: '二桁勝利', stat: 'wins', n: 10, group: '実績：勝利数' },
+  { id: 'win_30', name: '常勝雀士', stat: 'wins', n: 30, group: '実績：勝利数' },
+  { id: 'win_75', name: '百戦錬磨', stat: 'wins', n: 75, group: '実績：勝利数' },
+  { id: 'win_150', name: '不敗神話', stat: 'wins', n: 150, group: '実績：勝利数' },
+  { id: 'yakuman_1', name: '役満を掴んだ者', stat: 'yakuman', n: 1, group: '実績：役満' },
+  { id: 'yakuman_3', name: '役満ハンター', stat: 'yakuman', n: 3, group: '実績：役満' },
+  { id: 'yakuman_5', name: '役満の申し子', stat: 'yakuman', n: 5, group: '実績：役満' },
+  { id: 'yakuman_10', name: '役満王', stat: 'yakuman', n: 10, group: '実績：役満' },
+  { id: 'riichi_5', name: 'リーチ職人', stat: 'riichi', n: 5, group: '実績：リーチ・一発' },
+  { id: 'riichi_20', name: 'リーチの達人', stat: 'riichi', n: 20, group: '実績：リーチ・一発' },
+  { id: 'riichi_50', name: 'リーチ王', stat: 'riichi', n: 50, group: '実績：リーチ・一発' },
+  { id: 'ippatsu_1', name: '一発！', stat: 'ippatsu', n: 1, group: '実績：リーチ・一発' },
+  { id: 'ippatsu_5', name: '一発職人', stat: 'ippatsu', n: 5, group: '実績：リーチ・一発' },
+  { id: 'ippatsu_15', name: '一発の達人', stat: 'ippatsu', n: 15, group: '実績：リーチ・一発' },
   // One title per owned special effect.
-  { id: 'lightning', name: '稲妻の使い手', desc: 'ロン演出「ライトニング」を所有', perk: 'ron_lightning' },
-  { id: 'dragon', name: '龍を呼ぶ者', desc: 'ロン演出「ドラゴン」を所有', perk: 'ron_dragon' },
-  { id: 'moon', name: '月夜の勝者', desc: 'ツモ演出「ムーンライト」を所有', perk: 'tsumo_moon' },
-  { id: 'nexus', name: 'ネクサスの継承者', desc: 'ツモ演出「ネクサス」を所有', perk: 'tsumo_nexus' },
+  { id: 'lightning', name: '稲妻の使い手', desc: 'ロン演出「ライトニング」を所有', perk: 'ron_lightning', group: '演出' },
+  { id: 'dragon', name: '龍を呼ぶ者', desc: 'ロン演出「ドラゴン」を所有', perk: 'ron_dragon', group: '演出' },
+  { id: 'moon', name: '月夜の勝者', desc: 'ツモ演出「ムーンライト」を所有', perk: 'tsumo_moon', group: '演出' },
+  { id: 'nexus', name: 'ネクサスの継承者', desc: 'ツモ演出「ネクサス」を所有', perk: 'tsumo_nexus', group: '演出' },
   // Collection milestones.
-  { id: 'hunter', name: '演出ハンター', desc: '特別演出を1つ所有', perk: 'any1' },
-  { id: 'mania', name: '演出マニア', desc: '特別演出を2つ所有', perk: 'any2' },
-  { id: 'connoisseur', name: '演出の目利き', desc: '特別演出を3つ所有', perk: 'any3' },
-  { id: 'collector', name: '演出コレクター', desc: '特別演出をすべて所有', perk: 'all' },
+  { id: 'hunter', name: '演出ハンター', desc: '特別演出を1つ所有', perk: 'any1', group: '演出' },
+  { id: 'mania', name: '演出マニア', desc: '特別演出を2つ所有', perk: 'any2', group: '演出' },
+  { id: 'connoisseur', name: '演出の目利き', desc: '特別演出を3つ所有', perk: 'any3', group: '演出' },
+  { id: 'collector', name: '演出コレクター', desc: '特別演出をすべて所有', perk: 'all', group: '演出' },
   // Slot completions.
-  { id: 'ron_master', name: 'ロンの求道者', desc: 'ロン演出をすべて所有', perk: 'ron_both' },
-  { id: 'tsumo_master', name: 'ツモの求道者', desc: 'ツモ演出をすべて所有', perk: 'tsumo_both' },
+  { id: 'ron_master', name: 'ロンの求道者', desc: 'ロン演出をすべて所有', perk: 'ron_both', group: '演出' },
+  { id: 'tsumo_master', name: 'ツモの求道者', desc: 'ツモ演出をすべて所有', perk: 'tsumo_both', group: '演出' },
   // Admin only (the server passes the admin flag in).
-  { id: 'admin', name: '管理者', desc: '管理者だけの称号', perk: 'admin' },
+  { id: 'admin', name: '管理者', desc: '管理者だけの称号', perk: 'admin', group: 'その他' },
 ];
+const STAT_KEYS = ['ron', 'tsumo', 'yakuman', 'riichi', 'ippatsu'];
+const STAT_LABELS = { ron: 'ロン', tsumo: 'ツモ', wins: '和了', yakuman: '役満', riichi: 'リーチ和了', ippatsu: '一発' };
+function emptyStats() { return { ron: 0, tsumo: 0, yakuman: 0, riichi: 0, ippatsu: 0, wins: 0 }; }
+function statsFromRow(row) {
+  const s = emptyStats();
+  if (row) { s.ron = row[0] || 0; s.tsumo = row[1] || 0; s.yakuman = row[2] || 0; s.riichi = row[3] || 0; s.ippatsu = row[4] || 0; }
+  s.wins = s.ron + s.tsumo;
+  return s;
+}
+function titleDesc(t) {
+  if (t.stat) return `${STAT_LABELS[t.stat]}${t.n}回`;
+  return t.desc || '';
+}
 const TITLES_BY_ID = new Map(TITLE_CATALOG.map(t => [t.id, t]));
 
 function titleById(id) {
@@ -251,10 +297,13 @@ function sanitizeTitle(v) {
   return t ? t.id : null;
 }
 
-function titleUnlocked(title, ownedPerkIds, isAdmin) {
+function titleUnlocked(title, ctx) {
   if (!title) return false;
+  const ownedPerkIds = (ctx && ctx.owned) || new Set();
+  const stats = (ctx && ctx.stats) || emptyStats();
+  if (title.stat) return (stats[title.stat] || 0) >= title.n;
   if (!title.perk) return true;
-  if (title.perk === 'admin') return !!isAdmin;
+  if (title.perk === 'admin') return !!(ctx && ctx.admin);
   if (title.perk === 'all') return PERK_CATALOG.every(p => ownedPerkIds.has(p.id));
   if (title.perk === 'ron_both') return ownedPerkIds.has('ron_lightning') && ownedPerkIds.has('ron_dragon');
   if (title.perk === 'tsumo_both') return ownedPerkIds.has('tsumo_moon') && ownedPerkIds.has('tsumo_nexus');
@@ -903,21 +952,51 @@ function createDb(options) {
    * currently equipped title (Locker). Unlocks are computed from the
    * account's owned perks only.
    */
+  async function titleCtx(accountId, isAdmin) {
+    const ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
+    const s = await exec('SELECT equipped_title, stat_ron, stat_tsumo, stat_yakuman, stat_riichi, stat_ippatsu FROM account_settings WHERE account_id = ?', [accountId]);
+    const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
+    const row = s.rows.length ? s.rows[0] : null;
+    return { ctx: { owned, admin: !!isAdmin, stats: statsFromRow(row ? row.slice(1) : null) }, equipped: row ? sanitizeTitle(row[0]) : null };
+  }
+
   async function listTitles(accountId, opts) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
-    const isAdmin = !!(opts && opts.admin);
-    let ownedRows, s;
+    let got;
     try {
-      ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
-      s = await exec('SELECT equipped_title FROM account_settings WHERE account_id = ?', [accountId]);
+      got = await titleCtx(accountId, !!(opts && opts.admin));
     } catch (e) {
       return { ok: false, category: 'unavailable' };
     }
-    const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
-    const equipped = s.rows.length ? sanitizeTitle(s.rows[0][0]) : null;
-    const titles = TITLE_CATALOG.map(t => ({ id: t.id, name: t.name, desc: t.desc, unlocked: titleUnlocked(t, owned, isAdmin) }));
+    const { ctx, equipped } = got;
+    const titles = TITLE_CATALOG.map(t => ({
+      id: t.id, name: t.name, desc: titleDesc(t), group: t.group || 'その他',
+      unlocked: titleUnlocked(t, ctx),
+      progress: t.stat ? (ctx.stats[t.stat] || 0) : null,
+      goal: t.stat ? t.n : null,
+    }));
     // An equipped title whose unlock was somehow lost reads as none.
-    return { ok: true, titles, equipped: equipped && titleUnlocked(titleById(equipped), owned, isAdmin) ? equipped : null };
+    return { ok: true, titles, equipped: equipped && titleUnlocked(titleById(equipped), ctx) ? equipped : null, stats: ctx.stats };
+  }
+
+  /*
+   * Add one win to the lifetime counters (Locker achievements).
+   * Called fire-and-forget by the game server at hand end; a failure
+   * here must never affect the game, so callers ignore the result.
+   */
+  async function recordWinStats(accountId, delta) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const d = {};
+    for (const k of STAT_KEYS) d[k] = delta && delta[k] ? 1 : 0;
+    if (!STAT_KEYS.some(k => d[k])) return { ok: true, skipped: true };
+    const ts = now();
+    try {
+      await exec('INSERT INTO account_settings (account_id, stat_ron, stat_tsumo, stat_yakuman, stat_riichi, stat_ippatsu, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET stat_ron = account_settings.stat_ron + excluded.stat_ron, stat_tsumo = account_settings.stat_tsumo + excluded.stat_tsumo, stat_yakuman = account_settings.stat_yakuman + excluded.stat_yakuman, stat_riichi = account_settings.stat_riichi + excluded.stat_riichi, stat_ippatsu = account_settings.stat_ippatsu + excluded.stat_ippatsu, updated_at = excluded.updated_at',
+        [accountId, d.ron, d.tsumo, d.yakuman, d.riichi, d.ippatsu, ts]);
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    return { ok: true };
   }
 
   /*
@@ -932,14 +1011,13 @@ function createDb(options) {
     if (titleId !== null && titleId !== undefined) {
       const title = titleById(titleId);
       if (!title) return { ok: false, category: 'invalid-title' };
-      let ownedRows;
+      let got;
       try {
-        ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
+        got = await titleCtx(accountId, isAdmin);
       } catch (e) {
         return { ok: false, category: 'unavailable' };
       }
-      const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
-      if (!titleUnlocked(title, owned, isAdmin)) return { ok: false, category: 'locked' };
+      if (!titleUnlocked(title, got.ctx)) return { ok: false, category: 'locked' };
       value = title.id;
     }
     const ts = now();
@@ -965,12 +1043,19 @@ function createDb(options) {
     requests.push({ type: 'close' });
     const out = await pipeline(requests);
     if (out.results.some(r => !r || !r.ok)) throw new DbError('sql');
-    // Migration for databases created before titles existed: add the
-    // column to the existing table. A duplicate-column error simply
-    // means the column is already there, so it is ignored.
-    try {
-      await exec('ALTER TABLE account_settings ADD COLUMN equipped_title TEXT');
-    } catch (e) { /* already migrated */ }
+    // Migrations for databases created before later columns existed:
+    // add each column to the existing table. A duplicate-column error
+    // simply means the column is already there, so it is ignored.
+    for (const ddl of [
+      'ALTER TABLE account_settings ADD COLUMN equipped_title TEXT',
+      'ALTER TABLE account_settings ADD COLUMN stat_ron INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE account_settings ADD COLUMN stat_tsumo INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE account_settings ADD COLUMN stat_yakuman INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE account_settings ADD COLUMN stat_riichi INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE account_settings ADD COLUMN stat_ippatsu INTEGER NOT NULL DEFAULT 0',
+    ]) {
+      try { await exec(ddl); } catch (e) { /* already migrated */ }
+    }
   }
 
   async function bootRecord() {
@@ -1081,7 +1166,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the three operations below (A2), so callers can
   // never compose their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, normalizeCode };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, normalizeCode };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -1105,6 +1190,7 @@ module.exports = {
   equipPerk: (accountId, slot, perkId) => defaultDb.equipPerk(accountId, slot, perkId),
   listTitles: (accountId, opts) => defaultDb.listTitles(accountId, opts),
   equipTitle: (accountId, titleId, opts) => defaultDb.equipTitle(accountId, titleId, opts),
+  recordWinStats: (accountId, delta) => defaultDb.recordWinStats(accountId, delta),
   normalizeCode: (raw) => defaultDb.normalizeCode(raw),
   PERK_CATALOG,
   TITLE_CATALOG,

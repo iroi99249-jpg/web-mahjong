@@ -881,6 +881,19 @@ function endHand(room, result, dealerTenpai) {
   result.fx = null;
   if (result.winner != null && (result.type === 'ron' || result.type === 'tsumo')) {
     result.fx = resolveWinFx(room, result.winner, result.type);
+    // Lifetime win counters for locker achievement titles. Fire and
+    // forget: counting must never delay or break the game.
+    const m = g.seats ? g.seats[result.winner] : null;
+    const wp = g.players ? g.players[result.winner] : null;
+    if (m && m.accountId && accountDb.recordWinStats) {
+      accountDb.recordWinStats(m.accountId, {
+        ron: result.type === 'ron',
+        tsumo: result.type === 'tsumo',
+        yakuman: (result.yakuman || 0) > 0,
+        riichi: !!(wp && wp.riichi),
+        ippatsu: !!(wp && wp.riichi && wp.ippatsu),
+      }).catch(() => {});
+    }
   }
   g.result = result;
   g.phase = 'handEnd';
@@ -1399,6 +1412,7 @@ const server = http.createServer(async (req, res) => {
           catalog: accountDb.PERK_CATALOG || [],
           title: titlesRes.ok ? titlesRes.equipped : (r.account.title || null),
           titles: titlesRes.ok ? titlesRes.titles : [],
+          stats: titlesRes.ok ? titlesRes.stats : null,
         });
       }
       if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
