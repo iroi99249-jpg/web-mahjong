@@ -263,10 +263,7 @@
     stop('replaced');
     const settings = options || {};
     const overlay = document.getElementById('winOverlay');
-    if (!overlay || !overlay.classList.contains('woHidden') === false) {
-      // The overlay must exist and be visible before allocating a canvas.
-      if (!overlay) return false;
-    }
+    if (!overlay || overlay.classList.contains('woHidden')) return false;
     const created = createCanvas(overlay);
     if (!created) return false;
 
