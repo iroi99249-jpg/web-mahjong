@@ -2,11 +2,14 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>麻雀</title>
 <style>
   /* ---- NEXUSテーマ：ダークグリーン × 水色(#55D6F5) × ブルー × シルバー ---- */
   * { box-sizing: border-box; }
+  /* prevent double-tap zoom during fast play (pinch zoom stays) */
+  html, body { touch-action: manipulation; }
+  button, input, select, textarea, a, label { touch-action: manipulation; }
   body { margin:0; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background:#04120d; color:#eaf6f8; display:flex; flex-direction:column; min-height:100dvh; }
   header { padding:6px 12px; background:#061a13; border-bottom:1px solid rgba(85,214,245,.45); display:flex; justify-content:space-between; align-items:center; }
   header h1 { font-size:17px; margin:0; letter-spacing:2px; color:#dfe9ec; }
