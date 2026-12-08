@@ -13,3 +13,5 @@
 @media (prefers-reduced-motion: reduce) {
   .nexusLightningCanvas { opacity: .72; }
 }
+
+#winOverlay.hasNexusVFX .boltFx { display: none; }
