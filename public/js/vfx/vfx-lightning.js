@@ -159,6 +159,21 @@
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
+    // Reduced-motion mode is a static composition: no pulsing glow,
+    // moving sparks, expanding rings, or screen flashes.
+    if (reduced) {
+      const gradient = ctx.createRadialGradient(w * 0.5, h * 0.53, 8, w * 0.5, h * 0.53, Math.max(w, h) * 0.48);
+      gradient.addColorStop(0, 'rgba(255,229,105,0.13)');
+      gradient.addColorStop(0.55, 'rgba(255,190,48,0.045)');
+      gradient.addColorStop(1, 'rgba(255,210,80,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+      drawBolt(ctx, current.bolts[0], 0.78, 6, true);
+      drawBolt(ctx, current.bolts[1], 0.34, 3.5, true);
+      ctx.restore();
+      return;
+    }
+
     const charge = Math.max(0, Math.min(1, (elapsed - 280) / 760));
     const fade = Math.max(0, 1 - Math.max(0, elapsed - 3300) / 1150);
     const glow = charge * fade * (0.10 + 0.12 * Math.sin(elapsed * 0.012));
@@ -229,6 +244,7 @@
     const current = state;
     state = null;
     if (current.raf) cancelAnimationFrame(current.raf);
+    if (current.completionTimer) clearTimeout(current.completionTimer);
     if (current.resizeHandler) window.removeEventListener('resize', current.resizeHandler);
     if (current.visibilityHandler) document.removeEventListener('visibilitychange', current.visibilityHandler);
     const overlay = document.getElementById('winOverlay');
@@ -244,6 +260,7 @@
     if (!state) return;
     const current = state;
     if (document.hidden) {
+      current.hiddenAt = current.hiddenAt || performance.now();
       current.raf = 0;
       return;
     }
@@ -288,19 +305,38 @@
     resize(current);
     current.resizeHandler = () => resize(current);
     current.visibilityHandler = () => {
-      if (!state) return;
+      if (state !== current) return;
       if (document.hidden) {
-        if (state.raf) cancelAnimationFrame(state.raf);
-        state.raf = 0;
-      } else if (!state.raf) {
-        state.raf = requestAnimationFrame(frame);
+        if (current.raf) cancelAnimationFrame(current.raf);
+        current.raf = 0;
+        current.hiddenAt = current.hiddenAt || performance.now();
+      } else {
+        if (current.hiddenAt != null) {
+          const pausedFor = Math.max(0, performance.now() - current.hiddenAt);
+          current.startedAt += pausedFor;
+          current.hiddenAt = null;
+          current.fpsWindowAt = performance.now();
+          current.frameCount = 0;
+        }
+        if (!current.reducedMotion && !current.raf) {
+          current.raf = requestAnimationFrame(frame);
+        }
       }
+    };
+    current.resizeHandler = () => {
+      resize(current);
+      if (current.reducedMotion && state === current) draw(current, 0);
     };
     window.addEventListener('resize', current.resizeHandler, { passive: true });
     document.addEventListener('visibilitychange', current.visibilityHandler);
     state = current;
     overlay.classList.add('hasNexusVFX');
-    current.raf = requestAnimationFrame(frame);
+    if (reducedMotion) {
+      draw(current, 0);
+      current.completionTimer = setTimeout(() => stop('completed'), current.duration);
+    } else {
+      current.raf = requestAnimationFrame(frame);
+    }
     return true;
   }
 
