@@ -3,7 +3,7 @@
  */
 (function () {
   'use strict';
-  if (location.hostname !== 'web-mahjong-pr-2.onrender.com') return;
+  if (location.hostname !== 'web-mahjong-pr-3.onrender.com') return;
 
   const effects = [
     ['ron_lightning','RON','雷'],
