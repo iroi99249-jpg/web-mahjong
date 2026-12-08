@@ -158,8 +158,8 @@
       // Teeth and two long whiskers extend from the muzzle.
       c.fillStyle='#fff0c1';c.beginPath();c.moveTo(.205,.012);c.lineTo(.22,.052);c.lineTo(.238,.012);c.closePath();c.fill();
       c.strokeStyle='#ffe3a4';c.lineWidth=.01;c.beginPath();
-      c.moveTo(.285,-.045);c.bezierCurveTo(.37,-.15,.46,-.14,.53,-.21);
-      c.moveTo(.285,-.02);c.bezierCurveTo(.38,.055,.47,.12,.54,.10);
+      c.moveTo(.285,-.045);c.bezierCurveTo(.34,-.13,.40,-.13,.44,-.18);
+      c.moveTo(.285,-.02);c.bezierCurveTo(.35,.045,.41,.105,.45,.085);
       c.stroke();
 
       // Flowing cheek mane and eyebrow tufts form a distinct eastern-dragon profile.
