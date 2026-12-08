@@ -277,7 +277,7 @@
     const now=performance.now();
     const s={...made,id,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,impactTriggered:false,shakeTimer:0};
     resize(s);
-    const staticFrame=id==='ron_dragon'?660:1400;
+    const staticFrame=id==='ron_dragon'?900:1400;
     s.resize=()=>{resize(s);if(reduced)draw(s,staticFrame);};
     s.visibility=()=>{
       if(document.hidden){if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;s.hiddenAt=s.hiddenAt||performance.now();}
