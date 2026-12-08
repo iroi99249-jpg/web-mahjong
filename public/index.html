@@ -1066,11 +1066,11 @@ $('gachaPullBtn').onclick = pullGacha;
 function renderGachaList(){
   const box = $('gachaList');
   if (!box || !acctPerks) return;
-  const owned = new Set(acctPerks.owned || []);
+  const owned = new Set((acctPerks.perks || []).map(p => p.id));
   box.innerHTML = acctPerks.catalog.map(c => {
     const has = owned.has(c.id);
     const canPreview = has || acctIsAdmin;
-    return `<div class="perkRow"><span>${c.slot === 'ron' ? 'ロン' : 'ツモ'}：${escapeHtml(c.name)}</span><span class="row" style="gap:6px"><span class="pstate">${has ? '所持済み' : '未所持'}</span>${canPreview ? `<button class="sub mini" onclick="previewPerk('${c.slot}','${c.id}')">見る</button>` : ''}</span></div>`;
+    return `<div class="perkRow"><span>${c.type === 'ron' ? 'ロン' : 'ツモ'}：${escapeHtml(c.name)}</span><span class="row" style="gap:6px"><span class="pstate">${has ? '所持済み' : '未所持'}</span>${canPreview ? `<button class="sub mini" onclick="previewPerk('${c.type}','${c.id}')">見る</button>` : ''}</span></div>`;
   }).join('');
 }
 $('gachaListBtn').onclick = () => {
