@@ -322,7 +322,8 @@
           <li>画面右上のボタンで効果音のオン／オフを切り替えられます</li>
         </ul>
         <h3>役の一覧（対応している役）</h3>
-        <p>立直、一発、門前清自摸和、平和、断么九、一盃口、二盃口、役牌（自風・場風・三元牌）、七対子、対々和、三色同順、三色同刻、一気通貫、混全帯么九、純全帯么九、混一色、清一色、国士無双、ドラ・赤ドラ・裏ドラ</p>
+        <p>立直、一発、門前清自摸和、平和、断么九、一盃口、二盃口、役牌（自風・場風・三元牌）、七対子、対々和、三暗刻、三色同順、三色同刻、一気通貫、混全帯么九、純全帯么九、混老頭、小三元、三槓子、混一色、清一色、ドラ・赤ドラ・裏ドラ</p>
+        <p>役満：国士無双、四暗刻、大三元、小四喜・大四喜、字一色、緑一色、清老頭、九蓮宝燈、四槓子（役満の複合とダブル役満にも対応）</p>
         <h3>特別演出について</h3>
         <ul>
           <li>「アカウント・演出」で特別コードを入力すると、ロン／ツモの特別演出を解放できます</li>
@@ -331,7 +332,7 @@
         <h3>注記</h3>
         <ul>
           <li>符計算は簡略化しています（原則30符、七対子は25符）</li>
-          <li>一部の役（三暗刻・小三元・大三元など）と役満には対応していません</li>
+          <li>嶺上開花・海底摸月・河底撈魚・ダブル立直・天和・地和・流し満貫と、加槓・槍槓には対応していません</li>
         </ul>
       </div>
     </div>
@@ -743,7 +744,7 @@ function showWinOverlay(g){
     return `<span class="woParticle${fxv ? ' ' + fxv.shape : ''}" style="--dx:${(Math.cos(a) * d).toFixed(0)}px; --dy:${(Math.sin(a) * d).toFixed(0)}px; --dur:${(0.9 + Math.random() * 0.7).toFixed(2)}s; background:${col}"></span>`;
   }).join('');
   $('winOverlay').dataset.fx = fxv ? r.fx : '';
-  $('woCard').innerHTML = `<div class="woFx">${particles}</div>${fxv ? '<div class="woDeco"></div>' : ''}<div class="woTitle ${isRon ? '' : 'tsumo'}">${isRon ? 'RON!' : 'TSUMO!'}</div><div class="woWinner woFade" id="woStage1">${winner.wind} ${escapeHtml(winner.name)}</div><div class="woHand woFade" id="woStage2">${handTiles}${melds}</div><div class="woYaku">${(r.han || []).map((h, i) => `<div class="yk" id="yk${i}">${escapeHtml(h.name)} <b>${h.han}翻</b></div>`).join('')}</div><div class="woScoreLine woFade" id="woStage3">${r.hanTotal}翻${r.fu}符 ${escapeHtml(String(r.points))}点</div><div class="woPoints woFade" id="woPoints">+0点</div><div class="woHint">タップでスキップ</div>`;
+  $('woCard').innerHTML = `<div class="woFx">${particles}</div>${fxv ? '<div class="woDeco"></div>' : ''}<div class="woTitle ${isRon ? '' : 'tsumo'}">${isRon ? 'RON!' : 'TSUMO!'}</div><div class="woWinner woFade" id="woStage1">${winner.wind} ${escapeHtml(winner.name)}</div><div class="woHand woFade" id="woStage2">${handTiles}${melds}</div><div class="woYaku">${(r.han || []).map((h, i) => `<div class="yk" id="yk${i}">${escapeHtml(h.name)}${r.yakuman ? '' : ` <b>${h.han}翻</b>`}</div>`).join('')}</div><div class="woScoreLine woFade" id="woStage3">${r.yakuman ? `${r.yakuman === 1 ? '役満' : r.yakuman === 2 ? 'ダブル役満' : `役満×${r.yakuman}`} ` : `${r.hanTotal}翻${r.fu}符 `}${escapeHtml(String(r.points))}点</div><div class="woPoints woFade" id="woPoints">+0点</div><div class="woHint">タップでスキップ</div>`;
   $('winOverlay').classList.remove('woHidden');
   playThump();
   const timers = [];
@@ -874,7 +875,9 @@ function render(){
   if (g.phase === 'handEnd' && g.result){
     const r = g.result;
     let html = `<div class="big">${escapeHtml(r.message||'')}</div>`;
-    if (r.han) html += `<div>${r.han.map(h=>`${escapeHtml(h.name)} ${h.han}翻`).join(' / ')} ＝ ${r.hanTotal}翻${r.fu}符</div>`;
+    if (r.han) html += r.yakuman
+      ? `<div>${r.han.map(h=>escapeHtml(h.name)).join(' / ')} ＝ ${r.yakuman === 1 ? '役満' : r.yakuman === 2 ? 'ダブル役満' : `役満×${r.yakuman}`}</div>`
+      : `<div>${r.han.map(h=>`${escapeHtml(h.name)} ${h.han}翻`).join(' / ')} ＝ ${r.hanTotal}翻${r.fu}符</div>`;
     html += `<div class="row"><button onclick="nextHand()">次の局へ</button></div>`;
     $('resultBox').innerHTML = html;
     const rk = (r.message || '') + '|' + g.scores.join(',');

@@ -199,6 +199,15 @@ function evaluateHand(room, seat, winTile, isTsumo) {
   if (suits.size === 1) {
     suitHan = hasHonor ? { name: '混一色', han: closed ? 3 : 2 } : { name: '清一色', han: closed ? 6 : 5 };
   }
+  // Y1 composition facts (decomposition-independent)
+  const GREEN_TILES = new Set([19, 20, 21, 23, 25, 32]); // 2,3,4,6,8 sou + hatsu
+  const isTsuuiisouTiles = allTiles.length > 0 && allTiles.every(x => x.t >= 27);
+  const isRyuuiisouTiles = allTiles.length > 0 && allTiles.every(x => GREEN_TILES.has(x.t));
+  const isAllTerminals = allTiles.length > 0 && allTiles.every(x => x.t < 27 && isTerminalOrHonor(x.t));
+  const isAllTermOrHonor = allTiles.length > 0 && allTiles.every(x => isTerminalOrHonor(x.t));
+  const kanCount = p.melds.filter(m => m.type === 'kan').length;
+  const effWinTile = isTsumo ? (p.drawn ? p.drawn.t : null) : winTile;
+
   const common = [];
   if (p.riichi) common.push({ name: 'リーチ', han: 1 });
   if (p.riichi && p.ippatsu) common.push({ name: '一発', han: 1 });
@@ -216,9 +225,33 @@ function evaluateHand(room, seat, winTile, isTsumo) {
   const isKokushi = p.melds.length === 0 && totalTiles === 14 && th.every(t => counts[t] >= 1);
 
   if (isKokushi) {
-    candidates.push({ hanList: [...common, { name: '国士無双', han: 13 }], isChiitoi: false });
+    let yaku = 1;
+    if (effWinTile != null) {
+      const baseCounts = counts.slice(); baseCounts[effWinTile]--;
+      if (th.every(t => baseCounts[t] >= 1)) yaku = 2; // held all 13 kinds: 13-wait
+    }
+    candidates.push({ hanList: [{ name: '国士無双', han: 13 * yaku }], isChiitoi: false, yakuman: yaku });
   }
-  if (isChiitoi) {
+  // chuuren poutou (closed, one suit, 1112345678999 + one of the suit)
+  const isChuurenShape = p.melds.length === 0 && totalTiles === 14 && suits.size === 1 && !hasHonor && (() => {
+    const s0 = [...suits][0] * 9;
+    return counts[s0] >= 3 && counts[s0 + 8] >= 3 && [1, 2, 3, 4, 5, 6, 7].every(r => counts[s0 + r] >= 1);
+  })();
+  if (isChuurenShape) {
+    let yaku = 1;
+    if (effWinTile != null) {
+      const s0 = [...suits][0] * 9;
+      const baseCounts = counts.slice(); baseCounts[effWinTile]--;
+      const pat = [3, 1, 1, 1, 1, 1, 1, 1, 3];
+      if (pat.every((n, r) => baseCounts[s0 + r] === n)) yaku = 2; // pure 9-wait
+    }
+    candidates.push({ hanList: [{ name: '九蓮宝燈', han: 13 * yaku }], isChiitoi: false, yakuman: yaku });
+  }
+  if (isChiitoi && isTsuuiisouTiles) {
+    candidates.push({ hanList: [{ name: '字一色', han: 13 }], isChiitoi: false, yakuman: 1 });
+  } else if (isChiitoi && isRyuuiisouTiles) {
+    candidates.push({ hanList: [{ name: '緑一色', han: 13 }], isChiitoi: false, yakuman: 1 });
+  } else if (isChiitoi) {
     const list = [...common, { name: '七対子', han: 2 }];
     if (isTanyao) list.push({ name: '断ヤオ九', han: 1 });
     // chanta / junchan on seven pairs: every pair is terminal or honor
@@ -242,6 +275,33 @@ function evaluateHand(room, seat, winTile, isTsumo) {
   for (const dec of decomps) {
     const list = [...common];
     const allSets = dec.sets.concat(meldSets);
+    const tripSets = allSets.filter(s => s.kind === 'trip');
+    const dragonTrips = tripSets.filter(s => s.t >= 31).length;
+    const windTrips = tripSets.filter(s => s.t >= 27 && s.t <= 30).length;
+    // concealed triplets: closed-hand sets (a triplet completed by the
+    // ron tile itself counts as open, unless the hand already held 3)
+    // plus closed melds (ankan). Open melds never count.
+    let concealedTrips = 0;
+    for (const s of dec.sets) {
+      if (s.kind !== 'trip') continue;
+      if (!isTsumo && winTile != null && s.t === winTile && counts[winTile] < 4) continue;
+      concealedTrips++;
+    }
+    for (const m of p.melds) if (m.type !== 'chi' && !m.open) concealedTrips++;
+    // yakuman for this decomposition: only the yakuman are scored
+    const yakuEntries = [];
+    let yakuMult = 0;
+    const addYaku = (name, mult) => { yakuEntries.push({ name, han: 13 * mult }); yakuMult += mult; };
+    if (isTsuuiisouTiles) addYaku('字一色', 1);
+    if (isRyuuiisouTiles) addYaku('緑一色', 1);
+    if (dragonTrips === 3) addYaku('大三元', 1);
+    if (windTrips === 4) addYaku('大四喜', 2);
+    else if (windTrips === 3 && dec.pair >= 27 && dec.pair <= 30) addYaku('小四喜', 1);
+    if (concealedTrips === 4) addYaku('四暗刻', (effWinTile != null && dec.pair === effWinTile) ? 2 : 1);
+    if (kanCount === 4) addYaku('四槓子', 1);
+    if (isAllTerminals && tripSets.length === 4) addYaku('清老頭', 1);
+    if (yakuMult > 0) { candidates.push({ hanList: yakuEntries, isChiitoi: false, yakuman: yakuMult }); continue; }
+    const isHonroutou = isAllTermOrHonor && tripSets.length === 4;
     // yakuhai triplets (closed sets + melds)
     for (const s of allSets) {
       if (s.kind !== 'trip') continue;
@@ -249,8 +309,12 @@ function evaluateHand(room, seat, winTile, isTsumo) {
       else if (s.t === roundWind) list.push({ name: '役牌（場風）', han: 1 });
       else if (s.t === seatWind) list.push({ name: '役牌（自風）', han: 1 });
     }
-    // toitoi
-    if (allSets.length === 4 && allSets.every(s => s.kind === 'trip')) list.push({ name: '対々和', han: 2 });
+    // toitoi (honroutou replaces toitoi + chanta, see below)
+    if (!isHonroutou && allSets.length === 4 && allSets.every(s => s.kind === 'trip')) list.push({ name: '対々和', han: 2 });
+    if (isHonroutou) list.push({ name: '混老頭', han: 2 });
+    if (concealedTrips === 3) list.push({ name: '三暗刻', han: 2 });
+    if (dragonTrips === 2 && dec.pair >= 31) list.push({ name: '小三元', han: 2 });
+    if (kanCount === 3) list.push({ name: '三槓子', han: 2 });
     // pinfu: closed, all sequences, pair is not a yakuhai pair.
     // (Wait shape / fu details stay simplified: fu is fixed at 30.)
     if (closed && allSets.every(s => s.kind === 'seq') && !isYakuhaiType(dec.pair)) {
@@ -289,7 +353,7 @@ function evaluateHand(room, seat, winTile, isTsumo) {
       }
     }
     // chanta / junchan: every set and the pair touches a terminal or honor
-    if (allSets.length === 4 && allSets.every(setHasTerminalOrHonor) && isTerminalOrHonor(dec.pair)) {
+    if (!isHonroutou && allSets.length === 4 && allSets.every(setHasTerminalOrHonor) && isTerminalOrHonor(dec.pair)) {
       const anyHonor = allSets.some(setHasHonor) || dec.pair >= 27;
       if (anyHonor) list.push({ name: '混全帯ヤオ九', han: closed ? 2 : 1 });
       else list.push({ name: '純全帯ヤオ九', han: closed ? 3 : 2 });
@@ -303,7 +367,14 @@ function evaluateHand(room, seat, winTile, isTsumo) {
   let best = null;
   for (const cand of candidates) {
     const n = cand.hanList.reduce((a, h) => a + h.han, 0);
-    if (!best || n > best.hanCount) best = { hanList: cand.hanList, hanCount: n, isChiitoi: cand.isChiitoi };
+    const y = cand.yakuman || 0;
+    if (!best || y > best.yakuman || (y === best.yakuman && n > best.hanCount)) {
+      best = { hanList: cand.hanList, hanCount: n, isChiitoi: cand.isChiitoi, yakuman: y };
+    }
+  }
+  if (best.yakuman > 0) {
+    // yakuman: no dora, no other yaku; han is 13 per yakuman multiple
+    return { hanList: best.hanList, han: best.hanCount, fu: 30, yakuman: best.yakuman, isDealer: seat === g.dealer };
   }
   const han = best.hanList.slice();
   let hanCount = best.hanCount;
@@ -316,7 +387,7 @@ function evaluateHand(room, seat, winTile, isTsumo) {
   }
   if (dora > 0) { han.push({ name: 'ドラ', han: dora }); hanCount += dora; }
   const fu = best.isChiitoi ? 25 : 30;
-  return { hanList: han, han: hanCount, fu, isDealer: seat === g.dealer };
+  return { hanList: han, han: hanCount, fu, yakuman: 0, isDealer: seat === g.dealer };
 }
 function countDoraWith(room, p, inds) {
   let n = 0;
@@ -331,9 +402,10 @@ function hasAnySequence(counts) {
   return false;
 }
 function ceil100(n) { return Math.ceil(n / 100) * 100; }
-function scorePoints(han, fu, isDealer, isTsumo) {
+function scorePoints(han, fu, isDealer, isTsumo, yakuman) {
   let base;
-  if (han >= 13) base = 8000;
+  if (yakuman > 0) base = 8000 * yakuman;
+  else if (han >= 13) base = 8000;
   else if (han >= 11) base = 6000;
   else if (han >= 8) base = 4000;
   else if (han >= 6) base = 3000;
@@ -708,6 +780,10 @@ function advanceTurn(room) {
   runCPULoop(room);
 }
 
+function yakumanLabel(y) {
+  if (!y) return null;
+  return y === 1 ? '役満' : y === 2 ? 'ダブル役満' : `役満×${y}`;
+}
 function doRon(room, seat, tile, fromSeat) {
   const g = room.game;
   const ev = evaluateHand(room, seat, tile.t, false);
@@ -718,14 +794,14 @@ function doRon(room, seat, tile, fromSeat) {
     p.hand = p.hand.filter(t => t.id !== tile.id);
     advanceTurn(room); return;
   }
-  const pts = scorePoints(ev.han, ev.fu, ev.isDealer, false);
+  const pts = scorePoints(ev.han, ev.fu, ev.isDealer, false, ev.yakuman || 0);
   let total = pts.total + g.honba * 300;
   g.scores[seat] += total + g.riichiSticks * 1000;
   g.scores[fromSeat] -= total;
   g.riichiSticks = 0;
   endHand(room, {
-    type: 'ron', winner: seat, loser: fromSeat, winTile: tile, han: ev.hanList, hanTotal: ev.han, fu: ev.fu,
-    points: pts.label, total, hand: p.hand, message: `${p.name} のロン ${ev.han}翻${ev.fu}符 ${total}点`,
+    type: 'ron', winner: seat, loser: fromSeat, winTile: tile, han: ev.hanList, hanTotal: ev.han, fu: ev.fu, yakuman: ev.yakuman || 0,
+    points: pts.label, total, hand: p.hand, message: `${p.name} のロン ${yakumanLabel(ev.yakuman) || `${ev.han}翻${ev.fu}符`} ${total}点`,
   });
 }
 function doTsumo(room, seat) {
@@ -733,7 +809,7 @@ function doTsumo(room, seat) {
   const p = g.players[seat];
   const ev = evaluateHand(room, seat, null, true);
   if (!ev) return { error: 'アガリ形ではありません' };
-  const pts = scorePoints(ev.han, ev.fu, ev.isDealer, true);
+  const pts = scorePoints(ev.han, ev.fu, ev.isDealer, true, ev.yakuman || 0);
   let total = pts.total + g.honba * 100; // honba: 100 per player on tsumo (simplified total adds honba*numPlayers below)
   total = pts.total + g.honba * 100 * room.numPlayers;
   for (let i = 0; i < room.numPlayers; i++) {
@@ -748,8 +824,8 @@ function doTsumo(room, seat) {
   g.scores[seat] += g.riichiSticks * 1000;
   g.riichiSticks = 0;
   endHand(room, {
-    type: 'tsumo', winner: seat, winTile: p.drawn || null, han: ev.hanList, hanTotal: ev.han, fu: ev.fu,
-    points: pts.label, total, hand: p.hand, message: `${p.name} のツモ ${ev.han}翻${ev.fu}符 ${pts.label}`,
+    type: 'tsumo', winner: seat, winTile: p.drawn || null, han: ev.hanList, hanTotal: ev.han, fu: ev.fu, yakuman: ev.yakuman || 0,
+    points: pts.label, total, hand: p.hand, message: `${p.name} のツモ ${yakumanLabel(ev.yakuman) || `${ev.han}翻${ev.fu}符`} ${pts.label}`,
   });
   return { ok: true };
 }
