@@ -76,20 +76,24 @@
     c.clearRect(0,0,w,h); c.save(); c.globalCompositeOperation='lighter';
     const fade=Math.min(1,t/250)*Math.min(1,(DURATION-t)/650);
     if (id==='ron_dragon') {
-      // NEXUS SLASH: one diagonal blade, then each real tile fractures in sequence.
+      // NEXUS SLASH: a full-viewport diagonal cut hits the winning hand,
+      // then a center-out fracture wave runs across every visible tile.
       const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
       const easeOut=q=>1-Math.pow(1-q,3);
-      const impactAt=430,cutStart=300,cutEnd=390,trailEnd=760;
+      const impactAt=430,cutStart=300,cutEnd=390,trailEnd=790;
       const target=s.handTarget||{left:w*.08,right:w*.92,top:h*.5-18,bottom:h*.5+18,x:w*.5,y:h*.5,w:w*.84,h:36,tiles:[]};
       const {left,right,top,bottom,x:hitX,y:hitY}=target;
-      // The blade enters below-left and exits above-right, clearly crossing the hand.
-      const p0={x:left-12,y:bottom+target.h*.62};
-      const p1={x:right+12,y:top-target.h*.62};
+
+      // A true lower-left to upper-right slash through the center of the hand.
+      const angle=-Math.PI*.25,ux=Math.cos(angle),uy=Math.sin(angle);
+      const span=Math.max(w,h)*.78;
+      const p0={x:hitX-ux*span,y:hitY-uy*span};
+      const p1={x:hitX+ux*span,y:hitY+uy*span};
       const dx=p1.x-p0.x,dy=p1.y-p0.y,len=Math.hypot(dx,dy)||1;
       const nx=-dy/len,ny=dx/len;
       const progress=easeOut(clamp((t-cutStart)/(cutEnd-cutStart)));
       const tail=clamp(1-(t-cutEnd)/(trailEnd-cutEnd));
-      const bladeAlpha=fade*clamp((t-cutStart)/18)*tail;
+      const bladeAlpha=fade*clamp((t-cutStart)/16)*tail;
       const point=q=>({x:p0.x+dx*q,y:p0.y+dy*q});
       const stroke=(width,color,alpha,blur,offset=0)=>{
         if(alpha<=.001||progress<=0)return;
@@ -101,138 +105,130 @@
         c.lineTo(end.x+nx*offset,end.y+ny*offset);c.stroke();c.restore();
       };
 
-      // A narrow anticipation glow gathers around the hand, leaving the face visible.
-      const anticipation=clamp((t-100)/150)*(1-clamp((t-420)/130));
+      // Brief anticipation gathers light around the hand, while the tiles stay visible.
+      const anticipation=clamp((t-90)/170)*(1-clamp((t-420)/125));
       if(anticipation>0){
-        c.save();c.globalAlpha=fade*anticipation*.22;
-        const glow=c.createRadialGradient(hitX,hitY,0,hitX,hitY,Math.max(target.w*.52,80));
-        glow.addColorStop(0,'rgba(255,220,153,.24)');
-        glow.addColorStop(1,'rgba(255,220,153,0)');
-        c.fillStyle=glow;c.fillRect(left-60,top-55,target.w+120,target.h+110);c.restore();
+        c.save();c.globalAlpha=fade*anticipation*.2;
+        const g=c.createRadialGradient(hitX,hitY,0,hitX,hitY,Math.max(target.w*.54,90));
+        g.addColorStop(0,'rgba(255,220,153,.3)');
+        g.addColorStop(1,'rgba(255,220,153,0)');
+        c.fillStyle=g;c.fillRect(left-70,top-65,target.w+140,target.h+130);c.restore();
       }
 
-      // Fast blade with a controlled gold wake and a white-hot cutting edge.
+      // Broad gold wake, hot core and a crisp white cutting edge.
       const blade=c.createLinearGradient(p0.x,p0.y,p1.x,p1.y);
-      blade.addColorStop(0,'rgba(255,177,75,0)');
-      blade.addColorStop(.22,'rgba(255,195,99,.96)');
-      blade.addColorStop(.5,'rgba(255,255,244,1)');
-      blade.addColorStop(.82,'rgba(255,194,94,.92)');
-      blade.addColorStop(1,'rgba(255,177,75,0)');
-      stroke(30,blade,bladeAlpha*.30,30);
-      stroke(13,'#ffc45f',bladeAlpha*.72,17);
-      stroke(5,'#fff3d0',bladeAlpha,8);
-      stroke(1.7,'#ffffff',bladeAlpha,3,-2);
+      blade.addColorStop(0,'rgba(255,172,63,0)');
+      blade.addColorStop(.18,'rgba(255,189,83,.94)');
+      blade.addColorStop(.48,'rgba(255,255,244,1)');
+      blade.addColorStop(.82,'rgba(255,190,79,.94)');
+      blade.addColorStop(1,'rgba(255,172,63,0)');
+      stroke(54,blade,bladeAlpha*.25,54);
+      stroke(25,'#ffb94f',bladeAlpha*.58,30);
+      stroke(10,'#fff0c5',bladeAlpha,15);
+      stroke(3.5,'#ffffff',bladeAlpha,5);
+      stroke(1.2,'#ffffff',bladeAlpha*.95,2,-3);
+      stroke(8,'rgba(255,218,145,.72)',bladeAlpha*.28,15,11);
 
-      // Small, sharp hit flash and a short single-frame-like impact punch.
-      const hit=clamp(1-Math.abs(t-impactAt)/90);
+      // A very short impact flash, centered on the actual hand rather than the whole page.
+      const hit=clamp(1-Math.abs(t-impactAt)/82);
       if(hit>0){
         c.save();c.globalCompositeOperation='screen';
-        const radius=Math.max(target.w*.48,target.h*3,64);
+        const radius=Math.max(target.w*.52,target.h*4,76);
         const flash=c.createRadialGradient(hitX,hitY,0,hitX,hitY,radius);
         flash.addColorStop(0,'rgba(255,255,246,.92)');
-        flash.addColorStop(.2,'rgba(255,214,135,.44)');
+        flash.addColorStop(.2,'rgba(255,216,139,.5)');
         flash.addColorStop(1,'rgba(255,255,255,0)');
-        c.globalAlpha=fade*hit*.8;c.fillStyle=flash;
-        c.fillRect(left-radius,top-radius,target.w+radius*2,target.h+radius*2);c.restore();
+        c.globalAlpha=fade*hit*.85;c.fillStyle=flash;
+        c.fillRect(left-radius,top-radius,target.w+radius*2,target.h+radius*2);
+        // A compact impact cross adds a sharp hit point without a decorative ring.
+        c.globalAlpha=fade*hit*.72;c.strokeStyle='#fff7df';c.lineWidth=2.2;
+        c.beginPath();c.moveTo(hitX-18,hitY);c.lineTo(hitX+18,hitY);
+        c.moveTo(hitX,hitY-12);c.lineTo(hitX,hitY+12);c.stroke();
+        c.restore();
       }
 
-      // Each real tile is hit in sequence. Draw cracks on the tile faces themselves.
+      // Fracture wave starts at the struck center tile and jumps outward to both ends.
       const crackAge=t-impactAt;
       const tileRects=target.tiles||[];
+      const centerIndex=(tileRects.length-1)*.5;
       for(let i=0;i<tileRects.length;i++){
-        const tile=tileRects[i],local=crackAge-i*11;
-        if(local<-42||local>620)continue;
-        const appear=clamp((local+42)/70);
-        const fadeOut=clamp(1-Math.max(0,local-210)/410);
+        const tile=tileRects[i];
+        const distance=Math.abs(i-centerIndex);
+        const local=crackAge-18-distance*17;
+        if(local<-38||local>650)continue;
+        const appear=clamp((local+38)/64);
+        const fadeOut=clamp(1-Math.max(0,local-240)/390);
         const alpha=fade*appear*fadeOut;
         if(alpha<=.004)continue;
 
-        const inset=1.2,tx=tile.left+inset,ty=tile.top+inset;
+        const inset=1.1,tx=tile.left+inset,ty=tile.top+inset;
         const tw=Math.max(4,tile.w-inset*2),th=Math.max(4,tile.h-inset*2);
         const rowQ=tileRects.length>1?i/(tileRects.length-1):.5;
-        const hitX=tx+tw*(.47+((i%3)-1)*.025);
-        const hitY=ty+th*(.78-rowQ*.56);
-        const xL=tx+1,xR=tx+tw-1,yT=ty+1,yB=ty+th-1;
-        const startY=clamp(hitY+th*.16,yT,yB);
-        const endY=clamp(hitY-th*.16,yT,yB);
+        const cx=tx+tw*(.49+((i%3)-1)*.018);
+        const cy=ty+th*(.78-rowQ*.56);
+        const topY=ty+1,bottomY=ty+th-1,leftX=tx+1,rightX=tx+tw-1;
 
-        c.save();
-        c.beginPath();c.rect(tx,ty,tw,th);c.clip();
+        c.save();c.beginPath();c.rect(tx,ty,tw,th);c.clip();
         c.globalCompositeOperation='screen';
 
-        // Jagged diagonal split with a bright impact node.
-        c.globalAlpha=alpha*.96;c.strokeStyle='#fffdf1';c.lineWidth=1.55;
-        c.shadowColor='#ffe5ae';c.shadowBlur=5;
+        // A jagged diagonal fracture crosses each tile face.
+        c.globalAlpha=alpha*.98;c.strokeStyle='#fffdf1';c.lineWidth=1.7;
+        c.shadowColor='#ffe5ae';c.shadowBlur=6;
         c.beginPath();
-        c.moveTo(xL,startY);
-        c.lineTo(tx+tw*.30,startY-th*.045);
-        c.lineTo(hitX,hitY);
-        c.lineTo(tx+tw*.68,endY+th*.035);
-        c.lineTo(xR,endY);
+        c.moveTo(leftX,clamp(cy+th*.17,topY,bottomY));
+        c.lineTo(tx+tw*.29,clamp(cy+th*.075,topY,bottomY));
+        c.lineTo(cx,cy);
+        c.lineTo(tx+tw*.70,clamp(cy-th*.065,topY,bottomY));
+        c.lineTo(rightX,clamp(cy-th*.17,topY,bottomY));
         c.stroke();
 
-        // A fork rises to the upper edge and another falls to the lower edge.
-        c.globalAlpha=alpha*.88;c.strokeStyle='rgba(255,239,205,.98)';c.lineWidth=1.05;
-        c.beginPath();
-        c.moveTo(hitX,hitY);
-        c.lineTo(hitX-tw*.17,hitY-th*.18);
-        c.lineTo(hitX-tw*.30,yT+1);
-        c.stroke();
-        c.beginPath();
-        c.moveTo(hitX,hitY);
-        c.lineTo(hitX+tw*.16,hitY+th*.17);
-        c.lineTo(hitX+tw*.31,yB-1);
-        c.stroke();
+        // Two sharp forks connect the slash to opposite tile edges.
+        c.globalAlpha=alpha*.86;c.strokeStyle='rgba(255,239,205,.98)';c.lineWidth=1.05;
+        c.beginPath();c.moveTo(cx,cy);
+        c.lineTo(cx-tw*.16,cy-th*.18);
+        c.lineTo(cx-tw*.27,topY);c.stroke();
+        c.beginPath();c.moveTo(cx,cy);
+        c.lineTo(cx+tw*.16,cy+th*.17);
+        c.lineTo(cx+tw*.29,bottomY);c.stroke();
 
-        // Small ceramic chips lift from alternating tile edges.
-        const chipAge=clamp((local-10)/230);
-        if(chipAge>0&&(i%3===1)){
-          const dir=i%2?1:-1;
-          const chipX=dir>0?xR-2:xL+2;
-          const chipY=dir>0?endY:startY;
-          const size=Math.max(2.5,Math.min(4.5,tw*.15));
-          c.save();c.translate(chipX+dir*chipAge*5,chipY-dir*chipAge*3);
-          c.rotate(dir*chipAge*.9);
-          c.globalAlpha=alpha*(1-chipAge)*.85;
-          c.fillStyle='rgba(255,246,220,.92)';
-          c.beginPath();c.moveTo(0,-size);c.lineTo(dir*size*1.6,0);c.lineTo(0,size*.8);c.closePath();c.fill();
-          c.restore();
-        }
+        // Hairline after-cracks add detail only around the impact point.
+        c.globalAlpha=alpha*.55;c.lineWidth=.65;
+        c.beginPath();c.moveTo(cx-tw*.16,cy-th*.18);
+        c.lineTo(cx-tw*.27,cy-th*.29);
+        c.moveTo(cx+tw*.16,cy+th*.17);
+        c.lineTo(cx+tw*.24,cy+th*.29);c.stroke();
 
-        // Flash at the exact point each tile is struck.
-        const spark=clamp(1-Math.abs(local-24)/48);
+        // A tiny ceramic glint marks the moment the fracture reaches this tile.
+        const spark=clamp(1-Math.abs(local-22)/42);
         if(spark>0){
-          c.globalAlpha=alpha*spark*.95;c.fillStyle='#fff9e7';
-          c.shadowBlur=8;c.beginPath();c.arc(hitX,hitY,1+spark*1.8,0,Math.PI*2);c.fill();
+          c.globalAlpha=alpha*spark;c.fillStyle='#fff9e7';
+          c.shadowBlur=9;c.beginPath();c.arc(cx,cy,1.2+spark*1.8,0,Math.PI*2);c.fill();
         }
         c.restore();
       }
 
-      // Four small glass slivers lift from selected tile impacts, not from the whole screen.
-      const shardAge=crackAge-85;
-      if(shardAge>0&&shardAge<390&&tileRects.length){
-        const q=clamp(shardAge/390);
-        for(let i=0;i<Math.min(4,tileRects.length);i++){
-          const tileIndex=Math.round((tileRects.length-1)*(.16+i*.22));
-          const tile=tileRects[tileIndex];
-          const rowQ=tileRects.length>1?tileIndex/(tileRects.length-1):.5;
-          const x=tile.x,y=tile.top+tile.h*(.84-rowQ*.68);
-          const direction=i%2?1:-1,dist=q*(8+i*3);
-          const size=3+(i%2)*1.5;
-          c.save();c.translate(x+nx*direction*dist,y+ny*direction*dist);
-          c.rotate(Math.atan2(dy,dx)+direction*.85);
-          c.globalAlpha=fade*(1-q)*.65;c.fillStyle='rgba(238,245,246,.28)';
-          c.strokeStyle='rgba(255,250,231,.9)';c.lineWidth=.8;
-          c.beginPath();c.moveTo(-size,-size*.5);c.lineTo(size*1.5,-size*.12);
-          c.lineTo(size*.12,size*1.25);c.closePath();c.fill();c.stroke();c.restore();
+      // Three small chips jump from the center and neighboring tiles.
+      const shardAge=crackAge-70;
+      if(shardAge>0&&shardAge<340&&tileRects.length){
+        const q=clamp(shardAge/340);
+        for(let k=0;k<3;k++){
+          const idx=Math.max(0,Math.min(tileRects.length-1,Math.round(centerIndex+(k-1)*2.1)));
+          const tile=tileRects[idx],rowQ=tileRects.length>1?idx/(tileRects.length-1):.5;
+          const x=tile.x+tile.w*.5,y=tile.top+tile.h*(.78-rowQ*.56);
+          const dir=k===1?-1:1,dist=q*(9+k*3),size=3.2+(k%2)*1.4;
+          c.save();c.translate(x+nx*dir*dist,y+ny*dir*dist);
+          c.rotate(angle+dir*.85);c.globalAlpha=fade*(1-q)*.72;
+          c.fillStyle='rgba(239,245,247,.3)';c.strokeStyle='rgba(255,250,231,.95)';c.lineWidth=.9;
+          c.beginPath();c.moveTo(-size,-size*.55);c.lineTo(size*1.55,-size*.08);
+          c.lineTo(size*.12,size*1.3);c.closePath();c.fill();c.stroke();c.restore();
         }
       }
 
-      // A restrained glint runs along the diagonal after the tiles have cracked.
-      const afterglow=clamp(1-(t-500)/280);
+      // A thin diagonal afterimage fades quickly so the tiles remain readable.
+      const afterglow=clamp(1-(t-470)/250);
       if(afterglow>0){
-        c.save();c.globalCompositeOperation='lighter';c.globalAlpha=fade*afterglow*.34;
-        c.strokeStyle='#ffe1a2';c.lineWidth=1.25;c.shadowColor='#ffd27e';c.shadowBlur=9;
+        c.save();c.globalCompositeOperation='lighter';c.globalAlpha=fade*afterglow*.24;
+        c.strokeStyle='#ffe2ac';c.lineWidth=1.2;c.shadowColor='#ffd27e';c.shadowBlur=8;
         c.beginPath();c.moveTo(p0.x,p0.y);c.lineTo(p1.x,p1.y);c.stroke();c.restore();
       }
 } else if (id==='ron_meteor') {
