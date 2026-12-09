@@ -588,6 +588,82 @@ function endGameByVote(room) {
   g.phase = 'finished';
   room.phase = 'finished';
   g.log.push('投票により対局を終了しました');
+  recordMatchResult(room);
+}
+
+// ------------------------------------------------------------ PHASE 3-1: match records
+// Recording is fire-and-forget: it must never delay or break the game.
+// Failures retry a bounded number of times from a bounded in-memory queue.
+// NOTE: the queue lives in server memory only — a restart (for example a
+// Render redeploy) loses any match results not yet recorded. The DB layer
+// (recordMatch) is idempotent, so a duplicate call can never double-count.
+const MATCH_RECORD_MAX_ATTEMPTS = 3;
+const MATCH_RECORD_QUEUE_LIMIT = 50;
+const MATCH_RECORD_RETRY_DELAYS_MS = [1000, 5000];
+const matchRecordQueue = [];
+let matchRecordProcessing = false;
+let matchRecordDropped = 0;
+
+function matchPlacements(scores) {
+  // competition ranking: tied players share the placement and the next
+  // placement skips by the size of the tie (1, 1, 3)
+  return scores.map(s => 1 + scores.filter(o => o > s).length);
+}
+
+function recordMatchResult(room) {
+  const g = room.game;
+  if (!g || g.matchRecorded) return;
+  g.matchRecorded = true;
+  if (!g.handsCompleted) return; // no completed hand: nothing worth recording
+  const placements = matchPlacements(g.scores);
+  const rows = [];
+  for (let seat = 0; seat < g.seats.length; seat++) {
+    const m = g.seats[seat];
+    if (!m || m.isCPU || !m.accountId) continue; // humans with accounts only
+    const ms = (g.matchStats && g.matchStats[seat]) || { agari: 0, ron: 0, tsumo: 0 };
+    rows.push({
+      accountId: m.accountId, seat, finalScore: g.scores[seat], placement: placements[seat],
+      handsPlayed: g.handsCompleted, agariCount: ms.agari, ronCount: ms.ron, tsumoCount: ms.tsumo,
+    });
+  }
+  if (!rows.length) return;
+  enqueueMatchRecord({ matchId: g.matchId, endedAt: Date.now(), rows });
+}
+
+function enqueueMatchRecord(payload) {
+  if (matchRecordQueue.length >= MATCH_RECORD_QUEUE_LIMIT) {
+    matchRecordDropped++;
+    console.error(`[match-record] queue full (${MATCH_RECORD_QUEUE_LIMIT}); dropped match ${payload.matchId} (total dropped: ${matchRecordDropped})`);
+    return;
+  }
+  matchRecordQueue.push({ payload, attempts: 0 });
+  processMatchRecordQueue();
+}
+
+async function processMatchRecordQueue() {
+  if (matchRecordProcessing) return;
+  matchRecordProcessing = true;
+  try {
+    while (matchRecordQueue.length) {
+      const item = matchRecordQueue[0];
+      let res = null;
+      try { res = await accountDb.recordMatch(item.payload); } catch (e) { res = null; }
+      if (res && res.outcome === 'committed') { matchRecordQueue.shift(); continue; }
+      if (res && !res.retryable) {
+        console.error(`[match-record] not retryable; dropping match ${item.payload.matchId}: ${res.classification || res.category || 'unknown'}`);
+        matchRecordQueue.shift(); continue;
+      }
+      item.attempts++;
+      if (item.attempts >= MATCH_RECORD_MAX_ATTEMPTS) {
+        console.error(`[match-record] giving up on match ${item.payload.matchId} after ${item.attempts} attempts`);
+        matchRecordQueue.shift(); continue;
+      }
+      const delay = MATCH_RECORD_RETRY_DELAYS_MS[Math.min(item.attempts - 1, MATCH_RECORD_RETRY_DELAYS_MS.length - 1)];
+      await new Promise(r => { const t = setTimeout(r, delay); if (t.unref) t.unref(); });
+    }
+  } finally {
+    matchRecordProcessing = false;
+  }
 }
 function startGame(room) {
   room.endVotes = new Set();
@@ -606,6 +682,9 @@ function startGame(room) {
     players: [], current: 0, pending: null, lastDiscard: null, anyCall: false,
     result: null, log: [],
     turnStartedAt: null, turnDeadline: null,
+    // PHASE 3-1: match recording state (server memory only)
+    matchId: crypto.randomUUID(), matchRecorded: false, handsCompleted: 0,
+    matchStats: seats.map(() => ({ agari: 0, ron: 0, tsumo: 0 })),
   };
   startHand(room);
 }
@@ -942,6 +1021,14 @@ function endHand(room, result, dealerTenpai) {
       }).catch(() => {});
     }
   }
+  // PHASE 3-1: per-match accumulation (completed hands and win counts)
+  g.handsCompleted = (g.handsCompleted || 0) + 1;
+  if (result.winner != null && g.matchStats && g.matchStats[result.winner]) {
+    const ms = g.matchStats[result.winner];
+    ms.agari++;
+    if (result.type === 'ron') ms.ron++;
+    if (result.type === 'tsumo') ms.tsumo++;
+  }
   g.result = result;
   g.phase = 'handEnd';
   g.turnStartedAt = null; g.turnDeadline = null;
@@ -960,6 +1047,7 @@ function nextHand(room) {
     // tab) can still show the win effect from the finished state.
     room.phase = 'finished'; g.phase = 'finished';
     g.log.push('対局終了');
+    recordMatchResult(room);
     return;
   }
   g.result = null;
