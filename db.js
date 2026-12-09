@@ -203,7 +203,7 @@ function sha256Hex(s) {
  */
 const PERK_CATALOG = [
   { id: 'ron_lightning', type: 'ron', name: 'ライトニング' },
-  { id: 'ron_dragon', type: 'ron', name: '一閃' },
+  { id: 'ron_issen', type: 'ron', name: '一閃' },
   { id: 'ron_meteor', type: 'ron', name: 'メテオ' },
   { id: 'ron_sakura', type: 'ron', name: 'サクラ' },
   { id: 'ron_wave', type: 'ron', name: 'ビッグウェーブ' },
@@ -283,7 +283,7 @@ const TITLE_CATALOG = [
   { id: 'ippatsu_15', name: '一発の達人', stat: 'ippatsu', n: 15, group: '実績：リーチ・一発' },
   // One title per owned special effect.
   { id: 'lightning', name: '稲妻の使い手', desc: 'ロン演出「ライトニング」を所有', perk: 'ron_lightning', group: '演出' },
-  { id: 'dragon', name: '龍を呼ぶ者', desc: 'ロン演出「一閃」を所有', perk: 'ron_dragon', group: '演出' },
+  { id: 'dragon', name: '一閃の使い手', desc: 'ロン演出「一閃」を所有', perk: 'ron_issen', group: '演出' },
   { id: 'meteor', name: '隕石の使者', desc: 'ロン演出「メテオ」を所有', perk: 'ron_meteor', group: '演出' },
   { id: 'sakura', name: '桜の舞い手', desc: 'ロン演出「サクラ」を所有', perk: 'ron_sakura', group: '演出' },
   { id: 'moon', name: '月夜の勝者', desc: 'ツモ演出「ムーンライト」を所有', perk: 'tsumo_moon', group: '演出' },
@@ -1259,6 +1259,18 @@ function createDb(options) {
     // Migrations for databases created before later columns existed:
     // add each column to the existing table. A duplicate-column error
     // simply means the column is already there, so it is ignored.
+    // Rename the Ron effect's persistent ID without losing existing ownership,
+    // redemption codes, or equipped state. Safe to run on every startup.
+    const renameRonIssen = await runTransaction([
+      { sql: "INSERT OR IGNORE INTO account_perks (account_id, perk_id, granted_at) SELECT account_id, 'ron_issen', granted_at FROM account_perks WHERE perk_id = 'ron_dragon'" },
+      { sql: "DELETE FROM account_perks WHERE perk_id = 'ron_dragon'" },
+      { sql: "UPDATE account_settings SET equipped_ron = 'ron_issen' WHERE equipped_ron = 'ron_dragon'" },
+      { sql: "UPDATE codes SET perk_id = 'ron_issen' WHERE perk_id = 'ron_dragon'" },
+    ], results => results.every(r => r && r.ok)
+      ? { action: 'commit', classification: 'ron-issen-id-migration' }
+      : { action: 'rollback', outcome: 'failed', why: 'ron-issen-id-migration-step' });
+    if (renameRonIssen.outcome !== 'committed') throw new DbError('sql');
+
     for (const ddl of [
       'ALTER TABLE account_settings ADD COLUMN equipped_title TEXT',
       'ALTER TABLE account_settings ADD COLUMN stat_ron INTEGER NOT NULL DEFAULT 0',
