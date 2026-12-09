@@ -79,7 +79,7 @@ function drawHandRevealMask(state,time,ctx,width,height) {
   const clamp=v=>Math.max(0,Math.min(1,v));
   const burstAt=1145,burstDuration=620;
 
-  // Before the final break, a dark translucent glass veil keeps uncut tiles unreadable.
+  // Frosted glass conceals uncut tiles without creating a hard black rectangle.
   if(time<burstAt){
     ctx.save();
     ctx.globalCompositeOperation="source-over";
@@ -97,8 +97,6 @@ function drawHandRevealMask(state,time,ctx,width,height) {
     glass.addColorStop(.48,"rgba(3,12,20,.84)");
     glass.addColorStop(1,"rgba(8,20,28,.88)");
     ctx.globalAlpha=1;ctx.fillStyle=glass;ctx.fillRect(left,top,paneW,paneH);
-
-    // Soft sheen keeps the veil reading as glass without drawing a visible rectangular frame.
     const sheen=ctx.createLinearGradient(left,top,left,bottom);
     sheen.addColorStop(0,"rgba(225,242,248,.10)");
     sheen.addColorStop(.18,"rgba(225,242,248,.025)");
@@ -107,8 +105,7 @@ function drawHandRevealMask(state,time,ctx,width,height) {
     ctx.fillStyle=sheen;ctx.fillRect(left,top,paneW,paneH);
     ctx.restore();
 
-    // Only the narrow cutting track is erased. Previously cut tracks remain visible;
-    // the rest of the hand stays behind the glass until the final shatter.
+    // The blade reveals only a thin completed track; the rest of the hand stays veiled.
     const centerX=(hand.left+hand.right)*.5;
     const centerY=(hand.top+hand.bottom)*.5;
     const cuts=[
@@ -141,8 +138,8 @@ function drawHandRevealMask(state,time,ctx,width,height) {
     return;
   }
 
-  // Final hit: the entire veil separates into eight matching glass facets.
-  // Their shared edges start closed; they then drift apart and fade to reveal all tiles.
+  // The third cut breaks the single pane into twelve connected facets.
+  // Facets begin in place, then separate and fade so the hand is not exposed early.
   const q=clamp((time-burstAt)/burstDuration);
   const perimeter=[
     [left,top],[left+paneW*.24,top],[left+paneW*.51,top],[left+paneW*.77,top],[right,top],
@@ -152,28 +149,20 @@ function drawHandRevealMask(state,time,ctx,width,height) {
   const center=[left+paneW*.5,top+paneH*.5];
   for(let i=0;i<perimeter.length;i++){
     const p1=perimeter[i],p2=perimeter[(i+1)%perimeter.length];
-    const mx=(center[0]+p1[0]+p2[0])/3;
-    const my=(center[1]+p1[1]+p2[1])/3;
-    const vx=mx-center[0],vy=my-center[1];
-    const length=Math.hypot(vx,vy)||1;
+    const mx=(center[0]+p1[0]+p2[0])/3,my=(center[1]+p1[1]+p2[1])/3;
+    const vx=mx-center[0],vy=my-center[1],length=Math.hypot(vx,vy)||1;
     const push=q*(24+(i%3)*9);
-    const tx=(vx/length)*push,ty=(vy/length)*push-q*3;
-    const rotation=(i%2?1:-1)*q*(.08+(i%4)*.035);
-    const opacity=.88*(1-clamp((q-.62)/.38));
-
-    ctx.save();
-    ctx.translate(mx+tx,my+ty);ctx.rotate(rotation);
+    const tx=vx/length*push,ty=vy/length*push-q*3;
+    ctx.save();ctx.translate(mx+tx,my+ty);
+    ctx.rotate((i%2?1:-1)*q*(.08+(i%4)*.035));
     ctx.globalCompositeOperation="source-over";
-    ctx.globalAlpha=opacity;
+    ctx.globalAlpha=.88*(1-clamp((q-.62)/.38));
     ctx.fillStyle=i%2?"rgba(7,18,28,.9)":"rgba(4,13,21,.91)";
     ctx.strokeStyle="rgba(241,246,241,.92)";ctx.lineWidth=1;
     ctx.shadowColor="rgba(255,226,167,.65)";ctx.shadowBlur=5;
-    ctx.beginPath();
-    ctx.moveTo(center[0]-mx,center[1]-my);
-    ctx.lineTo(p1[0]-mx,p1[1]-my);
-    ctx.lineTo(p2[0]-mx,p2[1]-my);
-    ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.restore();
+    ctx.beginPath();ctx.moveTo(center[0]-mx,center[1]-my);
+    ctx.lineTo(p1[0]-mx,p1[1]-my);ctx.lineTo(p2[0]-mx,p2[1]-my);
+    ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
   }
 }
 
@@ -230,6 +219,7 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
 
   // Keep all three cut marks on one continuous glass layer above the hand row.
   // There is no individual-tile crack animation and no visible rectangular frame.
+  if(time<1145){
   const cracks=[
     {cut:cuts[0],hit:675,kind:"diagonal",power:.9},
     {cut:cuts[1],hit:860,kind:"horizontal",power:1},
@@ -282,6 +272,7 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
   }
   ctx.restore();
 
+  }
 
 }
 
@@ -353,7 +344,6 @@ function draw(s,t) {
     if(!active)return; const s=active;active=null;
     if(s.raf)cancelAnimationFrame(s.raf);
     if(s.timer)clearTimeout(s.timer);
-    if(s.handTimer)clearTimeout(s.handTimer);
     if(s.shakeTimer)clearTimeout(s.shakeTimer);
     if(document.body)document.body.classList.remove('nexusSlashHit');
     if(s.handEl)s.handEl.classList.remove('nexusHandObscured','nexusHandRevealed','nexusHandHit','nexusHandShatter');
@@ -388,13 +378,6 @@ function draw(s,t) {
     while(s.id==='ron_dragon'&&s.nextImpact<hitTimes.length&&elapsed>=hitTimes[s.nextImpact]){
       triggerImpactShake(s,s.nextImpact===2);
       s.nextImpact++;
-    }
-    if(s.id==='ron_dragon'&&elapsed>=1145&&!s.shatterTriggered){
-      s.shatterTriggered=true;
-      if(s.handEl){
-        s.handEl.classList.remove('nexusHandShatter');void s.handEl.offsetWidth;s.handEl.classList.add('nexusHandShatter');
-        s.handTimer=setTimeout(()=>{if(s.handEl)s.handEl.classList.remove('nexusHandShatter');s.handTimer=0;},360);
-      }
     }
     draw(s,elapsed);s.frames++;
     if(now-s.fpsAt>=1200){const fps=s.frames*1000/(now-s.fpsAt);s.lowPower=fps<48;s.frames=0;s.fpsAt=now;}
