@@ -501,6 +501,30 @@
   #lockerPageCode input { width:100%; margin-top:6px; }
   #lockerPageCode button { min-height:42px; }
   #panelLocker > button.sub { min-height:44px; border-radius:12px; }
+
+  /* Split Ron / Tsumo into focused, countable collections. */
+  .lockerFxSwitch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:4px 0 18px; }
+  .lockerFxChoice {
+    display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:3px;
+    min-width:0; min-height:82px; padding:12px 14px; text-align:left;
+    color:#b4c9c0; background:rgba(16,43,34,.72);
+    border:1px solid rgba(130,176,159,.22); border-radius:14px;
+    transition:background .16s ease,border-color .16s ease,transform .16s ease;
+  }
+  .lockerFxChoice:active { transform:scale(.985); }
+  .lockerFxChoice.on {
+    color:#eafaff; background:linear-gradient(145deg,rgba(29,91,91,.72),rgba(12,53,48,.88));
+    border-color:rgba(85,214,245,.78); box-shadow:inset 0 -3px 0 #55D6F5,0 0 16px rgba(85,214,245,.09);
+  }
+  .lockerFxCode { font-size:11px; font-weight:800; letter-spacing:.16em; color:#55D6F5; }
+  .lockerFxLabel { font-size:16px; font-weight:700; }
+  .lockerFxCount { font-size:11px; color:#9fb8ad; font-weight:500; }
+  .lockerFxPanel { min-width:0; }
+  .lockerFxHeading {
+    display:flex; align-items:baseline; gap:9px; margin:8px 0 10px;
+    color:#e6f4ee; font-size:17px; letter-spacing:.03em;
+  }
+  .lockerFxHeading span { color:#55D6F5; font-size:11px; letter-spacing:.16em; font-weight:800; }
   @media (max-width:640px) {
     #panelLocker { padding-left:14px; padding-right:14px; }
     #lockerBody .setLayout { display:block; }
@@ -517,8 +541,15 @@
     }
     #lockerBody .setCat.on { box-shadow:inset 0 -3px 0 #55D6F5; }
     #lockerBody .setMain { width:100%; }
-    #lockerPageFx > .muted:first-child,
-    #lockerPageFx > .muted:not(#lockerMsg):not(#gachaInfo) { margin-top:18px !important; }
+    .lockerFxSwitch {
+      position:sticky; top:calc(59px + env(safe-area-inset-top)); z-index:7;
+      margin:0 -2px 16px; padding:8px 2px;
+      background:linear-gradient(180deg,rgba(4,18,13,.98),rgba(4,18,13,.92));
+      -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    }
+    .lockerFxChoice { min-height:72px; padding:10px 11px; border-radius:12px; }
+    .lockerFxLabel { font-size:15px; }
+    .lockerFxHeading { margin:6px 0 8px; font-size:16px; }
     .perkRow { min-height:70px; }
     .perkRow .pname { font-size:15px; }
     .perkRow .prow { max-width:46%; }
@@ -692,10 +723,26 @@
           </div>
           <div class="setMain">
             <div id="lockerPageFx">
-              <p class="muted" style="margin:2px 0 6px">ロン演出</p>
-              <div id="lockerRon"></div>
-              <p class="muted" style="margin:12px 0 6px">ツモ演出</p>
-              <div id="lockerTsumo"></div>
+              <div class="lockerFxSwitch" role="group" aria-label="演出タイプ">
+                <button type="button" class="lockerFxChoice on" id="lockerFxRonTab" aria-pressed="true" onclick="showLockerFxType('ron')">
+                  <span class="lockerFxCode">RON</span>
+                  <span class="lockerFxLabel">ロン演出</span>
+                  <span class="lockerFxCount" id="lockerRonCount">— / — 所持</span>
+                </button>
+                <button type="button" class="lockerFxChoice" id="lockerFxTsumoTab" aria-pressed="false" onclick="showLockerFxType('tsumo')">
+                  <span class="lockerFxCode">TSUMO</span>
+                  <span class="lockerFxLabel">ツモ演出</span>
+                  <span class="lockerFxCount" id="lockerTsumoCount">— / — 所持</span>
+                </button>
+              </div>
+              <section class="lockerFxPanel" id="lockerRonPanel" aria-label="ロン演出一覧">
+                <h3 class="lockerFxHeading"><span>RON</span> ロン演出</h3>
+                <div id="lockerRon"></div>
+              </section>
+              <section class="lockerFxPanel" id="lockerTsumoPanel" aria-label="ツモ演出一覧" style="display:none">
+                <h3 class="lockerFxHeading"><span>TSUMO</span> ツモ演出</h3>
+                <div id="lockerTsumo"></div>
+              </section>
               <p class="muted" id="lockerMsg"></p>
               <p class="muted" id="gachaInfo"></p>
               <p class="muted">装備した演出は、和了したときに同じ対局の全員に表示されます。新しい演出は、和了したときのガチャか、特別コード（「コード」のページ）で解放できます。</p>
@@ -1062,12 +1109,24 @@ let acctPerks = null; // { catalog, perks, equipped } from /api/account/me (A5)
 let acctTitles = null; // { titles, equipped } from /api/account/me (Locker)
 let acctIsAdmin = false; // admin accounts (server-side ADMIN_PLAYER_CODES) may preview effects
 let lockerCat = 'fx';
+let lockerFxType = 'ron';
+function showLockerFxType(type){
+  lockerFxType = type === 'tsumo' ? 'tsumo' : 'ron';
+  const isRon = lockerFxType === 'ron';
+  const ronPanel = $('lockerRonPanel'), tsumoPanel = $('lockerTsumoPanel');
+  if (ronPanel) ronPanel.style.display = isRon ? '' : 'none';
+  if (tsumoPanel) tsumoPanel.style.display = isRon ? 'none' : '';
+  const ronTab = $('lockerFxRonTab'), tsumoTab = $('lockerFxTsumoTab');
+  if (ronTab) { ronTab.classList.toggle('on', isRon); ronTab.setAttribute('aria-pressed', String(isRon)); }
+  if (tsumoTab) { tsumoTab.classList.toggle('on', !isRon); tsumoTab.setAttribute('aria-pressed', String(!isRon)); }
+}
 function showLockerCat(cat){
   lockerCat = cat;
   const cats = { fx: 'lockerCatFx', title: 'lockerCatTitle', code: 'lockerCatCode' };
   for (const k in cats) { const el = $(cats[k]); if (el) el.classList.toggle('on', k === cat); }
   const pages = { fx: 'lockerPageFx', title: 'lockerPageTitle', code: 'lockerPageCode' };
   for (const k in pages) { const el = $(pages[k]); if (el) el.style.display = k === cat ? '' : 'none'; }
+  if (cat === 'fx') showLockerFxType(lockerFxType);
 }
 let toastTimer = null;
 function showHomeError(msg){
@@ -1247,8 +1306,15 @@ function perkRowHtml(slot, id, name, state) {
 function renderPerks(){
   const boxes = { ron: $('lockerRon'), tsumo: $('lockerTsumo') };
   if (!boxes.ron || !boxes.tsumo) return;
-  if (!acctPerks || !acctPerks.catalog.length) { boxes.ron.innerHTML = '<p class="muted">演出がありません</p>'; boxes.tsumo.innerHTML = ''; return; }
-  const owned = new Set(acctPerks.perks.map(p => p.id));
+  const catalog = acctPerks && Array.isArray(acctPerks.catalog) ? acctPerks.catalog : [];
+  const owned = new Set(acctPerks && Array.isArray(acctPerks.perks) ? acctPerks.perks.map(p => p.id) : []);
+  for (const slot of ['ron', 'tsumo']) {
+    const items = catalog.filter(p => p.type === slot);
+    const ownedCount = 1 + items.filter(p => owned.has(p.id)).length; // normal effect is always available
+    const countEl = $(slot === 'ron' ? 'lockerRonCount' : 'lockerTsumoCount');
+    if (countEl) countEl.textContent = `${ownedCount} / ${items.length + 1} 所持`;
+  }
+  if (!acctPerks || !catalog.length) { boxes.ron.innerHTML = '<p class="muted">演出がありません</p>'; boxes.tsumo.innerHTML = ''; return; }
   for (const slot of ['ron', 'tsumo']) {
     const eq = acctPerks.equipped[slot];
     let html = perkRowHtml(slot, null, '通常演出', eq === null ? 'equipped' : 'owned');
