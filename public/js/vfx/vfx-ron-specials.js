@@ -233,7 +233,7 @@ function draw(s,t) {
     if(s.timer)clearTimeout(s.timer);
     if(s.shakeTimer)clearTimeout(s.shakeTimer);
     if(document.body)document.body.classList.remove('nexusSlashHit');
-    if(s.handEl)s.handEl.classList.remove('nexusHandObscured','nexusHandRevealed','nexusHandHit','nexusHandShatter');
+    if(s.handEl)s.handEl.classList.remove('nexusHandObscured','nexusHandRevealed','nexusHandHit');
     removeEventListener('resize',s.resize);
     document.removeEventListener('visibilitychange',s.visibility);
     const overlay=s.overlay||document.getElementById('winOverlay');
@@ -265,20 +265,6 @@ function draw(s,t) {
     while(s.id==='ron_dragon'&&s.nextImpact<hitTimes.length&&elapsed>=hitTimes[s.nextImpact]){
       triggerImpactShake(s,s.nextImpact===2);
       s.nextImpact++;
-    }
-    if(s.id==='ron_dragon'&&elapsed>=1145&&!s.shattered){
-      s.shattered=true;
-      if(s.handEl){
-        s.handEl.classList.add('nexusHandShatter');
-        const pieces=Array.from(s.handEl.querySelectorAll('.tile'));
-        pieces.forEach((tile,i)=>{
-          const direction=(i%2===0?-1:1);
-          tile.style.setProperty('--nexus-shard-x',(direction*(18+(i%4)*5))+'px');
-          tile.style.setProperty('--nexus-shard-y',(-22-(i%3)*7)+'px');
-          tile.style.setProperty('--nexus-shard-rotate',(direction*(18+(i%5)*8))+'deg');
-          tile.style.setProperty('--nexus-shard-delay',(i*9)+'ms');
-        });
-      }
     }
     draw(s,elapsed);s.frames++;
     if(now-s.fpsAt>=1200){const fps=s.frames*1000/(now-s.fpsAt);s.lowPower=fps<48;s.frames=0;s.fpsAt=now;}
