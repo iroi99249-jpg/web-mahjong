@@ -93,9 +93,9 @@ function drawHandRevealMask(state,time,ctx,width,height) {
     ctx.closePath();ctx.clip();
 
     const glass=ctx.createLinearGradient(left,top,right,bottom);
-    glass.addColorStop(0,"rgba(7,18,28,.88)");
-    glass.addColorStop(.48,"rgba(3,12,20,.84)");
-    glass.addColorStop(1,"rgba(8,20,28,.88)");
+    glass.addColorStop(0,"rgba(11,25,38,.93)");
+    glass.addColorStop(.48,"rgba(7,18,30,.92)");
+    glass.addColorStop(1,"rgba(11,25,38,.93)");
     ctx.globalAlpha=1;ctx.fillStyle=glass;ctx.fillRect(left,top,paneW,paneH);
     const sheen=ctx.createLinearGradient(left,top,left,bottom);
     sheen.addColorStop(0,"rgba(225,242,248,.10)");
