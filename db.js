@@ -111,6 +111,7 @@ const SCHEMA = [
      password_hash TEXT,
      is_guest INTEGER NOT NULL DEFAULT 1,
      is_admin INTEGER NOT NULL DEFAULT 0,
+     last_seen_at INTEGER NOT NULL DEFAULT 0,
      created_at INTEGER NOT NULL
    )`,
   `CREATE TABLE IF NOT EXISTS sessions (
@@ -1981,6 +1982,7 @@ function createDb(options) {
 
     for (const ddl of [
       'ALTER TABLE accounts ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE accounts ADD COLUMN last_seen_at INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN equipped_title TEXT',
       'ALTER TABLE account_settings ADD COLUMN stat_ron INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN stat_tsumo INTEGER NOT NULL DEFAULT 0',
@@ -2204,6 +2206,31 @@ function createDb(options) {
       const r = await exec("SELECT a.id, a.player_code, a.name, a.is_guest, a.username, a.created_at, a.is_admin FROM accounts a WHERE (? = '' OR a.player_code LIKE ? ESCAPE '\\' OR a.name LIKE ? ESCAPE '\\') ORDER BY a.created_at DESC LIMIT ? OFFSET ?", [q, pattern, pattern, limit + 1, offset]);
       const rows = r.rows.map(row => ({ id: row[0], player_code: row[1], name: row[2], is_guest: !!row[3], username: row[4], created_at: row[5], is_admin: !!row[6] }));
       return { ok: true, players: rows.slice(0, limit), hasMore: rows.length > limit };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  // Recently-online list (admin tool): last_seen_at is stamped by the
+  // server (throttled to one write per minute per account) whenever an
+  // account shows authenticated activity or polls a room it sits in.
+  async function touchLastSeen(accountId, nowMs) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    try {
+      await exec('UPDATE accounts SET last_seen_at = ? WHERE id = ? AND last_seen_at < ?', [nowMs, accountId, nowMs]);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  async function listRecentlyActive(sinceMs, limit) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const lim = Math.min(200, Math.max(1, Math.floor(Number(limit) || 100)));
+    try {
+      const r = await exec('SELECT id, player_code, name, is_guest, username, is_admin, last_seen_at, created_at FROM accounts WHERE last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT ?', [sinceMs, lim]);
+      const rows = r.rows.map(row => ({ id: row[0], player_code: row[1], name: row[2], is_guest: !!row[3], username: row[4], is_admin: !!row[5], last_seen_at: row[6], created_at: row[7] }));
+      return { ok: true, players: rows };
     } catch (e) {
       return { ok: false, category: 'unavailable' };
     }
@@ -2535,7 +2562,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, adminListGachaMachines, adminCreateGachaMachine, adminUpdateGachaMachine, adminDeleteGachaMachine, getActiveGachaMachine, pullGachaMachine, pullGachaMachineMany, activeGachaMachines, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, adminListGachaMachines, adminCreateGachaMachine, adminUpdateGachaMachine, adminDeleteGachaMachine, getActiveGachaMachine, pullGachaMachine, pullGachaMachineMany, activeGachaMachines, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle, touchLastSeen, listRecentlyActive };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -2584,6 +2611,8 @@ module.exports = {
   adminDisableCode: (codeHash) => defaultDb.adminDisableCode(codeHash),
   adminListRedemptions: (limit, offset) => defaultDb.adminListRedemptions(limit, offset),
   adminSearchAccounts: (query, limit, offset) => defaultDb.adminSearchAccounts(query, limit, offset),
+  touchLastSeen: (accountId, nowMs) => defaultDb.touchLastSeen(accountId, nowMs),
+  listRecentlyActive: (sinceMs, limit) => defaultDb.listRecentlyActive(sinceMs, limit),
   adminGetAccount: (accountId) => defaultDb.adminGetAccount(accountId),
   adminRevokeSessions: (accountId) => defaultDb.adminRevokeSessions(accountId),
   adminResetPassword: (accountId, newPassword) => defaultDb.adminResetPassword(accountId, newPassword),

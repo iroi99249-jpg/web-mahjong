@@ -965,7 +965,18 @@ const PERKS_BY_ID = new Map((accountDb.PERK_CATALOG || []).map(p => [p.id, p]));
 const TITLES_BY_ID = new Map((accountDb.TITLE_CATALOG || []).map(t => [t.id, t]));
 function titleNameOf(id) { const t = typeof id === 'string' ? TITLES_BY_ID.get(id) : null; return t ? t.name : null; }
 const accountLastSeen = new Map(); // accountId -> ts (memory only, for friend presence)
-function touchAccountSeen(accountId) { if (accountId) accountLastSeen.set(accountId, Date.now()); }
+const lastSeenPersisted = new Map(); // accountId -> ts of the last DB stamp
+function touchAccountSeen(accountId) {
+  if (!accountId) return;
+  const now = Date.now();
+  accountLastSeen.set(accountId, now);
+  // Persist at most once a minute per account, so the admin tool's
+  // recently-online list survives restarts without a DB write per poll.
+  if (now - (lastSeenPersisted.get(accountId) || 0) >= 60000) {
+    lastSeenPersisted.set(accountId, now);
+    if (accountDb.touchLastSeen) { try { accountDb.touchLastSeen(accountId, now).catch(() => {}); } catch (e) {} }
+  }
+}
 function friendPresence(friendAccountId) {
   for (const room of rooms.values()) {
     const m = room.members.find(x => x.accountId === friendAccountId);
@@ -1419,7 +1430,7 @@ async function ensureAccount(req, displayName) {
     const token = parseCookies(req)[SESSION_COOKIE];
     if (token) {
       const r = await accountDb.getAccountBySession(token);
-      if (r.ok) return { account: r.account, setCookie: null };
+      if (r.ok) { touchAccountSeen(r.account.id); return { account: r.account, setCookie: null }; }
       if (r.reason === 'unavailable' || r.reason === 'disabled') return { account: null, setCookie: null };
       // invalid / expired: fall through and issue a fresh guest
     }
@@ -1431,7 +1442,7 @@ async function ensureAccount(req, displayName) {
     if (!st.configured || st.mode !== 'ok') return { account: null, setCookie: null };
     if (!guestIssueAllowed(clientIpKey(req))) return { account: null, setCookie: null };
     const g = await accountDb.createGuestAccount(displayName);
-    if (g.ok) return { account: g.account, setCookie: sessionCookieHeader(g.token), nameDefaulted: g.nameDefaulted === true };
+    if (g.ok) { touchAccountSeen(g.account.id); return { account: g.account, setCookie: sessionCookieHeader(g.token), nameDefaulted: g.nameDefaulted === true }; }
     return { account: null, setCookie: null };
   } catch (e) {
     return { account: null, setCookie: null };
@@ -2075,6 +2086,13 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/api/admin/perks' && req.method === 'GET') {
         return sendJSON(res, 200, { ok: true, perks: accountDb.PERK_CATALOG || [] });
       }
+      if (url.pathname === '/api/admin/online' && req.method === 'GET') {
+        const hours = Math.min(168, Math.max(1, Math.floor(Number(url.searchParams.get('hours')) || 24)));
+        const r = await accountDb.listRecentlyActive(Date.now() - hours * 3600000, 100);
+        if (!r.ok) return adminFail(r);
+        const now = Date.now();
+        return sendJSON(res, 200, { ok: true, players: r.players.map(pl => ({ id: pl.id, player_code: pl.player_code, name: pl.name, is_guest: pl.is_guest, username: pl.username, is_admin: isAdminPlayerRow(pl.player_code, pl.is_admin), last_seen_at: pl.last_seen_at, online: now - pl.last_seen_at < 300000 })) });
+      }
       if (url.pathname === '/api/admin/gachas' && req.method === 'GET') {
         const r = await accountDb.adminListGachaMachines();
         if (!r.ok) return adminFail(r);
@@ -2259,6 +2277,7 @@ const server = http.createServer(async (req, res) => {
       if (!stateMember) return sendJSON(res, 403, { error: 'この部屋のメンバーではありません' });
       if (epochStale(stateMember, url.searchParams.get('epoch'))) return sendJSON(res, 403, { error: '別の画面で再開されたため、この画面は終了しました' });
       touchMember(stateMember);
+      if (stateMember.accountId) touchAccountSeen(stateMember.accountId);
       return sendJSON(res, 200, publicState(room, pid));
     }
     // static files (PHASE 1 / Ver.1.1.0: cache control, gzip, security headers)
