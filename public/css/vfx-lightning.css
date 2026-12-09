@@ -214,36 +214,3 @@ body.nexusSlashHit > main {
 }
 
 
-/* NEXUS SLASH — accumulate the three cut marks, then burst the hand apart. */
-#winOverlay[data-fx="ron_dragon"] .woHand.nexusHandShatter .tile {
-  animation:nexusTileBurst 560ms cubic-bezier(.12,.78,.18,1) forwards;
-  animation-delay:var(--nexus-shard-delay,0ms);
-  transform-origin:center;
-  will-change:transform,opacity,filter;
-}
-@keyframes nexusTileBurst {
-  0% {
-    opacity:1;
-    transform:translate3d(0,0,0) rotate(0) scale(1);
-    filter:brightness(1);
-  }
-  14% {
-    opacity:1;
-    transform:translate3d(0,-3px,0) rotate(0) scale(1.08);
-    filter:brightness(2.1);
-  }
-  100% {
-    opacity:0;
-    transform:translate3d(var(--nexus-shard-x,0),var(--nexus-shard-y,-24px),0)
-      rotate(var(--nexus-shard-rotate,18deg)) scale(.58);
-    filter:brightness(1.7) blur(1px);
-  }
-}
-@media (prefers-reduced-motion:reduce) {
-  #winOverlay[data-fx="ron_dragon"] .woHand.nexusHandShatter .tile {
-    animation:none;
-    opacity:1;
-    transform:none;
-    filter:none;
-  }
-}
