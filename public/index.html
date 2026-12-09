@@ -427,6 +427,15 @@
   #winOverlay[data-fx="tsumo_gold"] .ringFx { border-color:rgba(255,215,80,.7); box-shadow:0 0 24px rgba(255,205,60,.5), inset 0 0 24px rgba(255,205,60,.32); }
   .woParticle.ring { }
   #winOverlay[data-fx="tsumo_forest"] .woTitle { color:#e4f7d0; text-shadow:0 0 26px rgba(150,230,110,.9), 0 0 70px rgba(90,180,60,.5); }
+  #winOverlay[data-fx="ron_aurora"] .woTitle { color:#d8fff2; text-shadow:0 0 26px rgba(94,255,195,.9), 0 0 70px rgba(74,216,255,.5); }
+  #winOverlay[data-fx="ron_aurora"] { background:radial-gradient(ellipse at 50% 42%, rgba(10,52,44,.92), rgba(2,10,10,.95) 78%); }
+  #winOverlay[data-fx="tsumo_galaxy"] .woTitle { color:#efe6ff; text-shadow:0 0 26px rgba(160,120,255,.95), 0 0 70px rgba(255,107,213,.5); }
+  #winOverlay[data-fx="tsumo_galaxy"] { background:radial-gradient(ellipse at 50% 42%, rgba(30,14,66,.92), rgba(4,2,14,.95) 78%); }
+  .auroraFx { position:absolute; left:-12%; width:124%; height:120px; border-radius:50%; filter:blur(16px); opacity:.55; pointer-events:none; transform:rotate(-7deg); animation:auroraDrift 3.6s ease-in-out infinite alternate; }
+  .auroraFx.a1 { top:6%; background:linear-gradient(90deg, transparent, rgba(94,255,195,.75), rgba(74,216,255,.55), transparent); }
+  .auroraFx.a2 { top:20%; background:linear-gradient(90deg, transparent, rgba(195,155,255,.6), rgba(94,255,195,.5), transparent); animation-delay:-1.2s; }
+  .auroraFx.a3 { top:34%; background:linear-gradient(90deg, transparent, rgba(74,216,255,.55), transparent); animation-delay:-2.1s; }
+  @keyframes auroraDrift { from { transform:rotate(-7deg) translateX(-14px); } to { transform:rotate(-4deg) translateX(14px); } }
   #winOverlay[data-fx="tsumo_forest"] .woDeco { background:radial-gradient(circle, rgba(180,240,140,.28) 0%, rgba(110,200,80,.1) 45%, transparent 70%); }
   #winOverlay[data-fx="tsumo_forest"] { background:radial-gradient(ellipse at 50% 42%, rgba(18,58,26,.9), rgba(2,10,6,.94) 78%); }
   #winOverlay[data-fx="tsumo_forest"] .woFlash { background:radial-gradient(circle, rgba(215,250,180,.62) 0%, rgba(140,220,90,.18) 42%, transparent 72%); }
@@ -1012,6 +1021,19 @@
   @keyframes gxFadeSlide { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
   .gxHero { position:relative; border-radius:16px; overflow:hidden; border:1px solid rgba(255,255,255,.18); padding:16px 18px; min-height:118px; display:flex; align-items:flex-end; background:radial-gradient(90% 110% at 50% 0%, #f83600 0%, #8f1d04 48%, #1c0503 105%); transition:background .5s; }
   .gxHero[data-machine="tsumo"] { background:radial-gradient(90% 110% at 50% 0%, #11998e 0%, #0a5a63 50%, #02181c 105%); }
+  .gxArtTheme-crimson { background:linear-gradient(150deg,#f83600,#f9a423 70%,#f9d423); }
+  .gxArtTheme-azure { background:linear-gradient(150deg,#0f6fb8,#57b6e8 75%,#a8ecff); }
+  .gxArtTheme-violet { background:linear-gradient(150deg,#7b2ff7,#f107a3 80%,#ff9fc8); }
+  .gxArtTheme-emerald { background:linear-gradient(150deg,#0d8a4c,#38ef7d 80%,#d2ffd9); }
+  .gxArtTheme-gold { background:linear-gradient(150deg,#c98a22,#ffd45c 80%,#fff2b0); }
+  .gxArtTheme-rose { background:linear-gradient(150deg,#e84393,#ff9fc8 80%,#ffe3f0); }
+  .gxHero[data-theme="crimson"] { background:radial-gradient(90% 110% at 50% 0%, #f83600 0%, #8f1d04 48%, #1c0503 105%); }
+  .gxHero[data-theme="azure"] { background:radial-gradient(90% 110% at 50% 0%, #57b6e8 0%, #0f5a8f 48%, #03101c 105%); }
+  .gxHero[data-theme="violet"] { background:radial-gradient(90% 110% at 50% 0%, #8e2de2 0%, #4a00e0 45%, #160a2e 105%); }
+  .gxHero[data-theme="emerald"] { background:radial-gradient(90% 110% at 50% 0%, #1db954 0%, #0a5a30 48%, #021207 105%); }
+  .gxHero[data-theme="gold"] { background:radial-gradient(90% 110% at 50% 0%, #e6a817 0%, #8f6404 48%, #1c1202 105%); }
+  .gxHero[data-theme="rose"] { background:radial-gradient(90% 110% at 50% 0%, #f06292 0%, #a4133c 48%, #1c0210 105%); }
+  .gxBannerTab.machineTab.on { border-color:#c77dff; box-shadow:0 0 0 1px #c77dff, 0 0 18px rgba(199,125,255,.4); }
   .gxHero::before { content:""; position:absolute; left:50%; top:-12%; width:180px; height:130%; transform:translateX(-50%); background:linear-gradient(180deg, rgba(255,255,255,.30), transparent 65%); filter:blur(5px); pointer-events:none; }
   .gxHeroBody { position:relative; display:flex; flex-direction:column; gap:3px; width:100%; }
   .gxHeroLabel { font-size:10px; font-weight:900; letter-spacing:.3em; color:#ffd94d; }
@@ -1599,6 +1621,7 @@ body.noanim .gxStage.nxGate,body.noanim .gxFrame,body.noanim .gxTile{animation:n
                   <span class="gxHeroSub" id="gachaHeroSub">ロンの瞬間を彩る6種の演出</span>
                   <div class="gxHeroMeta">
                     <span class="gxHeroChip">天井まで <b id="gachaHeroPity">あと24回</b></span>
+                    <span class="gxHeroChip" id="gachaHeroPeriod" style="display:none"></span>
                     <button class="gxRatesBtn" id="gachaRatesBtn" type="button">提供割合</button>
                     <button class="gxRatesBtn" id="gachaListBtn" type="button">演出一覧</button>
                   </div>
@@ -2462,7 +2485,7 @@ async function copyTextToClipboard(text, msgEl) {
   }
   if (msgEl) setTimeout(() => { msgEl.textContent = ''; }, 2500);
 }
-const PERK_NAMES = { ron_lightning: 'ライトニング', ron_issen: '一閃', ron_meteor: 'メテオ', ron_sakura: 'サクラ', ron_wave: 'ビッグウェーブ', ron_eclipse: 'エクリプス', tsumo_moon: 'ムーンライト', tsumo_nexus: 'ネクサス', tsumo_rainbow: 'レインボー', tsumo_flame: 'フレイム', tsumo_star: 'シューティングスター', tsumo_snow: 'スノー', tsumo_gold: 'ゴールデン', tsumo_forest: 'フォレスト' };
+const PERK_NAMES = { ron_lightning: 'ライトニング', ron_issen: '一閃', ron_meteor: 'メテオ', ron_sakura: 'サクラ', ron_wave: 'ビッグウェーブ', ron_eclipse: 'エクリプス', tsumo_moon: 'ムーンライト', tsumo_nexus: 'ネクサス', tsumo_rainbow: 'レインボー', tsumo_flame: 'フレイム', tsumo_star: 'シューティングスター', tsumo_snow: 'スノー', tsumo_gold: 'ゴールデン', tsumo_forest: 'フォレスト', ron_aurora: 'オーロラ', tsumo_galaxy: 'ギャラクシー' };
 let dropToastTimer = null;
 function showTicketToast(){
   const el = $('dropToast'); if (!el) return;
@@ -2954,16 +2977,49 @@ try { if (localStorage.getItem('mj_gacha_machine') === 'tsumo') gachaMachine = '
 function gachaMachineState() {
   if (!acctGacha) return null;
   if (acctGacha.byType && acctGacha.byType[gachaMachine]) return acctGacha.byType[gachaMachine];
+  if (Array.isArray(acctGacha.machines)) { const m = acctGacha.machines.find(x => x.id === gachaMachine); if (m) return m; }
   return { pity: acctGacha.pity || 0, rate: acctGacha.rate != null ? acctGacha.rate : 8, unowned: acctGacha.unowned || 0, total: acctGacha.total || 14 };
 }
+function currentMachineDef() {
+  if (!acctGacha || !Array.isArray(acctGacha.machines)) return null;
+  return acctGacha.machines.find(x => x.id === gachaMachine) || null;
+}
+let machineTabsSig = '';
+function renderMachineTabs() {
+  const box = $('gachaMachineTabs');
+  if (!box) return;
+  const machines = acctGacha && Array.isArray(acctGacha.machines) ? acctGacha.machines : [];
+  const sig = machines.map(m => m.id).join(',');
+  if (sig !== machineTabsSig) {
+    machineTabsSig = sig;
+    box.querySelectorAll('.machineTab').forEach(el => el.remove());
+    for (const m of machines) {
+      const b = document.createElement('button');
+      b.className = 'gxBannerTab machineTab';
+      b.type = 'button';
+      b.dataset.machineId = m.id;
+      b.innerHTML = `<span class="gxBannerArt gxArtTheme-${m.theme || 'violet'}"></span><span class="gxBannerBody"><small class="gxBannerTag">LIMITED</small><b></b><small id="gachaTabInfo_${m.id}"></small></span>`;
+      b.querySelector('b').textContent = m.name;
+      b.onclick = () => setGachaMachine(m.id);
+      box.appendChild(b);
+    }
+  }
+  box.querySelectorAll('.machineTab').forEach(el => {
+    const m = machines.find(x => x.id === el.dataset.machineId);
+    el.classList.toggle('on', gachaMachine === el.dataset.machineId);
+    const info = el.querySelector('small[id^="gachaTabInfo_"]');
+    if (info && m) info.textContent = `所持 ${m.total - m.unowned}/${m.total}`;
+  });
+}
 function setGachaMachine(t) {
-  gachaMachine = t === 'tsumo' ? 'tsumo' : 'ron';
+  gachaMachine = typeof t === 'string' && t ? t : 'ron';
   try { localStorage.setItem('mj_gacha_machine', gachaMachine); } catch (e) {}
   renderGacha();
   const gm = $('gachaMain');
   if (gm) { gm.classList.remove('fadeIn'); void gm.offsetWidth; gm.classList.add('fadeIn'); }
 }
 function renderGacha(){
+  if (acctGacha && gachaMachine !== 'ron' && gachaMachine !== 'tsumo' && !currentMachineDef()) { gachaMachine = 'ron'; try { localStorage.setItem('mj_gacha_machine', 'ron'); } catch (e) {} }
   const badge = $('gachaBadge');
   const tickets = acctGacha ? acctGacha.tickets : 0;
   if (badge) { badge.style.display = tickets > 0 ? '' : 'none'; badge.textContent = tickets; }
@@ -2981,12 +3037,17 @@ function renderGacha(){
   const btn10 = $('gachaPull10Btn');
   if (btn10 && !gachaSpinning) btn10.disabled = !(acctGacha && acctGacha.tickets >= 10 && ms && ms.unowned > 0);
   { const seg = $('gachaMachineTabs'); if (seg) seg.dataset.active = gachaMachine; }
+  renderMachineTabs();
   { const hero = $('gachaHero');
-    if (hero) { hero.dataset.machine = gachaMachine;
-      const hn = $('gachaHeroName'); if (hn) hn.textContent = gachaMachine === 'ron' ? '一閃 ／ エクリプス' : 'ネクサス ／ レインボー';
-      const hl = $('gachaHeroLabel'); if (hl) hl.textContent = gachaMachine === 'ron' ? 'PICK UP — SSR' : 'PICK UP — SR';
-      const hs = $('gachaHeroSub'); if (hs) hs.textContent = gachaMachine === 'ron' ? 'ロンの瞬間を彩る6種の演出' : 'ツモの瞬間を彩る8種の演出';
+    if (hero) { const mdef = currentMachineDef();
+      hero.dataset.machine = mdef ? 'limited' : gachaMachine;
+      if (mdef) hero.dataset.theme = mdef.theme || 'violet'; else delete hero.dataset.theme;
+      const hn = $('gachaHeroName'); if (hn) hn.textContent = mdef ? mdef.name : (gachaMachine === 'ron' ? '一閃 ／ エクリプス' : 'ネクサス ／ レインボー');
+      const hl = $('gachaHeroLabel'); if (hl) hl.textContent = mdef ? 'LIMITED PICK UP' : (gachaMachine === 'ron' ? 'PICK UP — SSR' : 'PICK UP — SR');
+      const hs = $('gachaHeroSub'); if (hs) hs.textContent = mdef ? (mdef.pickupName ? `ピックアップ：${mdef.pickupName}` : `期間限定の${mdef.total}種の演出`) : (gachaMachine === 'ron' ? 'ロンの瞬間を彩る6種の演出' : 'ツモの瞬間を彩る8種の演出');
       const hp = $('gachaHeroPity'); if (hp) hp.textContent = ms ? (ms.unowned > 0 ? `あと ${Math.max(1, 24 - (ms.pity || 0))} 回` : 'コンプリート！') : '';
+      const hper = $('gachaHeroPeriod');
+      if (hper) { if (mdef && mdef.endsAt) { const left = Math.max(0, mdef.endsAt - Date.now()); const days = Math.floor(left / 86400000); const hrs = Math.floor((left % 86400000) / 3600000); hper.style.display = ''; hper.textContent = days > 0 ? `終了まで あと${days}日` : `終了まで あと${hrs}時間`; } else hper.style.display = 'none'; }
     } }
   for (const m of ['ron', 'tsumo']) {
     const tab = $(m === 'ron' ? 'gachaTabRon' : 'gachaTabTsumo');
@@ -2998,7 +3059,9 @@ function renderGacha(){
   // Rarity guide for the selected machine (tiers missing from the pool
   // have their weight redistributed, e.g. the tsumo machine has no SSR).
   const catalog = (acctPerks && acctPerks.catalog) || [];
-  const poolTiers = new Set(catalog.filter(c => c.type === gachaMachine).map(c => c.rarity || 'N'));
+  const mdefG = currentMachineDef();
+  const poolCats = mdefG ? catalog.filter(c => (mdefG.pool || []).includes(c.id)) : catalog.filter(c => c.type === gachaMachine);
+  const poolTiers = new Set(poolCats.map(c => c.rarity || 'N'));
   if (poolTiers.size) {
     const W = { N: 70, R: 20, SR: 8, SSR: 2 };
     const totalW = Object.keys(W).filter(k => poolTiers.has(k)).reduce((a, k) => a + W[k], 0) || 100;
@@ -3158,7 +3221,7 @@ async function pullGacha(){
     } else {
       await new Promise(r => setTimeout(r, 60));
     }
-    acctGacha = { tickets: d.tickets, pity: d.pity, rate: Math.min(100, 8 + d.pity * 4), unowned: d.unowned != null ? d.unowned : acctGacha.unowned - (d.drop && !d.duplicate ? 1 : 0), total: acctGacha.total, byType: d.byType || acctGacha.byType || null };
+    acctGacha = { tickets: d.tickets, pity: d.pity, rate: Math.min(100, 8 + d.pity * 4), unowned: d.unowned != null ? d.unowned : acctGacha.unowned - (d.drop && !d.duplicate ? 1 : 0), total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
     if (d.allOwned) {
       nameEl.textContent = 'コンプリート！';
       subEl.textContent = '演出を全部集めました';
@@ -3218,7 +3281,7 @@ async function pullGacha10(){
     } else {
       await new Promise(r => setTimeout(r, 60));
     }
-    acctGacha = { tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, unowned: d.unowned != null ? d.unowned : acctGacha.unowned, total: acctGacha.total, byType: d.byType || acctGacha.byType || null };
+    acctGacha = { tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, unowned: d.unowned != null ? d.unowned : acctGacha.unowned, total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
     // Result grid; an SSR may hide behind a fake R tile and upgrade.
     const ssrIdx = results.findIndex(r => r.drop && (r.rarity || perkRarity(r.drop)) === 'SSR');
     const upgrade = ssrIdx >= 0 && !noanim && Math.random() < GACHA_FX_CFG.upgradeChance;
@@ -3786,6 +3849,8 @@ const FX_VISUAL = {
   tsumo_snow: { colors: ['#ffffff', '#dfeeff', '#bcd8ff'], shape: 'orb' },
   tsumo_gold: { colors: ['#ffe066', '#ffd700', '#fff3b0'], shape: 'ring' },
   tsumo_forest: { colors: ['#a8e063', '#56ab2f', '#dff5c8'], shape: 'petal' },
+  ron_aurora: { colors: ['#5effc3', '#4ad8ff', '#c39bff'], shape: 'orb' },
+  tsumo_galaxy: { colors: ['#7a5cff', '#ff6bd5', '#a8ecff'], shape: 'star' },
 };
 // Per-effect stage markup (bolts / flame waves / moon / nexus rings),
 // rendered behind the win card content when a special effect plays.
@@ -3804,6 +3869,8 @@ const FX_STAGE = {
   tsumo_snow: '<span class="snowFx n1"></span><span class="snowFx n2"></span><span class="snowFx n3"></span><span class="snowFx n4"></span><span class="snowFx n5"></span><span class="snowFx n6"></span>',
   tsumo_gold: '<span class="ringFx r1"></span><span class="ringFx r2"></span>',
   tsumo_forest: '<span class="leafFx l1"></span><span class="leafFx l2"></span><span class="leafFx l3"></span><span class="leafFx l4"></span><span class="leafFx l5"></span>',
+  ron_aurora: '<span class="auroraFx a1"></span><span class="auroraFx a2"></span><span class="auroraFx a3"></span>',
+  tsumo_galaxy: '<span class="starFx st1"></span><span class="starFx st2"></span><span class="meteorFx m1"></span><span class="meteorFx m3"></span>',
 };
 function showWinOverlay(g){
   const r = g.result; if (!r || r.winner == null) return;

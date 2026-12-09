@@ -1593,7 +1593,7 @@ const server = http.createServer(async (req, res) => {
           title: titlesRes.ok ? titlesRes.equipped : (r.account.title || null),
           titles: titlesRes.ok ? titlesRes.titles : [],
           stats: titlesRes.ok ? titlesRes.stats : null,
-          gacha: gachaRes.ok ? { pity: gachaRes.pity, tickets: gachaRes.tickets, rate: gachaRes.rate, unowned: gachaRes.unowned, total: gachaRes.total, byType: gachaRes.byType || null } : null,
+          gacha: gachaRes.ok ? { pity: gachaRes.pity, tickets: gachaRes.tickets, rate: gachaRes.rate, unowned: gachaRes.unowned, total: gachaRes.total, byType: gachaRes.byType || null, machines: gachaRes.machines || [] } : null,
         });
       }
       if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
@@ -1864,14 +1864,15 @@ const server = http.createServer(async (req, res) => {
       touchAccountSeen(auth.account.id);
       const b = await readBody(req).catch(() => ({}));
       const mtype = b && (b.type === 'ron' || b.type === 'tsumo') ? b.type : undefined;
-      const r = await accountDb.pullGacha(auth.account.id, undefined, mtype);
+      const machine = !mtype && b && typeof b.type === 'string' && b.type ? await accountDb.getActiveGachaMachine(b.type).catch(() => null) : null;
+      const r = machine ? await accountDb.pullGachaMachine(auth.account.id, machine) : await accountDb.pullGacha(auth.account.id, undefined, mtype);
       if (!r.ok) {
         if (r.category === 'no-tickets') return sendJSON(res, 400, { error: 'ガチャ券がありません', code: 'no-tickets' });
         return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
       }
       const st = await accountDb.gachaState(auth.account.id).catch(() => null);
-      const mst = st && st.ok && mtype && st.byType ? st.byType[mtype] : null;
-      return sendJSON(res, 200, { ok: true, drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, allOwned: !!r.allOwned, type: r.type || 'all', rate: r.rate, pity: r.pity, tickets: r.tickets, unowned: mst ? mst.unowned : (st && st.ok ? st.unowned : null), byType: st && st.ok ? (st.byType || null) : null });
+      const mst = st && st.ok && mtype && st.byType ? st.byType[mtype] : (machine && st && st.ok && st.machines ? (st.machines.find(m => m.id === machine.id) || null) : null);
+      return sendJSON(res, 200, { ok: true, drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, allOwned: !!r.allOwned, type: r.type || 'all', rate: r.rate, pity: r.pity, tickets: r.tickets, unowned: mst ? mst.unowned : (st && st.ok ? st.unowned : null), byType: st && st.ok ? (st.byType || null) : null, machines: st && st.ok ? (st.machines || []) : [] });
     }
     if (url.pathname === '/api/gacha/pull10' && req.method === 'POST') {
       if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
@@ -1885,14 +1886,15 @@ const server = http.createServer(async (req, res) => {
       touchAccountSeen(auth.account.id);
       const b = await readBody(req).catch(() => ({}));
       const mtype = b && (b.type === 'ron' || b.type === 'tsumo') ? b.type : undefined;
-      const r = await accountDb.pullGachaMany(auth.account.id, 10, undefined, mtype);
+      const machine = !mtype && b && typeof b.type === 'string' && b.type ? await accountDb.getActiveGachaMachine(b.type).catch(() => null) : null;
+      const r = machine ? await accountDb.pullGachaMachineMany(auth.account.id, machine, 10) : await accountDb.pullGachaMany(auth.account.id, 10, undefined, mtype);
       if (!r.ok) {
         if (r.category === 'no-tickets') return sendJSON(res, 400, { error: 'ガチャ券がありません', code: 'no-tickets' });
         return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
       }
       const st = await accountDb.gachaState(auth.account.id).catch(() => null);
-      const mst = st && st.ok && mtype && st.byType ? st.byType[mtype] : null;
-      return sendJSON(res, 200, { ok: true, results: r.results, tickets: r.tickets, pity: r.pity, type: mtype || 'all', rate: mst ? mst.rate : (st && st.ok ? st.rate : null), unowned: mst ? mst.unowned : (st && st.ok ? st.unowned : null), byType: st && st.ok ? (st.byType || null) : null });
+      const mst = st && st.ok && mtype && st.byType ? st.byType[mtype] : (machine && st && st.ok && st.machines ? (st.machines.find(m => m.id === machine.id) || null) : null);
+      return sendJSON(res, 200, { ok: true, results: r.results, tickets: r.tickets, pity: r.pity, type: machine ? machine.id : (mtype || 'all'), rate: mst ? mst.rate : (st && st.ok ? st.rate : null), unowned: mst ? mst.unowned : (st && st.ok ? st.unowned : null), byType: st && st.ok ? (st.byType || null) : null, machines: st && st.ok ? (st.machines || []) : [] });
     }
     if (url.pathname === '/api/friends' && req.method === 'GET') {
       const token = parseCookies(req)[SESSION_COOKIE];
@@ -2072,6 +2074,29 @@ const server = http.createServer(async (req, res) => {
       }
       if (url.pathname === '/api/admin/perks' && req.method === 'GET') {
         return sendJSON(res, 200, { ok: true, perks: accountDb.PERK_CATALOG || [] });
+      }
+      if (url.pathname === '/api/admin/gachas' && req.method === 'GET') {
+        const r = await accountDb.adminListGachaMachines();
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, { ok: true, machines: r.machines });
+      }
+      if (url.pathname === '/api/admin/gachas' && req.method === 'POST') {
+        const b = await readBody(req);
+        const r = await accountDb.adminCreateGachaMachine(b);
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, { ok: true, machine: r.machine });
+      }
+      if (url.pathname === '/api/admin/gachas/visibility' && req.method === 'POST') {
+        const b = await readBody(req);
+        const r = await accountDb.adminUpdateGachaMachine(String(b.id || ''), { visible: !!b.visible });
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (url.pathname === '/api/admin/gachas/delete' && req.method === 'POST') {
+        const b = await readBody(req);
+        const r = await accountDb.adminDeleteGachaMachine(String(b.id || ''));
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, { ok: true });
       }
       if (url.pathname === '/api/admin/codes' && req.method === 'POST') {
         const b = await readBody(req);

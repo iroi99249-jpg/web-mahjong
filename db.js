@@ -207,6 +207,15 @@ const SCHEMA = [
      boots INTEGER NOT NULL DEFAULT 0,
      last_boot_at INTEGER NOT NULL DEFAULT 0
    )`,
+  `CREATE TABLE IF NOT EXISTS gacha_machines (
+     id TEXT PRIMARY KEY, name TEXT NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL,
+     visible INTEGER NOT NULL DEFAULT 1, theme TEXT NOT NULL DEFAULT 'violet',
+     pool TEXT NOT NULL DEFAULT '[]', pickup TEXT, created_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS account_gacha_state (
+     account_id TEXT NOT NULL, machine_id TEXT NOT NULL, pity INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (account_id, machine_id)
+   )`,
 ];
 
 function sha256Hex(s) {
@@ -234,6 +243,8 @@ const PERK_CATALOG = [
   { id: 'tsumo_snow', type: 'tsumo', name: 'スノー', rarity: 'N' },
   { id: 'tsumo_gold', type: 'tsumo', name: 'ゴールデン', rarity: 'R' },
   { id: 'tsumo_forest', type: 'tsumo', name: 'フォレスト', rarity: 'N' },
+  { id: 'ron_aurora', type: 'ron', name: 'オーロラ', rarity: 'SSR', limited: true },
+  { id: 'tsumo_galaxy', type: 'tsumo', name: 'ギャラクシー', rarity: 'SSR', limited: true },
 ];
 const PERKS_BY_ID = new Map(PERK_CATALOG.map(p => [p.id, p]));
 
@@ -1331,7 +1342,7 @@ function createDb(options) {
       return { ok: false, category: 'unavailable' };
     }
     const curPity = machine === 'tsumo' ? st.pityTsumo : st.pity;
-    const catalogPool = machine ? PERK_CATALOG.filter(p => p.type === machine) : PERK_CATALOG;
+    const catalogPool = machine ? PERK_CATALOG.filter(p => p.type === machine && !p.limited) : PERK_CATALOG.filter(p => !p.limited);
     const unowned = catalogPool.filter(p => !st.owned.has(p.id));
     if (!unowned.length) return { ok: true, drop: null, allOwned: true, type: machine || 'all', rate: 100, pity: curPity, tickets: st.tickets };
     if (st.tickets < 1) return { ok: false, category: 'no-tickets', tickets: 0 };
@@ -1404,11 +1415,177 @@ function createDb(options) {
     const rate = Math.min(100, GACHA_BASE_RATE + st.pity * GACHA_PITY_STEP);
     const byType = {};
     for (const t of ['ron', 'tsumo']) {
-      const cat = PERK_CATALOG.filter(p => p.type === t);
+      const cat = PERK_CATALOG.filter(p => p.type === t && !p.limited);
       const pity = t === 'tsumo' ? st.pityTsumo : st.pity;
       byType[t] = { pity, rate: Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP), unowned: cat.filter(p => !st.owned.has(p.id)).length, total: cat.length };
     }
-    return { ok: true, pity: st.pity, tickets: st.tickets, rate, unowned: PERK_CATALOG.length - st.owned.size, total: PERK_CATALOG.length, byType };
+    const stdCatalog = PERK_CATALOG.filter(p => !p.limited);
+    const stdOwned = stdCatalog.filter(p => st.owned.has(p.id)).length;
+    let machines = [];
+    try { machines = await machineStatesFor(accountId, st.owned); } catch (e) { machines = []; }
+    return { ok: true, pity: st.pity, tickets: st.tickets, rate, unowned: stdCatalog.length - stdOwned, total: stdCatalog.length, byType, machines };
+  }
+
+  // ---------- limited-time gacha machines ----------
+  const GACHA_THEMES = ['crimson', 'azure', 'violet', 'emerald', 'gold', 'rose'];
+
+  function parseMachineRow(row) {
+    let pool = [];
+    try { pool = JSON.parse(row[6] || '[]'); } catch (e) { pool = []; }
+    return { id: row[0], name: row[1], startsAt: row[2], endsAt: row[3], visible: !!row[4], theme: row[5] || 'violet', pool: Array.isArray(pool) ? pool.filter(id => PERKS_BY_ID.has(id)) : [], pickup: row[7] || null, createdAt: row[8] };
+  }
+
+  async function listGachaMachineRows() {
+    const r = await exec('SELECT id, name, starts_at, ends_at, visible, theme, pool, pickup, created_at FROM gacha_machines ORDER BY created_at DESC');
+    return r.rows.map(parseMachineRow);
+  }
+
+  async function activeGachaMachines(nowMs) {
+    const all = await listGachaMachineRows();
+    const t = typeof nowMs === 'number' ? nowMs : Date.now();
+    return all.filter(m => m.visible && m.startsAt <= t && t < m.endsAt && m.pool.length > 0);
+  }
+
+  async function machineStatesFor(accountId, owned) {
+    const act = await activeGachaMachines();
+    const out = [];
+    for (const m of act) {
+      const r = await exec('SELECT pity FROM account_gacha_state WHERE account_id = ? AND machine_id = ?', [accountId, m.id]);
+      const pity = r.rows.length ? (r.rows[0][0] || 0) : 0;
+      const unowned = m.pool.filter(id => !owned.has(id)).length;
+      const pk = m.pickup ? PERKS_BY_ID.get(m.pickup) : null;
+      out.push({ id: m.id, name: m.name, theme: m.theme, pickup: m.pickup, pickupName: pk ? pk.name : null, startsAt: m.startsAt, endsAt: m.endsAt, pity, rate: Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP), unowned, total: m.pool.length, pool: m.pool.slice() });
+    }
+    return out;
+  }
+
+  async function adminListGachaMachines() {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    try {
+      const machines = await listGachaMachineRows();
+      return { ok: true, machines };
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+  }
+
+  async function adminCreateGachaMachine(input) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const b = input || {};
+    const name = String(b.name || '').trim().slice(0, 30);
+    if (!name) return { ok: false, category: 'invalid-name' };
+    const startsAt = Math.floor(Number(b.startsAt) || 0);
+    const endsAt = Math.floor(Number(b.endsAt) || 0);
+    if (!startsAt || !endsAt || endsAt <= startsAt) return { ok: false, category: 'invalid-period' };
+    const poolRaw = Array.isArray(b.pool) ? b.pool : [];
+    const pool = [...new Set(poolRaw.filter(id => PERKS_BY_ID.has(id)))];
+    if (!pool.length) return { ok: false, category: 'invalid-pool' };
+    const pickup = b.pickup && pool.includes(b.pickup) ? b.pickup : null;
+    const theme = GACHA_THEMES.includes(b.theme) ? b.theme : 'violet';
+    const id = 'gm_' + crypto.randomBytes(4).toString('hex');
+    try {
+      await exec('INSERT INTO gacha_machines (id, name, starts_at, ends_at, visible, theme, pool, pickup, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [id, name, startsAt, endsAt, b.visible === false ? 0 : 1, theme, JSON.stringify(pool), pickup, now()]);
+      return { ok: true, machine: { id, name, startsAt, endsAt, visible: b.visible !== false, theme, pool, pickup } };
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+  }
+
+  async function adminUpdateGachaMachine(id, input) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const b = input || {};
+    try {
+      const rows = await exec('SELECT id FROM gacha_machines WHERE id = ?', [id]);
+      if (!rows.rows.length) return { ok: false, category: 'not-found' };
+      if (typeof b.visible === 'boolean') await exec('UPDATE gacha_machines SET visible = ? WHERE id = ?', [b.visible ? 1 : 0, id]);
+      return { ok: true };
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+  }
+
+  async function adminDeleteGachaMachine(id) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    try {
+      const rows = await exec('SELECT id FROM gacha_machines WHERE id = ?', [id]);
+      if (!rows.rows.length) return { ok: false, category: 'not-found' };
+      await exec('DELETE FROM gacha_machines WHERE id = ?', [id]);
+      return { ok: true };
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+  }
+
+  async function getActiveGachaMachine(id) {
+    const act = await activeGachaMachines();
+    return act.find(m => m.id === id) || null;
+  }
+
+  async function pullGachaMachine(accountId, machine, rng) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    let st;
+    try {
+      st = await gachaSettings(accountId);
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    const poolPerks = machine.pool.map(id => PERKS_BY_ID.get(id)).filter(Boolean);
+    const unowned = poolPerks.filter(p => !st.owned.has(p.id));
+    let pity = 0;
+    try {
+      const pr = await exec('SELECT pity FROM account_gacha_state WHERE account_id = ? AND machine_id = ?', [accountId, machine.id]);
+      pity = pr.rows.length ? (pr.rows[0][0] || 0) : 0;
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    if (!unowned.length) return { ok: true, drop: null, allOwned: true, type: machine.id, rate: 100, pity, tickets: st.tickets };
+    if (st.tickets < 1) return { ok: false, category: 'no-tickets', tickets: 0 };
+    const rate = Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP);
+    const win = rand() * 100 < rate;
+    const ts = now();
+    const setPity = async (v) => { await exec('INSERT INTO account_gacha_state (account_id, machine_id, pity) VALUES (?, ?, ?) ON CONFLICT(account_id, machine_id) DO UPDATE SET pity = excluded.pity', [accountId, machine.id, v]); };
+    const spendTicket = async () => { await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.pity, st.tickets - 1, ts]); };
+    try {
+      if (win) {
+        const RARITY_WEIGHTS = { N: 70, R: 20, SR: 8, SSR: 2 };
+        const forceNew = rate >= 100 && unowned.length > 0;
+        const pool = forceNew ? unowned : poolPerks;
+        const rarityPools = Object.entries(RARITY_WEIGHTS)
+          .map(([rarity, weight]) => ({
+            rarity, weight,
+            items: pool.filter(p => (RARITY_WEIGHTS[p.rarity] ? p.rarity : 'N') === rarity),
+          }))
+          .filter(group => group.items.length > 0);
+        const totalWeight = rarityPools.reduce((sum, group) => sum + group.weight, 0);
+        let rarityRoll = rand() * totalWeight;
+        let selectedPool = rarityPools[rarityPools.length - 1];
+        for (const group of rarityPools) {
+          rarityRoll -= group.weight;
+          if (rarityRoll < 0) { selectedPool = group; break; }
+        }
+        // Pickup carries triple weight inside its tier.
+        const weights = selectedPool.items.map(p => (machine.pickup && p.id === machine.pickup) ? 3 : 1);
+        const wTotal = weights.reduce((a, w) => a + w, 0);
+        let wRoll = rand() * wTotal;
+        let prize = selectedPool.items[selectedPool.items.length - 1];
+        for (let i = 0; i < selectedPool.items.length; i++) { wRoll -= weights[i]; if (wRoll < 0) { prize = selectedPool.items[i]; break; } }
+        if (!forceNew && st.owned.has(prize.id)) {
+          await spendTicket();
+          await setPity(pity + 1);
+          return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: true, type: machine.id, rate, pity: pity + 1, tickets: st.tickets - 1 };
+        }
+        await exec('INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, prize.id, ts]);
+        await spendTicket();
+        await setPity(0);
+        return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: false, type: machine.id, rate, pity: 0, tickets: st.tickets - 1 };
+      }
+      await spendTicket();
+      await setPity(pity + 1);
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    return { ok: true, drop: null, type: machine.id, rate, pity: pity + 1, tickets: st.tickets - 1 };
+  }
+
+  async function pullGachaMachineMany(accountId, machine, count, rng) {
+    const results = [];
+    let last = null;
+    const n = Math.max(1, Math.min(10, count | 0));
+    for (let i = 0; i < n; i++) {
+      const r = await pullGachaMachine(accountId, machine, rng);
+      if (!r.ok) return results.length ? { ok: true, results, tickets: last ? last.tickets : 0, pity: last ? last.pity : 0, partial: true } : r;
+      last = r;
+      if (r.allOwned) break;
+      results.push({ drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate });
+    }
+    return { ok: true, results, tickets: last ? last.tickets : 0, pity: last ? last.pity : 0 };
   }
 
   // ---- Friends ----
@@ -2358,7 +2535,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, adminListGachaMachines, adminCreateGachaMachine, adminUpdateGachaMachine, adminDeleteGachaMachine, getActiveGachaMachine, pullGachaMachine, pullGachaMachineMany, activeGachaMachines, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -2391,9 +2568,17 @@ module.exports = {
   equipTitle: (accountId, titleId, opts) => defaultDb.equipTitle(accountId, titleId, opts),
   recordWinStats: (accountId, delta) => defaultDb.recordWinStats(accountId, delta),
   grantGachaTicket: (accountId, count) => defaultDb.grantGachaTicket(accountId, count),
-  pullGacha: (accountId, rng) => defaultDb.pullGacha(accountId, rng),
-  pullGachaMany: (accountId, count, rng) => defaultDb.pullGachaMany(accountId, count, rng),
+  pullGacha: (accountId, rng, type) => defaultDb.pullGacha(accountId, rng, type),
+  pullGachaMany: (accountId, count, rng, type) => defaultDb.pullGachaMany(accountId, count, rng, type),
   gachaState: (accountId) => defaultDb.gachaState(accountId),
+  adminListGachaMachines: () => defaultDb.adminListGachaMachines(),
+  adminCreateGachaMachine: (input) => defaultDb.adminCreateGachaMachine(input),
+  adminUpdateGachaMachine: (id, input) => defaultDb.adminUpdateGachaMachine(id, input),
+  adminDeleteGachaMachine: (id) => defaultDb.adminDeleteGachaMachine(id),
+  getActiveGachaMachine: (id) => defaultDb.getActiveGachaMachine(id),
+  pullGachaMachine: (accountId, machine, rng) => defaultDb.pullGachaMachine(accountId, machine, rng),
+  pullGachaMachineMany: (accountId, machine, count, rng) => defaultDb.pullGachaMachineMany(accountId, machine, count, rng),
+  activeGachaMachines: (nowMs) => defaultDb.activeGachaMachines(nowMs),
   adminIssueCodes: (perkId, count) => defaultDb.adminIssueCodes(perkId, count),
   adminListCodes: (filter, limit, offset) => defaultDb.adminListCodes(filter, limit, offset),
   adminDisableCode: (codeHash) => defaultDb.adminDisableCode(codeHash),

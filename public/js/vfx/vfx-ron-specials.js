@@ -1,7 +1,7 @@
 /* NEXUS MAHJONG — RON special effects (Canvas 2D, dependency-free) */
 (function () {
   'use strict';
-  const IDS = ['ron_issen', 'ron_meteor', 'ron_sakura', 'ron_wave', 'ron_eclipse', 'tsumo_moon', 'tsumo_nexus', 'tsumo_rainbow', 'tsumo_flame', 'tsumo_star', 'tsumo_snow', 'tsumo_gold', 'tsumo_forest'];
+  const IDS = ['ron_issen', 'ron_meteor', 'ron_sakura', 'ron_wave', 'ron_eclipse', 'tsumo_moon', 'tsumo_nexus', 'tsumo_rainbow', 'tsumo_flame', 'tsumo_star', 'tsumo_snow', 'tsumo_gold', 'tsumo_forest', 'ron_aurora', 'tsumo_galaxy'];
   const DURATION = 4500, MAX_DPR = 1.5;
   let active = null;
 
@@ -24,7 +24,9 @@
       tsumo_star:['#8fc8ff','#d9e9ff','#ffffff'],
       tsumo_snow:['#a8e8ff','#e6fbff','#ffffff'],
       tsumo_gold:['#c98a22','#ffd45c','#fff2b0'],
-      tsumo_forest:['#4bb879','#a5df78','#e6ffd0']
+      tsumo_forest:['#4bb879','#a5df78','#e6ffd0'],
+      ron_aurora:['#5effc3','#4ad8ff','#c39bff'],
+      tsumo_galaxy:['#7a5cff','#ff6bd5','#a8ecff']
     })[id];
   }
   function setupCanvas(overlay) {
