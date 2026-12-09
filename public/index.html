@@ -881,6 +881,116 @@
 @media (max-height:520px){
   #winOverlay[data-fx="ron_issen"] .woTitle{top:48px;font-size:clamp(30px,8vw,42px)}
 }
+
+  /* NEXUS CAPSULE refresh */
+  #gachaModal .modalWin {
+    border-color:rgba(85,214,245,.68);
+    background:
+      radial-gradient(ellipse at 50% -20%, rgba(85,214,245,.17), transparent 52%),
+      linear-gradient(155deg, rgba(7,30,38,.98), rgba(5,19,24,.98) 58%, rgba(8,25,35,.98));
+    box-shadow:0 0 26px rgba(85,214,245,.18), 0 22px 54px rgba(0,0,0,.62);
+    max-height:88dvh;
+  }
+  #gachaModal .friendsHead { border-bottom:1px solid rgba(85,214,245,.18); }
+  #gachaModal .friendsHead h2 { color:#eafaff; letter-spacing:.08em; }
+  #gachaModal .friendsClose { border-color:rgba(85,214,245,.3); }
+  .gachaBtn {
+    background:linear-gradient(145deg,rgba(8,48,60,.92),rgba(7,26,35,.94));
+    border-color:rgba(85,214,245,.68); color:#dffaff;
+    box-shadow:0 0 14px rgba(85,214,245,.12), inset 0 1px rgba(255,255,255,.08);
+  }
+  .gachaBtn .fbadge { background:#55d6f5; color:#05202a; }
+  .gxIntroText { margin:4px 0 10px; color:#a9cbd4; }
+  .gxIntro { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:8px 0 10px; }
+  .gxBrand { display:flex; align-items:center; gap:10px; min-width:0; }
+  .gxBrandIcon {
+    display:grid; place-items:center; flex:0 0 40px; width:40px; height:40px; border-radius:12px;
+    color:#eaffff; font-size:20px; font-weight:900;
+    background:linear-gradient(145deg,#6ce8ff,#1686a8);
+    box-shadow:0 0 18px rgba(85,214,245,.25), inset 0 1px rgba(255,255,255,.7);
+    text-shadow:0 1px 5px rgba(0,40,55,.7);
+  }
+  .gxBrand b { display:block; font-size:13px; letter-spacing:.12em; color:#e7fbff; }
+  .gxBrand small { display:block; margin-top:3px; font-size:8px; letter-spacing:.16em; color:#71c8dc; }
+  .gxTicketPanel {
+    min-width:104px; padding:7px 12px; border:1px solid rgba(85,214,245,.28); border-radius:12px;
+    background:linear-gradient(145deg,rgba(14,64,78,.7),rgba(7,30,39,.9)); text-align:right;
+  }
+  .gxTicketPanel > span { display:block; color:#9bcbd6; font-size:10px; }
+  .gxTicketPanel strong { display:flex; justify-content:flex-end; align-items:baseline; gap:4px; color:#ecfcff; font-size:22px; line-height:1.2; }
+  .gxTicketPanel strong small { font-size:11px; color:#a5dce7; }
+  .gxChancePanel { margin:8px 0 12px; padding:10px 12px 8px; border:1px solid rgba(85,214,245,.22); border-radius:13px; background:rgba(5,23,31,.72); }
+  .gxChanceHead { display:flex; align-items:center; justify-content:space-between; margin-bottom:7px; color:#a9cbd4; font-size:11px; }
+  .gxChanceHead strong { color:#e7fbff; font-size:18px; font-variant-numeric:tabular-nums; text-shadow:0 0 12px rgba(85,214,245,.45); }
+  .gxChanceTrack { height:6px; overflow:hidden; border-radius:99px; background:rgba(160,213,225,.13); box-shadow:inset 0 1px 3px rgba(0,0,0,.5); }
+  .gxChanceTrack span { display:block; width:8%; height:100%; border-radius:inherit; background:linear-gradient(90deg,#2daacb,#83efff); box-shadow:0 0 12px rgba(85,214,245,.65); transition:width .35s ease; }
+  .gachaOddsPanel { margin:7px 0 0; color:#8cb7c2; font-size:10px; }
+  .gachaRarityNote { margin:8px 0 5px; color:#aac9d2; font-size:10px; }
+  .gachaRarityGuide { gap:6px; }
+  .gachaRarityItem { border:1px solid rgba(145,214,228,.12); border-radius:10px; background:rgba(10,38,47,.58); padding:6px 7px; }
+  .gachaRarityItem b { color:#e4f8fc; }
+  .gachaRarityFoot { margin:6px 0 2px; font-size:9px; color:#789fa9; }
+  .gachaBig {
+    min-height:56px; display:flex; flex-direction:column; justify-content:center; gap:2px;
+    color:#05232b; background:linear-gradient(180deg,#c8f8ff,#69dff5 52%,#32b5d4);
+    border:1px solid rgba(208,250,255,.72); border-radius:13px;
+    box-shadow:0 0 18px rgba(65,204,232,.22), inset 0 1px rgba(255,255,255,.78);
+    text-shadow:0 1px rgba(255,255,255,.25);
+  }
+  .gachaBig span { font-size:17px; font-weight:900; letter-spacing:.04em; }
+  .gachaBig small { font-size:9px; letter-spacing:.18em; color:rgba(4,44,55,.7); }
+  .gxPull10 { color:#eff7ff; background:linear-gradient(180deg,#7098e8,#456bc6 58%,#344f9d); border-color:rgba(192,214,255,.55); box-shadow:0 0 16px rgba(103,142,224,.2); text-shadow:0 1px rgba(0,0,0,.2); }
+  .gxPull10 small { color:rgba(239,247,255,.72); }
+  #gachaResult { position:relative; min-height:120px; margin:12px 0 8px; padding:12px 8px; border:1px solid rgba(85,214,245,.17); border-radius:15px; background:radial-gradient(ellipse at center,rgba(29,116,138,.16),rgba(4,17,24,.42) 68%); overflow:hidden; }
+  #gachaResultName { color:#e6fbff; text-shadow:0 0 14px rgba(85,214,245,.32); }
+  .gxIdle { display:flex; flex-direction:column; align-items:center; gap:4px; color:#c7e9f0; }
+  .gxIdle i { color:#66e5ff; font-size:25px; font-style:normal; text-shadow:0 0 18px rgba(85,214,245,.8); }
+  .gxIdle b { font-size:16px; letter-spacing:.04em; }
+  .gxIdle small { color:#7eaab5; font-size:9px; letter-spacing:.14em; }
+  .gxStage { width:156px; height:132px; }
+  .gxStageTag { position:absolute; top:0; left:0; right:0; z-index:3; color:#a9e9f5; font-size:9px; font-weight:900; letter-spacing:.2em; text-align:center; text-shadow:0 0 10px rgba(85,214,245,.45); }
+  .gxStageFloor { position:absolute; left:50%; top:91px; width:100px; height:18px; margin-left:-50px; border-radius:50%; background:radial-gradient(ellipse,rgba(85,214,245,.3),transparent 72%); filter:blur(3px); }
+  .gxCapsule { top:26px; }
+  .gxTop { background:linear-gradient(180deg,#e8fdff,#7ce7f8 58%,#1889a8); box-shadow:inset -6px -4px 10px rgba(0,65,85,.35),inset 6px 6px 10px rgba(255,255,255,.75),0 0 18px rgba(85,214,245,.24); }
+  .gxBottom { background:linear-gradient(180deg,#f4feff,#b6f2fa 70%,#4ca9c0); box-shadow:inset -6px -6px 10px rgba(0,65,85,.23),inset 6px 4px 10px rgba(255,255,255,.8); }
+  .gxBand { background:linear-gradient(180deg,#e9fdff,#4ccfe7 55%,#137c9d); box-shadow:0 1px 4px rgba(0,0,0,.35),0 0 9px rgba(85,214,245,.75); }
+  .gxAura { background:radial-gradient(circle,rgba(255,255,255,.2),transparent 65%); box-shadow:0 0 25px 7px rgba(175,239,248,.28); }
+  .gxAura[data-grade="R"] { background:radial-gradient(circle,rgba(85,214,245,.31),transparent 65%); box-shadow:0 0 34px 11px rgba(85,214,245,.55); }
+  .gxAura[data-grade="SR"] { background:radial-gradient(circle,rgba(255,210,116,.3),transparent 65%); box-shadow:0 0 40px 14px rgba(255,190,86,.5); }
+  .gxAura[data-grade="SSR"] { background:radial-gradient(circle,rgba(255,255,255,.32),transparent 65%); box-shadow:0 0 48px 18px rgba(85,214,245,.58); }
+  .gxFrame { border-color:#b9d8df; background:linear-gradient(145deg,rgba(11,51,63,.92),rgba(7,24,32,.94)); box-shadow:0 0 16px rgba(85,214,245,.2); }
+  .gxFrame.frame-R { border-color:#55d6f5; box-shadow:0 0 18px rgba(85,214,245,.5); }
+  .gxFrame.frame-SR { border-color:#ffc66f; box-shadow:0 0 22px rgba(255,190,86,.52); background:linear-gradient(145deg,rgba(72,48,17,.88),rgba(20,30,36,.95)); }
+  .gxFrame.frame-SSR { background:linear-gradient(rgba(9,37,47,.92),rgba(9,37,47,.92)) padding-box,conic-gradient(#55d6f5,#a6faff,#8c8dff,#e7c7ff,#55d6f5) border-box; box-shadow:0 0 28px rgba(85,214,245,.48); }
+  .gxResultEyebrow,.gxResultType { display:block; color:#a0dce7; font-size:9px; font-weight:800; letter-spacing:.18em; }
+  .gxResultName { display:block; margin:5px 0; color:#f2fdff; font-size:22px; }
+  .gxFrame .rarityChip { margin-top:6px; }
+  .gxGrid { gap:6px; }
+  .gxTile { min-height:70px; border-color:rgba(134,197,210,.34); background:linear-gradient(150deg,rgba(16,49,60,.92),rgba(8,25,34,.96)); opacity:0; animation:gxTileIn .38s cubic-bezier(.2,.9,.3,1.3) var(--gx-delay,0ms) both; }
+  @keyframes gxTileIn { from { opacity:0; transform:translateY(12px) scale(.88); filter:brightness(1.8); } to { opacity:1; transform:translateY(0) scale(1); filter:brightness(1); } }
+  .gxTileType { color:#91c2cd; font-size:8px; font-weight:800; letter-spacing:.12em; }
+  .gxTile b { display:block; font-size:11px; line-height:1.2; overflow-wrap:anywhere; }
+  .gxTile.frame-R { border-color:#55d6f5; box-shadow:inset 0 0 12px rgba(85,214,245,.08); }
+  .gxTile.frame-SR { border-color:#ffc66f; box-shadow:0 0 11px rgba(255,190,86,.28); }
+  .gxTile.frame-SSR { border:2px solid transparent; background:linear-gradient(rgba(8,34,44,.95),rgba(8,34,44,.95)) padding-box,conic-gradient(#55d6f5,#a6faff,#8c8dff,#e7c7ff,#55d6f5) border-box; }
+  .gxTile.miss { background:rgba(15,27,32,.65); }
+  .rarityChip[data-r="R"] { background:#55d6f5; color:#05232b; }
+  .rarityChip[data-r="SR"] { background:linear-gradient(90deg,#ffe2a3,#ffbd5b); color:#3b2507; }
+  .rarityChip[data-r="SSR"] { background:linear-gradient(90deg,#55d6f5,#b4fbff,#a8a4ff,#e6c5ff); color:#152638; }
+  @media (max-width:420px) {
+    #gachaModal .modalWin { width:94%; max-height:89dvh; }
+    #gachaModal .friendsScroll { padding-left:12px; padding-right:12px; }
+    .gxGrid { gap:4px; }
+    .gxTile { min-height:62px; padding:4px 2px; font-size:10px; }
+    .gxTile b { font-size:9px; }
+    .gxBrand b { font-size:11px; }
+    .gxTicketPanel { min-width:92px; padding:6px 9px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gxTile,.gxStageFloor { animation:none !important; }
+    .gxChanceTrack span { transition:none; }
+  }
+
 </style>
 </head>
 <body>
@@ -1109,9 +1219,16 @@
           <button class="friendsClose" onclick="closeGacha()" aria-label="閉じる">×</button>
         </div>
         <div class="friendsScroll">
-          <p class="muted">対局で和了すると「ガチャ券」が1枚もらえます。券を使って、まだ持っていない特別演出を当てよう。</p>
-          <p style="margin:8px 0">ガチャ券：<b id="gachaTickets">0</b> 枚</p>
-          <p class="muted gachaOddsPanel" id="gachaOdds"></p>
+          <p class="muted gxIntroText">対局で和了してガチャ券を集め、ロン・ツモの特別演出を解放しよう。</p>
+          <div class="gxIntro">
+            <div class="gxBrand"><span class="gxBrandIcon">N</span><span><b>NEXUS CAPSULE</b><small>WIN EFFECT COLLECTION</small></span></div>
+            <div class="gxTicketPanel"><span>ガチャ券</span><strong><b id="gachaTickets">0</b><small>枚</small></strong></div>
+          </div>
+          <div class="gxChancePanel">
+            <div class="gxChanceHead"><span>現在の当選率</span><strong id="gachaChanceValue">8%</strong></div>
+            <div class="gxChanceTrack"><span id="gachaChanceFill"></span></div>
+            <p class="muted gachaOddsPanel" id="gachaOdds"></p>
+          </div>
           <p class="muted gachaRarityNote">当選した場合のレアリティ配分（全ランクに未所持がある場合）</p>
           <div class="gachaRarityGuide" aria-label="当選時のレアリティ確率">
             <span class="gachaRarityItem"><i class="rarityChip" data-r="N">N</i><b>70%</b></span>
@@ -1120,9 +1237,9 @@
             <span class="gachaRarityItem"><i class="rarityChip" data-r="SSR">SSR</i><b>2%</b></span>
           </div>
           <p class="muted gachaRarityFoot">所持済みのランクは抽選対象外になり、残りのランクに確率が再配分されます。各ランク内では未所持の演出から均等に選ばれます。</p>
-          <div id="gachaResult"><div id="gachaResultName">何が出るかな？</div><div id="gachaResultSub" class="muted"></div></div>
-          <button class="gachaBig" id="gachaPullBtn">ガチャを回す</button>
-          <button class="gachaBig gxPull10" id="gachaPull10Btn" style="margin-top:8px">10連ガチャ（券10枚）</button>
+          <div id="gachaResult"><div id="gachaResultName"><span class="gxIdle"><i>✦</i><b>次の演出を解放しよう</b><small>YOUR NEXT EFFECT IS WAITING</small></span></div><div id="gachaResultSub" class="muted"></div></div>
+          <button class="gachaBig" id="gachaPullBtn"><span>カプセルを開封する</span><small>1 TICKET</small></button>
+          <button class="gachaBig gxPull10" id="gachaPull10Btn" style="margin-top:8px"><span>10連チャレンジ</span><small>10 TICKETS</small></button>
           <p class="muted" id="gachaMsg"></p>
           <button class="sub" id="gachaListBtn" style="width:100%">何が出る？（演出一覧）</button>
           <div id="gachaList" style="display:none"></div>
@@ -2086,7 +2203,12 @@ function renderGacha(){
   if (badge) { badge.style.display = tickets > 0 ? '' : 'none'; badge.textContent = tickets; }
   const t = $('gachaTickets'); if (t) t.textContent = tickets;
   const odds = $('gachaOdds');
-  if (odds) odds.textContent = acctGacha ? (acctGacha.unowned > 0 ? `現在の確率：${acctGacha.rate}% ／ あと最大 ${Math.max(1, 24 - acctGacha.pity)} 回で必ず当たります ／ 未所持：残り ${acctGacha.unowned} 種` : '演出を全部集めました！') : '';
+  const chance = acctGacha ? Math.max(0, Math.min(100, Number(acctGacha.rate) || 0)) : 8;
+  const chanceValue = $('gachaChanceValue');
+  const chanceFill = $('gachaChanceFill');
+  if (chanceValue) chanceValue.textContent = chance + '%';
+  if (chanceFill) chanceFill.style.width = chance + '%';
+  if (odds) odds.textContent = acctGacha ? (acctGacha.unowned > 0 ? `次の当選まで最大 ${Math.max(1, 24 - acctGacha.pity)} 回 ／ 未所持 ${acctGacha.unowned} 種` : '演出を全部集めました！') : '';
   const btn = $('gachaPullBtn');
   if (btn && !gachaSpinning) btn.disabled = !(acctGacha && acctGacha.tickets > 0 && acctGacha.unowned > 0);
   const btn10 = $('gachaPull10Btn');
@@ -2112,12 +2234,16 @@ function gxWait(ms) {
   });
 }
 function gxStageHtml() {
-  return '<span class="gxStage"><span class="gxAura" data-grade="N"></span><span class="gxStreaks"></span><span class="gxCapsule"><span class="gxTop"></span><span class="gxBottom"></span><span class="gxBand"></span></span></span>';
+  return '<span class="gxStage" data-grade="N" aria-label="ノーマル演出"><span class="gxStageTag">NORMAL</span><span class="gxAura" data-grade="N"></span><span class="gxStreaks"></span><span class="gxCapsule"><span class="gxTop"></span><span class="gxBottom"></span><span class="gxBand"></span></span><span class="gxStageFloor"></span></span>';
 }
 function gxSetGrade(stage, grade) {
   stage.dataset.grade = grade;
   const aura = stage.querySelector('.gxAura');
   if (aura) aura.dataset.grade = grade;
+  const tag = stage.querySelector('.gxStageTag');
+  const labels = { N: 'NORMAL', R: 'RARE', SR: 'SUPER RARE', SSR: 'ULTRA RARE' };
+  if (tag) tag.textContent = labels[grade] || grade;
+  stage.setAttribute('aria-label', labels[grade] || grade);
 }
 function gxFlash(stage, grade) {
   const fl = document.createElement('span'); fl.className = 'gxFlash';
@@ -2139,14 +2265,16 @@ function gxBurstCapsule(stage, capsule, grade) {
   stage.appendChild(rays);
   gxFlash(stage, grade);
   const colors = ['#ffd94d', '#fff3b0', '#ffb84d', '#ffffff'];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < (grade === 'SSR' ? 18 : 10); i++) {
     const pt = document.createElement('span'); pt.className = 'gxP';
-    const ang = (i / 10) * Math.PI * 2 + Math.random() * 0.5, dist = 52 + Math.random() * 30;
+    const ang = (i / (grade === 'SSR' ? 18 : 10)) * Math.PI * 2 + Math.random() * 0.5, dist = 52 + Math.random() * 34;
     pt.style.setProperty('--dx', Math.round(Math.cos(ang) * dist) + 'px');
     pt.style.setProperty('--dy', Math.round(Math.sin(ang) * dist) + 'px');
     if (grade === 'SSR') pt.style.background = colors[i % colors.length];
     stage.appendChild(pt);
   }
+  if (grade === 'SSR') gxConfetti(stage, 20);
+  else if (grade === 'SR') gxConfetti(stage, 8);
   playSfx('thump');
 }
 function gxConfetti(stage, n) {
@@ -2237,7 +2365,8 @@ async function pullGacha(){
       subEl.textContent = '演出を全部集めました';
     } else if (d.drop) {
       const nm = PERK_NAMES[d.drop] || d.drop;
-      nameEl.innerHTML = gxFrameHtml(grade, `🎉 ${escapeHtml(nm)} <span class="rarityChip" data-r="${grade}">${grade}</span>`);
+      const slotLabel = d.drop.startsWith('ron_') ? 'RON EFFECT' : 'TSUMO EFFECT';
+      nameEl.innerHTML = gxFrameHtml(grade, `<span class="gxResultEyebrow">NEW EFFECT UNLOCKED</span><b class="gxResultName">${escapeHtml(nm)}</b><span class="gxResultType">${slotLabel}</span><span class="rarityChip" data-r="${grade}">${grade}</span>`);
       subEl.innerHTML = `演出「${escapeHtml(nm)}」をゲット！ <button class="pstate" id="gachaPreviewBtn">演出を見る</button>`;
       playSfx('ron');
       if (grade === 'SSR') { const fr = nameEl.querySelector('.gxFrame'); if (fr) gxConfetti(fr, 12); }
@@ -2287,10 +2416,12 @@ async function pullGacha10(){
     const ssrIdx = results.findIndex(r => r.drop && (r.rarity || perkRarity(r.drop)) === 'SSR');
     const upgrade = ssrIdx >= 0 && !noanim && Math.random() < GACHA_FX_CFG.upgradeChance;
     nameEl.innerHTML = '<div class="gxGrid">' + results.map((r, i) => {
-      if (!r.drop) return '<div class="gxTile miss">はずれ</div>';
-      if (upgrade && i === ssrIdx) return `<div class="gxTile frame-R" data-upgrade="${i}">？？？<span class="rarityChip" data-r="R">R</span></div>`;
+      const delay = `style="--gx-delay:${Math.min(i * 55, 495)}ms"`;
+      if (!r.drop) return `<div class="gxTile miss" ${delay}><small class="gxTileType">NO DROP</small><b>はずれ</b></div>`;
+      if (upgrade && i === ssrIdx) return `<div class="gxTile frame-R" data-upgrade="${i}" ${delay}><small class="gxTileType">SPECIAL</small><b>？？？</b><span class="rarityChip" data-r="R">R</span></div>`;
       const g = r.rarity || perkRarity(r.drop);
-      return `<div class="gxTile frame-${g}">${escapeHtml(PERK_NAMES[r.drop] || r.drop)}<span class="rarityChip" data-r="${g}">${g}</span></div>`;
+      const slotLabel = r.drop.startsWith('ron_') ? 'RON' : 'TSUMO';
+      return `<div class="gxTile frame-${g}" ${delay}><small class="gxTileType">${slotLabel}</small><b>${escapeHtml(PERK_NAMES[r.drop] || r.drop)}</b><span class="rarityChip" data-r="${g}">${g}</span></div>`;
     }).join('') + '</div>';
     const dropCount = results.filter(r => r.drop).length;
     subEl.textContent = dropCount ? `演出を ${dropCount} 種ゲット！` : '全部はずれ…でも確率が上がりました';
@@ -2741,12 +2872,33 @@ function initSfx(){
     } catch(e) { remoteSfx[name] = { pool: [], failed: true }; }
   }
 }
+function playSfxFallback(name){
+  if (!name) return false;
+  const url = sfxUrls[name];
+  if (!url) { playSfxLive(name); return true; }
+  const pool = sfxPool[name] || (sfxPool[name] = []);
+  // Never interrupt a sound that is still playing. Expand the pool for bursts.
+  let a = pool.find(x => x.paused || x.ended);
+  if (!a && pool.length < 8) {
+    try { a = new Audio(); a.preload = 'auto'; pool.push(a); }
+    catch(e) { a = null; }
+  }
+  if (!a) { playSfxLive(name); return true; }
+  try {
+    a.src = url;
+    a.volume = Math.min(1, settings.seVolume / 100 * 1.7);
+    a.currentTime = 0;
+    const p = a.play();
+    if (p && p.catch) p.catch(() => playSfxLive(name));
+  } catch(e) { playSfxLive(name); }
+  return true;
+}
 function playRemoteSfx(name, fallbackName){
   if (!soundOn || settings.seVolume <= 0) return false;
   const entry = remoteSfx[name];
   if (!entry || entry.failed || !entry.pool) return false;
   let a = entry.pool.find(x => x.paused || x.ended);
-  if (!a && entry.pool.length < 3) {
+  if (!a && entry.pool.length < 6) {
     try {
       a = new Audio(REMOTE_SFX[name]);
       a.preload = 'auto';
@@ -2755,18 +2907,19 @@ function playRemoteSfx(name, fallbackName){
       entry.pool.push(a);
     } catch(e) { entry.failed = true; }
   }
+  // When every slot is busy, use the local fallback rather than cutting an active sound.
   if (!a || a.readyState < 2) {
-    if (fallbackName) playSfxLive(fallbackName);
+    if (fallbackName) playSfxFallback(fallbackName);
     return true;
   }
   try {
     a.volume = Math.min(1, settings.seVolume / 100 * 1.7);
     a.currentTime = 0;
     const p = a.play();
-    if (p && p.catch) p.catch(() => { if (fallbackName) playSfxLive(fallbackName); });
+    if (p && p.catch) p.catch(() => { if (fallbackName) playSfxFallback(fallbackName); });
     return true;
   } catch(e) {
-    if (fallbackName) playSfxLive(fallbackName);
+    if (fallbackName) playSfxFallback(fallbackName);
     return true;
   }
 }
@@ -2775,26 +2928,11 @@ function playSfx(name){
   try {
     if (!soundOn || settings.seVolume <= 0) return;
     const now = Date.now();
-    if (sfxLastAt[name] && now - sfxLastAt[name] < 50) return; // same-sound retrigger guard
+    if (sfxLastAt[name] && now - sfxLastAt[name] < 50) return;
     sfxLastAt[name] = now;
     const remoteName = name === 'click' ? 'discard' : name === 'chi' || name === 'pon' ? 'tileContact' : name === 'draw' ? 'draw' : null;
     if (remoteName && playRemoteSfx(remoteName, name)) return;
-    const url = sfxUrls[name];
-    if (url) {
-      const pool = sfxPool[name] || (sfxPool[name] = []);
-      let a = pool.find(x => x.paused || x.ended);
-      if (!a) {
-        if (pool.length >= 3) a = pool[0]; // cap concurrent elements per sound
-        else { a = new Audio(); a.preload = 'auto'; pool.push(a); }
-      }
-      a.src = url;
-      a.volume = Math.min(1, settings.seVolume / 100 * 1.7);
-      try { a.currentTime = 0; } catch(e) {}
-      const pr = a.play();
-      if (pr && pr.catch) pr.catch(() => playSfxLive(name));
-      return;
-    }
-    playSfxLive(name);
+    playSfxFallback(name);
   } catch(e) { /* sound must never break the game */ }
 }
 function playClick(){ playSfx('click'); }
@@ -2802,7 +2940,7 @@ function playTurn(){ playSfx('turn'); }
 function playRiichi(){ playSfx('riichi'); }
 function playThump(){ playSfx('thump'); }
 function testSfx(name){
-  if (name === 'win') { playRemoteSfx('tileReveal', null); playSfx('thump'); return; }
+  if (name === 'win') { playRemoteSfx('tileReveal', 'finish'); playSfx('thump'); return; }
   playSfx(name);
 }
 initSfx();
