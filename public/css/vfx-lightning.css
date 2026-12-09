@@ -67,11 +67,18 @@ body.nexusSlashHit > main {
   76% { transform:scale(1.025); }
   100% { transform:scale(1); }
 }
-#winOverlay[data-fx="ron_dragon"].nexusSlashImpact #woCard {
-  animation:nexusSlashCardPunch 300ms cubic-bezier(.16,.8,.28,1);
+#winOverlay[data-fx="ron_dragon"].nexusSlashImpact {
+  animation:nexusSlashOverlayNudge 230ms cubic-bezier(.16,.8,.28,1);
+}
+@keyframes nexusSlashOverlayNudge {
+  0% { transform:translate3d(0,0,0); filter:brightness(1); }
+  28% { transform:translate3d(-2px,1px,0); filter:brightness(1.12); }
+  55% { transform:translate3d(2px,-1px,0); filter:brightness(1.04); }
+  78% { transform:translate3d(-1px,0,0); filter:brightness(1.02); }
+  100% { transform:translate3d(0,0,0); filter:none; }
 }
 @media (prefers-reduced-motion:reduce) {
-  #winOverlay[data-fx="ron_dragon"].nexusSlashImpact #woCard { animation:none; }
+  #winOverlay[data-fx="ron_dragon"].nexusSlashImpact { animation:none; }
 }
 
 /* NEXUS SLASH: score breaks through after the glass fracture. */
@@ -105,3 +112,114 @@ body.nexusSlashHit > main {
   #winOverlay[data-fx="ron_dragon"].nexusScoreReveal #woStage3.in,
   #winOverlay[data-fx="ron_dragon"].nexusScoreReveal #woPoints.in { animation:none; }
 }
+
+
+/* NEXUS SLASH — let the glass layer sit above the hand, but below win text. */
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .nexusRonCanvas { z-index:3; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak #woCard { z-index:auto; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woTitle,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woWinner,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woYaku,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woScoreLine,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woPoints,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHint {
+  position:relative;
+  z-index:5;
+}
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHand {
+  position:relative;
+  z-index:2;
+}
+/* Keep the real tiles visible; only the crack layer is drawn above them. */
+#winOverlay .woHand.nexusHandObscured {
+  opacity:1 !important;
+  filter:none !important;
+}
+#winOverlay .woHand.nexusHandHit {
+  transform-origin:center;
+  animation:nexusHandTilePunch 190ms cubic-bezier(.16,.88,.24,1) both;
+}
+@keyframes nexusHandTilePunch {
+  0% { transform:translateY(0) scale(1); filter:brightness(1); }
+  34% { transform:translateY(-3px) scale(1.035); filter:brightness(1.55) saturate(1.12); }
+  68% { transform:translateY(1px) scale(.99); filter:brightness(1.2); }
+  100% { transform:translateY(0) scale(1); filter:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #winOverlay .woHand.nexusHandHit { animation:none; }
+}
+
+
+/* NEXUS SLASH cleanup: separate the title from the hand and keep the glass tight. */
+#winOverlay[data-fx="ron_dragon"] #woCard {
+  position:relative;
+  padding-top:20px;
+  padding-bottom:26px;
+}
+#winOverlay[data-fx="ron_dragon"] #woCard > .woTitle {
+  position:absolute !important;
+  top:calc(-1 * clamp(104px,15vh,132px));
+  left:0;right:0;
+  width:100%;
+  margin:0;
+  z-index:8;
+  font-size:clamp(36px,9vw,50px);
+  line-height:1.05;
+  letter-spacing:.1em;
+}
+#winOverlay[data-fx="ron_dragon"] .woHand {
+  display:flex;
+  flex-wrap:nowrap;
+  justify-content:center;
+  align-items:flex-end;
+  gap:1px;
+  min-height:48px;
+  margin-top:18px;
+}
+#winOverlay[data-fx="ron_dragon"] .woHand .meld { flex-shrink:0; }
+#winOverlay[data-fx="ron_dragon"] .nexusVfxTestHint {
+  margin-top:22px;
+  font-size:11px;
+  opacity:.72;
+}
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .nexusRonCanvas { z-index:3; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHand { z-index:4; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woTitle,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woWinner,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woYaku,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woScoreLine,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woPoints,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHint { z-index:8; }
+
+/* NEXUS SLASH — keep the crack treatment above the real tile faces. */
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .nexusRonCanvas { z-index:5; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHand { position:relative; z-index:4; }
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woTitle,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woWinner,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woYaku,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woScoreLine,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woPoints,
+#winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHint { position:relative; z-index:8; }
+
+
+/* NEXUS MULTI SLASH: the third cut gets a heavier finishing punch. */
+@keyframes nexusSlashFinalPunch {
+  0% { transform:scale(1); filter:brightness(1); }
+  22% { transform:scale(1.075); filter:brightness(1.55); }
+  48% { transform:scale(.985); filter:brightness(1.2); }
+  72% { transform:scale(1.035); filter:brightness(1.12); }
+  100% { transform:scale(1); filter:none; }
+}
+#winOverlay[data-fx="ron_dragon"].nexusSlashFinalHit {
+  animation:nexusSlashFinalPunch 360ms cubic-bezier(.12,.86,.2,1) both;
+}
+#winOverlay[data-fx="ron_dragon"].nexusSlashFinalHit .woTitle {
+  text-shadow:0 0 22px rgba(255,247,216,1),0 0 54px rgba(255,190,88,.98),0 3px 12px rgba(0,0,0,.92);
+}
+@media (prefers-reduced-motion:reduce) {
+  #winOverlay[data-fx="ron_dragon"].nexusSlashFinalHit { animation:none; }
+}
+
+
+
+
