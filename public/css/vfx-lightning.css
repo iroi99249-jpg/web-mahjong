@@ -193,3 +193,22 @@ body.nexusSlashHit > main {
 #winOverlay.hasNexusCanvasVFX.nexusTileBreak .woScoreLine,
 #winOverlay.hasNexusCanvasVFX.nexusTileBreak .woPoints,
 #winOverlay.hasNexusCanvasVFX.nexusTileBreak .woHint { position:relative; z-index:8; }
+
+
+/* NEXUS MULTI SLASH: the third cut gets a heavier finishing punch. */
+@keyframes nexusSlashFinalPunch {
+  0% { transform:scale(1); filter:brightness(1); }
+  22% { transform:scale(1.075); filter:brightness(1.55); }
+  48% { transform:scale(.985); filter:brightness(1.2); }
+  72% { transform:scale(1.035); filter:brightness(1.12); }
+  100% { transform:scale(1); filter:none; }
+}
+#winOverlay[data-fx="ron_dragon"].nexusSlashFinalHit #woCard {
+  animation:nexusSlashFinalPunch 360ms cubic-bezier(.12,.86,.2,1) both;
+}
+#winOverlay[data-fx="ron_dragon"].nexusSlashFinalHit .woTitle {
+  text-shadow:0 0 22px rgba(255,247,216,1),0 0 54px rgba(255,190,88,.98),0 3px 12px rgba(0,0,0,.92);
+}
+@media (prefers-reduced-motion:reduce) {
+  #winOverlay[data-fx="ron_dragon"].nexusSlashFinalHit #woCard { animation:none; }
+}
