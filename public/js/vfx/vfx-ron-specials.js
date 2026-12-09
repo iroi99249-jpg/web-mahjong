@@ -73,16 +73,27 @@
   }
 function getRonSlashPaths(hand,width,height) {
   const left=hand.left,right=hand.right,top=hand.top,bottom=hand.bottom;
-  const cx=(left+right)*.5,cy=(top+bottom)*.5;
-  const h=bottom-top;
-  // Six cuts with deliberately different directions and entry points.
+  const boxW=right-left,boxH=bottom-top;
+  const span=Math.hypot(width,height)*.76;
+  const make=(name,px,py,dx,dy,at,power,trail)=>{
+    const length=Math.hypot(dx,dy)||1;
+    dx/=length;dy/=length;
+    return {
+      name,
+      start:[px-dx*span,py-dy*span],
+      end:[px+dx*span,py+dy*span],
+      impact:[px,py],
+      dx,dy,at,duration:82,hit:at+82,power,trail
+    };
+  };
+  // Six different vectors, deliberately distributed across the glass surface.
   return [
-    {name:"diagonal-up",start:[-24,height*.91],end:[width+24,height*.12],at:560,duration:82,hit:642,power:.76,trail:118},
-    {name:"horizontal-left",start:[width+38,cy-h*.16],end:[-38,cy+h*.10],at:700,duration:78,hit:778,power:.82,trail:120},
-    {name:"vertical-up",start:[cx+width*.035,height+34],end:[cx-width*.035,-34],at:840,duration:78,hit:918,power:.88,trail:125},
-    {name:"diagonal-down",start:[-24,height*.10],end:[width+24,height*.89],at:980,duration:78,hit:1058,power:.94,trail:130},
-    {name:"horizontal-right",start:[-38,cy+h*.30],end:[width+38,cy-h*.24],at:1120,duration:76,hit:1196,power:1.02,trail:145},
-    {name:"diagonal-cross",start:[width+24,height*.18],end:[-24,height*.82],at:1260,duration:76,hit:1336,power:1.2,trail:190}
+    make("diagonal-up",left+boxW*.22,top+boxH*.70,1,-1,560,.76,118),
+    make("horizontal-left",left+boxW*.78,top+boxH*.38,-1,.08,700,.82,120),
+    make("vertical-up",left+boxW*.49,top+boxH*.72,0,-1,840,.88,125),
+    make("diagonal-down",left+boxW*.76,top+boxH*.28,1,1,980,.94,130),
+    make("horizontal-right",left+boxW*.25,top+boxH*.68,1,-.14,1120,1.02,145),
+    make("diagonal-cross",left+boxW*.61,top+boxH*.30,-1,1,1260,1.2,190)
   ];
 }
 
@@ -208,7 +219,7 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
     // Small local flash at the hand intersection, stronger toward the finisher.
     const flash=clamp(1-Math.abs(time-cut.hit)/46);
     if(flash>0){
-      const hitX=(left+right)*.5,hitY=(top+bottom)*.5;
+      const hitX=cut.impact[0],hitY=cut.impact[1];
       ctx.save();ctx.globalCompositeOperation="screen";
       const radius=20+flash*25*cut.power;
       const glow=ctx.createRadialGradient(hitX,hitY,0,hitX,hitY,radius);
@@ -245,9 +256,10 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
       ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
 
       // Two restrained branch cracks per strike, placed at the actual hand intersections.
+      const impactX=crack.cut.impact[0],impactY=crack.cut.impact[1];
       const branchPoints=[
-        [left+boxW*(.22+(crack.index%3)*.12),top+boxH*(.25+(crack.index%2)*.28)],
-        [left+boxW*(.66-(crack.index%3)*.08),top+boxH*(.64-(crack.index%2)*.2)]
+        [impactX-boxW*.055,impactY-boxH*.08],
+        [impactX+boxW*.055,impactY+boxH*.08]
       ];
       ctx.globalAlpha=alpha*.66;ctx.lineWidth=.75;ctx.shadowBlur=2.5;
       for(let j=0;j<branchPoints.length;j++){
