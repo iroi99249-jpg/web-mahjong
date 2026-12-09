@@ -985,6 +985,10 @@
   .gxTicketPanel strong { display:flex; justify-content:flex-end; align-items:baseline; gap:4px; color:#ecfcff; font-size:22px; line-height:1.2; }
   .gxTicketPanel strong small { font-size:11px; color:#a5dce7; }
   .gxChancePanel { margin:8px 0 12px; padding:10px 12px 8px; border:1px solid rgba(85,214,245,.22); border-radius:13px; background:rgba(5,23,31,.72); }
+  .gxMachineTabs { display:flex; gap:8px; margin:10px 0 4px; }
+  .gxMachineTab { flex:1; padding:10px 6px; border-radius:12px; border:1px solid rgba(140,200,220,.35); background:rgba(10,30,40,.5); color:#cfeef7; font-weight:800; font-size:13px; display:flex; flex-direction:column; gap:2px; align-items:center; cursor:pointer; }
+  .gxMachineTab small { font-size:10px; font-weight:600; color:#8fb8c4; }
+  .gxMachineTab.on { border-color:#ffd94d; color:#ffe9a8; box-shadow:0 0 12px rgba(255,205,60,.25); background:rgba(60,45,8,.45); }
   .gxChanceHead { display:flex; align-items:center; justify-content:space-between; margin-bottom:7px; color:#a9cbd4; font-size:11px; }
   .gxChanceHead strong { color:#e7fbff; font-size:18px; font-variant-numeric:tabular-nums; text-shadow:0 0 12px rgba(85,214,245,.45); }
   .gxChanceTrack { height:6px; overflow:hidden; border-radius:99px; background:rgba(160,213,225,.13); box-shadow:inset 0 1px 3px rgba(0,0,0,.5); }
@@ -1527,26 +1531,30 @@ body.noanim .gxStage.nxGate,body.noanim .gxFrame,body.noanim .gxTile{animation:n
             <div class="gxBrand"><span class="gxBrandIcon">N</span><span><b>NEXUS CAPSULE</b><small>WIN EFFECT COLLECTION</small></span></div>
             <div class="gxTicketPanel"><span>ガチャ券</span><strong><b id="gachaTickets">0</b><small>枚</small></strong></div>
           </div>
+          <div class="gxMachineTabs" role="tablist" aria-label="ガチャの種類">
+            <button class="gxMachineTab" id="gachaTabRon" type="button">ロン演出ガチャ<small id="gachaTabRonInfo"></small></button>
+            <button class="gxMachineTab" id="gachaTabTsumo" type="button">ツモ演出ガチャ<small id="gachaTabTsumoInfo"></small></button>
+          </div>
           <div class="gxChancePanel">
             <div class="gxChanceHead"><span>現在の当選率</span><strong id="gachaChanceValue">8%</strong></div>
             <div class="gxChanceTrack"><span id="gachaChanceFill"></span></div>
             <p class="muted gachaOddsPanel" id="gachaOdds"></p>
           </div>
-          <p class="muted gachaRarityNote">当選した場合のレアリティ配分（全ランクに未所持がある場合）</p>
+          <p class="muted gachaRarityNote">当選した場合のレアリティ配分（このガチャの全演出が対象）</p>
           <div class="gachaRarityGuide" aria-label="当選時のレアリティ確率">
-            <span class="gachaRarityItem"><i class="rarityChip" data-r="N">N</i><b>70%</b></span>
-            <span class="gachaRarityItem"><i class="rarityChip" data-r="R">R</i><b>20%</b></span>
-            <span class="gachaRarityItem"><i class="rarityChip" data-r="SR">SR</i><b>8%</b></span>
-            <span class="gachaRarityItem"><i class="rarityChip" data-r="SSR">SSR</i><b>2%</b></span>
+            <span class="gachaRarityItem"><i class="rarityChip" data-r="N">N</i><b id="grN">70%</b></span>
+            <span class="gachaRarityItem"><i class="rarityChip" data-r="R">R</i><b id="grR">20%</b></span>
+            <span class="gachaRarityItem"><i class="rarityChip" data-r="SR">SR</i><b id="grSR">8%</b></span>
+            <span class="gachaRarityItem" id="grSSRItem"><i class="rarityChip" data-r="SSR">SSR</i><b id="grSSR">2%</b></span>
           </div>
-          <p class="muted gachaRarityFoot">所持済みのランクは抽選対象外になり、残りのランクに確率が再配分されます。各ランク内では未所持の演出から均等に選ばれます。</p>
+          <p class="muted gachaRarityFoot">抽選はこのガチャの全演出が対象で、所持済みが当たると「被り」になります（天井の回だけ未所持から選ばれます）。このガチャに無いランクの確率は、残りのランクへ再配分されます。</p>
           <div id="gachaResult"><div id="gachaResultName"><span class="gxIdle"><i>✦</i><b>次の演出を解放しよう</b><small>YOUR NEXT EFFECT IS WAITING</small></span></div><div id="gachaResultSub" class="muted"></div></div>
           <button class="gachaBig" id="gachaPullBtn"><span>カプセルを開封する</span><small>1 TICKET</small></button>
           <button class="gachaBig gxPull10" id="gachaPull10Btn" style="margin-top:8px"><span>10連チャレンジ</span><small>10 TICKETS</small></button>
           <p class="muted" id="gachaMsg"></p>
           <button class="sub" id="gachaListBtn" style="width:100%">何が出る？（演出一覧）</button>
           <div id="gachaList" style="display:none"></div>
-          <p class="muted">外れるたびに確率が+4%上がります。最大24回目までに必ず当たります。当たった演出はロッカーで装備できます。</p>
+          <p class="muted">外れ・被りのたびに確率が+4%上がります。最大24回目までに必ず新しい演出が当たります。当たった演出はロッカーで装備できます。</p>
         </div>
       </div>
     </div>
@@ -2867,22 +2875,56 @@ let gachaSpinning = false;
 let gachaNameSpinTimer = null;
 function openGacha(){ openModalEl($('gachaModal')); loadAccount(); }
 function closeGacha(){ closeModalEl($('gachaModal')); }
+let gachaMachine = 'ron';
+try { if (localStorage.getItem('mj_gacha_machine') === 'tsumo') gachaMachine = 'tsumo'; } catch (e) {}
+function gachaMachineState() {
+  if (!acctGacha) return null;
+  if (acctGacha.byType && acctGacha.byType[gachaMachine]) return acctGacha.byType[gachaMachine];
+  return { pity: acctGacha.pity || 0, rate: acctGacha.rate != null ? acctGacha.rate : 8, unowned: acctGacha.unowned || 0, total: acctGacha.total || 14 };
+}
+function setGachaMachine(t) {
+  gachaMachine = t === 'tsumo' ? 'tsumo' : 'ron';
+  try { localStorage.setItem('mj_gacha_machine', gachaMachine); } catch (e) {}
+  renderGacha();
+}
 function renderGacha(){
   const badge = $('gachaBadge');
   const tickets = acctGacha ? acctGacha.tickets : 0;
   if (badge) { badge.style.display = tickets > 0 ? '' : 'none'; badge.textContent = tickets; }
   const t = $('gachaTickets'); if (t) t.textContent = tickets;
+  const ms = gachaMachineState();
   const odds = $('gachaOdds');
-  const chance = acctGacha ? Math.max(0, Math.min(100, Number(acctGacha.rate) || 0)) : 8;
+  const chance = ms ? Math.max(0, Math.min(100, Number(ms.rate) || 0)) : 8;
   const chanceValue = $('gachaChanceValue');
   const chanceFill = $('gachaChanceFill');
   if (chanceValue) chanceValue.textContent = chance + '%';
   if (chanceFill) chanceFill.style.width = chance + '%';
-  if (odds) odds.textContent = acctGacha ? (acctGacha.unowned > 0 ? `次の当選まで最大 ${Math.max(1, 24 - acctGacha.pity)} 回 ／ 未所持 ${acctGacha.unowned} 種` : '演出を全部集めました！') : '';
+  if (odds) odds.textContent = ms ? (ms.unowned > 0 ? `次の新規まで最大 ${Math.max(1, 24 - (ms.pity || 0))} 回 ／ このガチャの未所持 ${ms.unowned} 種` : 'このガチャの演出は全部集めました！') : '';
   const btn = $('gachaPullBtn');
-  if (btn && !gachaSpinning) btn.disabled = !(acctGacha && acctGacha.tickets > 0 && acctGacha.unowned > 0);
+  if (btn && !gachaSpinning) btn.disabled = !(acctGacha && acctGacha.tickets > 0 && ms && ms.unowned > 0);
   const btn10 = $('gachaPull10Btn');
-  if (btn10 && !gachaSpinning) btn10.disabled = !(acctGacha && acctGacha.tickets >= 10 && acctGacha.unowned > 0);
+  if (btn10 && !gachaSpinning) btn10.disabled = !(acctGacha && acctGacha.tickets >= 10 && ms && ms.unowned > 0);
+  for (const m of ['ron', 'tsumo']) {
+    const tab = $(m === 'ron' ? 'gachaTabRon' : 'gachaTabTsumo');
+    if (tab) tab.classList.toggle('on', gachaMachine === m);
+    const info = $(m === 'ron' ? 'gachaTabRonInfo' : 'gachaTabTsumoInfo');
+    const st = acctGacha && acctGacha.byType ? acctGacha.byType[m] : null;
+    if (info) info.textContent = st ? `所持 ${st.total - st.unowned}/${st.total}` : '';
+  }
+  // Rarity guide for the selected machine (tiers missing from the pool
+  // have their weight redistributed, e.g. the tsumo machine has no SSR).
+  const catalog = (acctPerks && acctPerks.catalog) || [];
+  const poolTiers = new Set(catalog.filter(c => c.type === gachaMachine).map(c => c.rarity || 'N'));
+  if (poolTiers.size) {
+    const W = { N: 70, R: 20, SR: 8, SSR: 2 };
+    const totalW = Object.keys(W).filter(k => poolTiers.has(k)).reduce((a, k) => a + W[k], 0) || 100;
+    for (const k of Object.keys(W)) {
+      const el = $('gr' + k);
+      if (el) el.textContent = poolTiers.has(k) ? (totalW === 100 ? W[k] + '%' : '約' + Math.round(W[k] / totalW * 100) + '%') : '—';
+    }
+    const ssrItem = $('grSSRItem');
+    if (ssrItem) ssrItem.style.display = poolTiers.has('SSR') ? '' : 'none';
+  }
 }
 /* ==== Gacha rarity FX: charge -> rank-up -> (fakeout) -> reveal ====
    Timings / chances live in GACHA_FX_CFG. Sound & vibration hooks:
@@ -3012,7 +3054,7 @@ async function pullGacha(){
   subEl.textContent = '';
   const noanim = document.body.classList.contains('noanim');
   try {
-    const d = await friendPost('/api/gacha/pull', {});
+    const d = await friendPost('/api/gacha/pull', { type: gachaMachine });
     const grade = d.drop ? (d.rarity || perkRarity(d.drop)) : 'N';
     if (!noanim) {
       nameEl.innerHTML = gxStageHtml();
@@ -3031,7 +3073,7 @@ async function pullGacha(){
     } else {
       await new Promise(r => setTimeout(r, 60));
     }
-    acctGacha = { tickets: d.tickets, pity: d.pity, rate: Math.min(100, 8 + d.pity * 4), unowned: d.unowned != null ? d.unowned : acctGacha.unowned - (d.drop ? 1 : 0), total: acctGacha.total };
+    acctGacha = { tickets: d.tickets, pity: d.pity, rate: Math.min(100, 8 + d.pity * 4), unowned: d.unowned != null ? d.unowned : acctGacha.unowned - (d.drop && !d.duplicate ? 1 : 0), total: acctGacha.total, byType: d.byType || acctGacha.byType || null };
     if (d.allOwned) {
       nameEl.textContent = 'コンプリート！';
       subEl.textContent = '演出を全部集めました';
@@ -3075,7 +3117,7 @@ async function pullGacha10(){
   subEl.textContent = '';
   const noanim = document.body.classList.contains('noanim');
   try {
-    const d = await friendPost('/api/gacha/pull10', {});
+    const d = await friendPost('/api/gacha/pull10', { type: gachaMachine });
     const results = d.results || [];
     const grades = results.filter(r => r.drop).map(r => r.rarity || perkRarity(r.drop));
     const grade = grades.length ? grades.reduce((a, b) => RARITY_ORDER.indexOf(b) > RARITY_ORDER.indexOf(a) ? b : a) : 'N';
@@ -3090,7 +3132,7 @@ async function pullGacha10(){
     } else {
       await new Promise(r => setTimeout(r, 60));
     }
-    acctGacha = { tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, unowned: d.unowned != null ? d.unowned : acctGacha.unowned, total: acctGacha.total };
+    acctGacha = { tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, unowned: d.unowned != null ? d.unowned : acctGacha.unowned, total: acctGacha.total, byType: d.byType || acctGacha.byType || null };
     // Result grid; an SSR may hide behind a fake R tile and upgrade.
     const ssrIdx = results.findIndex(r => r.drop && (r.rarity || perkRarity(r.drop)) === 'SSR');
     const upgrade = ssrIdx >= 0 && !noanim && Math.random() < GACHA_FX_CFG.upgradeChance;
@@ -3133,6 +3175,7 @@ async function pullGacha10(){
 }
 $('gachaPullBtn').onclick = pullGacha;
 $('gachaPull10Btn').onclick = pullGacha10;
+{ const tr = $('gachaTabRon'); if (tr) tr.onclick = () => setGachaMachine('ron'); const tt = $('gachaTabTsumo'); if (tt) tt.onclick = () => setGachaMachine('tsumo'); }
 $('gachaSkipBtn').onclick = () => { if (gxSeq) gxSeq.skip = true; };
 function renderGachaList(){
   const box = $('gachaList');

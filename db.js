@@ -1295,10 +1295,10 @@ function createDb(options) {
   const GACHA_PITY_STEP = 4;
   async function gachaSettings(accountId) {
     const ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
-    const s = await exec('SELECT gacha_pity, gacha_tickets FROM account_settings WHERE account_id = ?', [accountId]);
+    const s = await exec('SELECT gacha_pity, gacha_tickets, gacha_pity_tsumo FROM account_settings WHERE account_id = ?', [accountId]);
     const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
-    const row = s.rows.length ? s.rows[0] : [0, 0];
-    return { owned, pity: row[0] || 0, tickets: row[1] || 0 };
+    const row = s.rows.length ? s.rows[0] : [0, 0, 0];
+    return { owned, pity: row[0] || 0, tickets: row[1] || 0, pityTsumo: row[2] || 0 };
   }
   // Grants n tickets (default 1, integer 1..100; the admin API
   // validates the same range). The increment stays a single atomic
@@ -1316,19 +1316,26 @@ function createDb(options) {
       return { ok: false, category: 'unavailable' };
     }
   }
-  async function pullGacha(accountId, rng) {
+  async function pullGacha(accountId, rng, type) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
     const rand = typeof rng === 'function' ? rng : Math.random;
+    // Two machines: 'ron' and 'tsumo' each draw from their own pool
+    // with their own pity counter (gacha_pity / gacha_pity_tsumo).
+    // No type keeps the legacy all-catalog behavior on gacha_pity.
+    const machine = type === 'ron' || type === 'tsumo' ? type : null;
+    const pityCol = machine === 'tsumo' ? 'gacha_pity_tsumo' : 'gacha_pity';
     let st;
     try {
       st = await gachaSettings(accountId);
     } catch (e) {
       return { ok: false, category: 'unavailable' };
     }
-    const unowned = PERK_CATALOG.filter(p => !st.owned.has(p.id));
-    if (!unowned.length) return { ok: true, drop: null, allOwned: true, rate: 100, pity: st.pity, tickets: st.tickets };
+    const curPity = machine === 'tsumo' ? st.pityTsumo : st.pity;
+    const catalogPool = machine ? PERK_CATALOG.filter(p => p.type === machine) : PERK_CATALOG;
+    const unowned = catalogPool.filter(p => !st.owned.has(p.id));
+    if (!unowned.length) return { ok: true, drop: null, allOwned: true, type: machine || 'all', rate: 100, pity: curPity, tickets: st.tickets };
     if (st.tickets < 1) return { ok: false, category: 'no-tickets', tickets: 0 };
-    const rate = Math.min(100, GACHA_BASE_RATE + st.pity * GACHA_PITY_STEP);
+    const rate = Math.min(100, GACHA_BASE_RATE + curPity * GACHA_PITY_STEP);
     const hit = rand() * 100 < rate;
     const ts = now();
     try {
@@ -1340,7 +1347,7 @@ function createDb(options) {
         // the weights of tiers with nothing unowned left.
         const RARITY_WEIGHTS = { N: 70, R: 20, SR: 8, SSR: 2 };
         const forceNew = rate >= 100 && unowned.length > 0;
-        const pool = forceNew ? unowned : PERK_CATALOG;
+        const pool = forceNew ? unowned : catalogPool;
         const rarityPools = Object.entries(RARITY_WEIGHTS)
           .map(([rarity, weight]) => ({
             rarity, weight,
@@ -1358,26 +1365,26 @@ function createDb(options) {
         const prize = selectedPool.items[prizeIndex];
         if (!forceNew && st.owned.has(prize.id)) {
           // Duplicate: nothing new is granted and pity keeps climbing.
-          await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = excluded.gacha_pity, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.pity + 1, st.tickets - 1, ts]);
-          return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: true, rate, pity: st.pity + 1, tickets: st.tickets - 1 };
+          await exec(`INSERT INTO account_settings (account_id, ${pityCol}, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET ${pityCol} = excluded.${pityCol}, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at`, [accountId, curPity + 1, st.tickets - 1, ts]);
+          return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: true, type: machine || 'all', rate, pity: curPity + 1, tickets: st.tickets - 1 };
         }
         await exec('INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, prize.id, ts]);
-        await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, 0, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = 0, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.tickets - 1, ts]);
-        return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: false, rate, pity: 0, tickets: st.tickets - 1 };
+        await exec(`INSERT INTO account_settings (account_id, ${pityCol}, gacha_tickets, updated_at) VALUES (?, 0, ?, ?) ON CONFLICT(account_id) DO UPDATE SET ${pityCol} = 0, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at`, [accountId, st.tickets - 1, ts]);
+        return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: false, type: machine || 'all', rate, pity: 0, tickets: st.tickets - 1 };
       }
-      await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = excluded.gacha_pity, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.pity + 1, st.tickets - 1, ts]);
+      await exec(`INSERT INTO account_settings (account_id, ${pityCol}, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET ${pityCol} = excluded.${pityCol}, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at`, [accountId, curPity + 1, st.tickets - 1, ts]);
     } catch (e) {
       return { ok: false, category: 'unavailable' };
     }
-    return { ok: true, drop: null, rate, pity: st.pity + 1, tickets: st.tickets - 1 };
+    return { ok: true, drop: null, type: machine || 'all', rate, pity: curPity + 1, tickets: st.tickets - 1 };
   }
 
-  async function pullGachaMany(accountId, count, rng) {
+  async function pullGachaMany(accountId, count, rng, type) {
     const results = [];
     let last = null;
     const n = Math.max(1, Math.min(10, count | 0));
     for (let i = 0; i < n; i++) {
-      const r = await pullGacha(accountId, rng);
+      const r = await pullGacha(accountId, rng, type);
       if (!r.ok) return results.length ? { ok: true, results, tickets: last.tickets, pity: last.pity } : r;
       last = r;
       results.push({ drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate });
@@ -1395,7 +1402,13 @@ function createDb(options) {
       return { ok: false, category: 'unavailable' };
     }
     const rate = Math.min(100, GACHA_BASE_RATE + st.pity * GACHA_PITY_STEP);
-    return { ok: true, pity: st.pity, tickets: st.tickets, rate, unowned: PERK_CATALOG.length - st.owned.size, total: PERK_CATALOG.length };
+    const byType = {};
+    for (const t of ['ron', 'tsumo']) {
+      const cat = PERK_CATALOG.filter(p => p.type === t);
+      const pity = t === 'tsumo' ? st.pityTsumo : st.pity;
+      byType[t] = { pity, rate: Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP), unowned: cat.filter(p => !st.owned.has(p.id)).length, total: cat.length };
+    }
+    return { ok: true, pity: st.pity, tickets: st.tickets, rate, unowned: PERK_CATALOG.length - st.owned.size, total: PERK_CATALOG.length, byType };
   }
 
   // ---- Friends ----
@@ -1799,6 +1812,7 @@ function createDb(options) {
       'ALTER TABLE account_settings ADD COLUMN stat_ippatsu INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN gacha_pity INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN gacha_tickets INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE account_settings ADD COLUMN gacha_pity_tsumo INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE mail_messages ADD COLUMN idempotency_key TEXT',
     ]) {
       try { await exec(ddl); } catch (e) { /* already migrated */ }

@@ -1593,7 +1593,7 @@ const server = http.createServer(async (req, res) => {
           title: titlesRes.ok ? titlesRes.equipped : (r.account.title || null),
           titles: titlesRes.ok ? titlesRes.titles : [],
           stats: titlesRes.ok ? titlesRes.stats : null,
-          gacha: gachaRes.ok ? { pity: gachaRes.pity, tickets: gachaRes.tickets, rate: gachaRes.rate, unowned: gachaRes.unowned, total: gachaRes.total } : null,
+          gacha: gachaRes.ok ? { pity: gachaRes.pity, tickets: gachaRes.tickets, rate: gachaRes.rate, unowned: gachaRes.unowned, total: gachaRes.total, byType: gachaRes.byType || null } : null,
         });
       }
       if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
@@ -1862,13 +1862,16 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
       }
       touchAccountSeen(auth.account.id);
-      const r = await accountDb.pullGacha(auth.account.id);
+      const b = await readBody(req).catch(() => ({}));
+      const mtype = b && (b.type === 'ron' || b.type === 'tsumo') ? b.type : undefined;
+      const r = await accountDb.pullGacha(auth.account.id, undefined, mtype);
       if (!r.ok) {
         if (r.category === 'no-tickets') return sendJSON(res, 400, { error: 'ガチャ券がありません', code: 'no-tickets' });
         return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
       }
       const st = await accountDb.gachaState(auth.account.id).catch(() => null);
-      return sendJSON(res, 200, { ok: true, drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, allOwned: !!r.allOwned, rate: r.rate, pity: r.pity, tickets: r.tickets, unowned: st && st.ok ? st.unowned : null });
+      const mst = st && st.ok && mtype && st.byType ? st.byType[mtype] : null;
+      return sendJSON(res, 200, { ok: true, drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, allOwned: !!r.allOwned, type: r.type || 'all', rate: r.rate, pity: r.pity, tickets: r.tickets, unowned: mst ? mst.unowned : (st && st.ok ? st.unowned : null), byType: st && st.ok ? (st.byType || null) : null });
     }
     if (url.pathname === '/api/gacha/pull10' && req.method === 'POST') {
       if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
@@ -1880,13 +1883,16 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
       }
       touchAccountSeen(auth.account.id);
-      const r = await accountDb.pullGachaMany(auth.account.id, 10);
+      const b = await readBody(req).catch(() => ({}));
+      const mtype = b && (b.type === 'ron' || b.type === 'tsumo') ? b.type : undefined;
+      const r = await accountDb.pullGachaMany(auth.account.id, 10, undefined, mtype);
       if (!r.ok) {
         if (r.category === 'no-tickets') return sendJSON(res, 400, { error: 'ガチャ券がありません', code: 'no-tickets' });
         return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
       }
       const st = await accountDb.gachaState(auth.account.id).catch(() => null);
-      return sendJSON(res, 200, { ok: true, results: r.results, tickets: r.tickets, pity: r.pity, rate: st && st.ok ? st.rate : null, unowned: st && st.ok ? st.unowned : null });
+      const mst = st && st.ok && mtype && st.byType ? st.byType[mtype] : null;
+      return sendJSON(res, 200, { ok: true, results: r.results, tickets: r.tickets, pity: r.pity, type: mtype || 'all', rate: mst ? mst.rate : (st && st.ok ? st.rate : null), unowned: mst ? mst.unowned : (st && st.ok ? st.unowned : null), byType: st && st.ok ? (st.byType || null) : null });
     }
     if (url.pathname === '/api/friends' && req.method === 'GET') {
       const token = parseCookies(req)[SESSION_COOKIE];
