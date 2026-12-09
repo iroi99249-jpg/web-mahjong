@@ -352,16 +352,16 @@ function draw(s,t) {
       if(body)body.classList.remove('nexusSlashHit');
       if(overlay)overlay.classList.remove('nexusSlashImpact','nexusSlashFinalHit');
       s.shakeTimer=0;
-    },finalHit?360:230);
+    },finalHit?360:118);
   }
   function frame(now){
     if(!active)return;
     const s=active;
     if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
     const elapsed=now-s.startedAt;
-    const hitTimes=[675,860,1045];
+    const hitTimes=[642,778,918,1058,1196,1336];
     while(s.id==='ron_dragon'&&s.nextImpact<hitTimes.length&&elapsed>=hitTimes[s.nextImpact]){
-      triggerImpactShake(s,s.nextImpact===2);
+      triggerImpactShake(s,s.nextImpact===hitTimes.length-1);
       s.nextImpact++;
     }
     draw(s,elapsed);s.frames++;
@@ -380,7 +380,7 @@ function draw(s,t) {
     const handEl=id==='ron_dragon'?overlay.querySelector('.woHand'):null;
     const s={...made,id,overlay,handEl,handTarget:null,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,nextImpact:0,shakeTimer:0};
     resize(s);refreshHandTarget(s);
-    const staticFrame=id==='ron_dragon'?1800:1400;
+    const staticFrame=id==='ron_dragon'?2200:1400;
     s.resize=()=>{resize(s);refreshHandTarget(s);if(reduced)draw(s,staticFrame);};
     s.visibility=()=>{
       if(document.hidden){if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;s.hiddenAt=s.hiddenAt||performance.now();}
