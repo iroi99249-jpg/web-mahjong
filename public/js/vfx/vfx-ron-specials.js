@@ -190,7 +190,7 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
       const p1=boundary[i],p2=boundary[(i+1)%boundary.length];
       const mx=(center[0]+p1[0]+p2[0])/3,my=(center[1]+p1[1]+p2[1])/3;
       const dx=mx-center[0],dy=my-center[1],length=Math.hypot(dx,dy)||1;
-      const push=8+q*16;
+      const push=q*(8+(i%3)*4);
       const tx=dx/length*push,ty=dy/length*push-q*3;
       ctx.save();ctx.translate(mx+tx,my+ty);
       ctx.rotate((i%2?1:-1)*q*(.08+(i%4)*.035));
