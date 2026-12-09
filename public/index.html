@@ -4293,6 +4293,7 @@ async function runGachaFx(stage, capsule, grade, fakeout) {
       await new Promise(resolve => setTimeout(resolve, 260));
     }
   }
+  gxSetGrade(stage, finalGrade);
   stage.classList.remove('nxGateCharge');
   gxBurstCapsule(stage, null, finalGrade);
   await gxWait(420);
