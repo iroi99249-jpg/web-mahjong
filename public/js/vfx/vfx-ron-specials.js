@@ -371,7 +371,7 @@ function draw(s,t) {
     const s=active;
     if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
     const elapsed=now-s.startedAt;
-    const hitTimes=[642,778,918,1058,1196,1336];
+    const hitTimes=s.id==='ron_dragon'&&s.handTarget ? getRonSlashPaths(s.handTarget,s.w,s.h).map(cut=>cut.hit) : [];
     while(s.id==='ron_dragon'&&s.nextImpact<hitTimes.length&&elapsed>=hitTimes[s.nextImpact]){
       triggerImpactShake(s,s.nextImpact===hitTimes.length-1);
       s.nextImpact++;
