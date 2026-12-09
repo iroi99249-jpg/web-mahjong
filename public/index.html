@@ -523,7 +523,23 @@
     .perkRow .pname { font-size:15px; }
     .perkRow .prow { max-width:46%; }
     .perkRow .pstate { min-height:38px; padding:7px 10px; }
-    #panelLocker > button.sub { width:100%; margin-top:16px; }
+    #panelLocker { padding-bottom:calc(124px + env(safe-area-inset-bottom)); }
+    #panelLocker > button.sub {
+      position:fixed; left:14px; right:14px;
+      bottom:calc(12px + env(safe-area-inset-bottom));
+      z-index:31; width:auto; max-width:952px; min-height:54px;
+      margin:0 auto; border-radius:16px;
+      background:rgba(15,43,34,.96); color:#dff8fb;
+      border:1px solid rgba(85,214,245,.58);
+      -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+      box-shadow:0 8px 28px rgba(0,0,0,.42), 0 0 18px rgba(85,214,245,.10);
+    }
+    #panelLocker::after {
+      content:""; position:fixed; left:0; right:0; bottom:0;
+      height:calc(94px + env(safe-area-inset-bottom));
+      z-index:30; pointer-events:none;
+      background:linear-gradient(to bottom, rgba(4,18,13,0), rgba(4,18,13,.94) 46%);
+    }
     #panelBack { display:none !important; }
   }
   @media (min-width:641px) {
