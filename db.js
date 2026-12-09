@@ -1283,10 +1283,13 @@ function createDb(options) {
   /*
    * Gacha. Winning a hand grants one ticket (grantGachaTicket). A pull
    * consumes one ticket and rolls: base rate 8%, +4% for every pull
-   * since the last drop (pity counter), so a drop is guaranteed
-   * within 24 pulls. The prize is a random effect the account does
-   * not own yet; codes remain a separate acquisition path. rng is
-   * injectable for tests.
+   * since the last NEW drop (pity counter), so a new effect is
+   * guaranteed within 24 pulls. Prizes are drawn from the full
+   * catalog, so duplicates happen: a duplicate grants nothing and
+   * the pity counter keeps climbing like a miss. Only the ceiling
+   * pull (rate 100%) narrows the pool to unowned prizes, which is
+   * what keeps the 24-pull guarantee meaningful. Codes remain a
+   * separate acquisition path. rng is injectable for tests.
    */
   const GACHA_BASE_RATE = 8;
   const GACHA_PITY_STEP = 4;
@@ -1330,15 +1333,18 @@ function createDb(options) {
     const ts = now();
     try {
       if (hit) {
-        // Rarity weights are applied to tiers, not individual items.
-        // When every tier is available: N 70%, R 20%, SR 8%, SSR 2%.
-        // If a tier has no unowned prizes left, its weight is redistributed
-        // proportionally across the remaining available tiers.
+        // Rarity weights are applied to tiers, not individual items:
+        // N 70%, R 20%, SR 8%, SSR 2% of the drawn pool. The pool is
+        // the full catalog (duplicates allowed); only a ceiling pull
+        // (rate >= 100) narrows it to unowned prizes, redistributing
+        // the weights of tiers with nothing unowned left.
         const RARITY_WEIGHTS = { N: 70, R: 20, SR: 8, SSR: 2 };
+        const forceNew = rate >= 100 && unowned.length > 0;
+        const pool = forceNew ? unowned : PERK_CATALOG;
         const rarityPools = Object.entries(RARITY_WEIGHTS)
           .map(([rarity, weight]) => ({
             rarity, weight,
-            items: unowned.filter(p => (RARITY_WEIGHTS[p.rarity] ? p.rarity : 'N') === rarity),
+            items: pool.filter(p => (RARITY_WEIGHTS[p.rarity] ? p.rarity : 'N') === rarity),
           }))
           .filter(group => group.items.length > 0);
         const totalWeight = rarityPools.reduce((sum, group) => sum + group.weight, 0);
@@ -1350,9 +1356,14 @@ function createDb(options) {
         }
         const prizeIndex = Math.min(selectedPool.items.length - 1, Math.floor(rand() * selectedPool.items.length));
         const prize = selectedPool.items[prizeIndex];
+        if (!forceNew && st.owned.has(prize.id)) {
+          // Duplicate: nothing new is granted and pity keeps climbing.
+          await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = excluded.gacha_pity, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.pity + 1, st.tickets - 1, ts]);
+          return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: true, rate, pity: st.pity + 1, tickets: st.tickets - 1 };
+        }
         await exec('INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, prize.id, ts]);
         await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, 0, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = 0, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.tickets - 1, ts]);
-        return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', rate, pity: 0, tickets: st.tickets - 1 };
+        return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: false, rate, pity: 0, tickets: st.tickets - 1 };
       }
       await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = excluded.gacha_pity, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.pity + 1, st.tickets - 1, ts]);
     } catch (e) {
@@ -1369,7 +1380,7 @@ function createDb(options) {
       const r = await pullGacha(accountId, rng);
       if (!r.ok) return results.length ? { ok: true, results, tickets: last.tickets, pity: last.pity } : r;
       last = r;
-      results.push({ drop: r.drop, rarity: r.rarity || null });
+      results.push({ drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate });
       if (r.allOwned) break;
     }
     return { ok: true, results, tickets: last ? last.tickets : 0, pity: last ? last.pity : 0 };

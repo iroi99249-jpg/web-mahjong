@@ -1868,7 +1868,7 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
       }
       const st = await accountDb.gachaState(auth.account.id).catch(() => null);
-      return sendJSON(res, 200, { ok: true, drop: r.drop, rarity: r.rarity || null, allOwned: !!r.allOwned, rate: r.rate, pity: r.pity, tickets: r.tickets, unowned: st && st.ok ? st.unowned : null });
+      return sendJSON(res, 200, { ok: true, drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, allOwned: !!r.allOwned, rate: r.rate, pity: r.pity, tickets: r.tickets, unowned: st && st.ok ? st.unowned : null });
     }
     if (url.pathname === '/api/gacha/pull10' && req.method === 'POST') {
       if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });

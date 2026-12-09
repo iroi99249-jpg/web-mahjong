@@ -219,6 +219,8 @@
   .gxGrid { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; width:100%; max-width:430px; margin:0 auto; }
   .gxTile { min-height:62px; border-radius:10px; border:2px solid #4a5468; background:rgba(22,26,36,.7); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:5px 3px; font-size:11px; color:#e8ecf4; text-align:center; }
   .gxTile.miss { opacity:.45; border-style:dashed; }
+  .gxTile.dup { opacity:.72; }
+  .gxDupTag { font-size:9px; font-weight:800; letter-spacing:.08em; color:#ffd9a0; border:1px solid rgba(255,200,110,.55); border-radius:999px; padding:1px 7px; }
   .gxTile.frame-R { border-color:#57a8ff; } .gxTile.frame-SR { border-color:#ffd94d; box-shadow:0 0 10px rgba(255,205,60,.45); }
   .gxTile.frame-SSR { border:2px solid transparent; background:linear-gradient(rgba(30,16,40,.9), rgba(30,16,40,.9)) padding-box, conic-gradient(#ff5d5d, #ffb84d, #fff95d, #6dff8a, #5dc8ff, #b45dff, #ff5d5d) border-box; }
   .gxTile.gxUpgradeShake { animation:gxTileShake .55s ease-in-out both; }
@@ -3036,8 +3038,13 @@ async function pullGacha(){
     } else if (d.drop) {
       const nm = PERK_NAMES[d.drop] || d.drop;
       const slotLabel = d.drop.startsWith('ron_') ? 'RON EFFECT' : 'TSUMO EFFECT';
-      nameEl.innerHTML = gxFrameHtml(grade, `<span class="gxResultEyebrow">NEW EFFECT UNLOCKED</span><b class="gxResultName">${escapeHtml(nm)}</b><span class="gxResultType">${slotLabel}</span><span class="rarityChip" data-r="${grade}">${grade}</span>`);
-      subEl.innerHTML = `演出「${escapeHtml(nm)}」をゲット！ <button class="pstate" id="gachaPreviewBtn">演出を見る</button>`;
+      if (d.duplicate) {
+        nameEl.innerHTML = gxFrameHtml(grade, `<span class="gxResultEyebrow">DUPLICATE</span><b class="gxResultName">${escapeHtml(nm)}</b><span class="gxResultType">${slotLabel}</span><span class="rarityChip" data-r="${grade}">${grade}</span> <span class="gxDupTag">所持済み</span>`);
+        subEl.innerHTML = `演出「${escapeHtml(nm)}」は所持済みでした（被り）… 次は ${acctGacha.rate}% <button class="pstate" id="gachaPreviewBtn">演出を見る</button>`;
+      } else {
+        nameEl.innerHTML = gxFrameHtml(grade, `<span class="gxResultEyebrow">NEW EFFECT UNLOCKED</span><b class="gxResultName">${escapeHtml(nm)}</b><span class="gxResultType">${slotLabel}</span><span class="rarityChip" data-r="${grade}">${grade}</span>`);
+        subEl.innerHTML = `演出「${escapeHtml(nm)}」をゲット！ <button class="pstate" id="gachaPreviewBtn">演出を見る</button>`;
+      }
       playSfx('ron');
       if (grade === 'SSR') { const fr = nameEl.querySelector('.gxFrame'); if (fr) gxConfetti(fr, 12); }
       const pv = $('gachaPreviewBtn');
@@ -3093,11 +3100,12 @@ async function pullGacha10(){
       if (upgrade && i === ssrIdx) return `<div class="gxTile frame-R" data-upgrade="${i}" ${delay}><small class="gxTileType">SPECIAL</small><b>？？？</b><span class="rarityChip" data-r="R">R</span></div>`;
       const g = r.rarity || perkRarity(r.drop);
       const slotLabel = r.drop.startsWith('ron_') ? 'RON' : 'TSUMO';
-      return `<div class="gxTile frame-${g}" ${delay}><small class="gxTileType">${slotLabel}</small><b>${escapeHtml(PERK_NAMES[r.drop] || r.drop)}</b><span class="rarityChip" data-r="${g}">${g}</span></div>`;
+      return `<div class="gxTile frame-${g}${r.duplicate ? ' dup' : ''}" ${delay}><small class="gxTileType">${slotLabel}</small><b>${escapeHtml(PERK_NAMES[r.drop] || r.drop)}</b><span class="rarityChip" data-r="${g}">${g}</span>${r.duplicate ? '<small class="gxDupTag">所持済み</small>' : ''}</div>`;
     }).join('') + '</div>';
-    const dropCount = results.filter(r => r.drop).length;
-    subEl.textContent = dropCount ? `演出を ${dropCount} 種ゲット！` : '全部はずれ…でも確率が上がりました';
-    if (dropCount) playSfx('ron');
+    const newCount = results.filter(r => r.drop && !r.duplicate).length;
+    const dupCount = results.filter(r => r.drop && r.duplicate).length;
+    subEl.textContent = newCount ? `演出を ${newCount} 種ゲット！${dupCount ? `（被り ${dupCount}）` : ''}` : dupCount ? `全部被りでした…（所持済み ${dupCount}）` : '全部はずれ…でも確率が上がりました';
+    if (newCount) playSfx('ron');
     if (upgrade) {
       const tile = nameEl.querySelector('[data-upgrade]');
       await new Promise(r => setTimeout(r, 800));
@@ -3107,7 +3115,8 @@ async function pullGacha10(){
         const r0 = results[ssrIdx];
         tile.className = 'gxTile frame-SSR';
         const slotLabel = r0.drop.startsWith('ron_') ? 'RON' : 'TSUMO';
-        tile.innerHTML = `<small class="gxTileType">${slotLabel}</small><b>${escapeHtml(PERK_NAMES[r0.drop] || r0.drop)}</b><span class="rarityChip" data-r="SSR">SSR</span>`;
+        tile.innerHTML = `<small class="gxTileType">${slotLabel}</small><b>${escapeHtml(PERK_NAMES[r0.drop] || r0.drop)}</b><span class="rarityChip" data-r="SSR">SSR</span>${r0.duplicate ? '<small class="gxDupTag">所持済み</small>' : ''}`;
+        if (r0.duplicate) tile.classList.add('dup');
         onSsrBreak();
         gxConfetti(tile, 8);
       }
