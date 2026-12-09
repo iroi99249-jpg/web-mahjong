@@ -162,6 +162,33 @@
   .gachaBig:active { transform:scale(.97); }
   #gachaResult { min-height:86px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; padding:10px 6px; }
   #gachaResultName { font-size:21px; font-weight:bold; color:#ffedb0; text-shadow:0 0 14px rgba(255,205,60,.5); }
+  .gxStage { position:relative; width:120px; height:104px; margin:0 auto; }
+  .gxCapsule { position:absolute; left:50%; top:8px; width:66px; height:66px; margin-left:-33px; animation:gxDrop .45s cubic-bezier(.3,1.6,.5,1) both, gxShake .55s ease-in-out .45s both; }
+  .gxTop, .gxBottom { position:absolute; left:0; width:66px; height:33px; }
+  .gxTop { top:0; border-radius:33px 33px 0 0; background:linear-gradient(180deg, #fff3b0, #ffd94d 60%, #f0a500); box-shadow:inset -6px -4px 10px rgba(160,90,0,.35), inset 6px 6px 10px rgba(255,255,255,.55); }
+  .gxBottom { bottom:0; border-radius:0 0 33px 33px; background:linear-gradient(180deg, #fffdf4, #ffe9c9 70%, #f5cf9a); box-shadow:inset -6px -6px 10px rgba(160,110,40,.25), inset 6px 4px 10px rgba(255,255,255,.7); }
+  .gxBand { position:absolute; left:-2px; top:29px; width:70px; height:8px; border-radius:4px; background:linear-gradient(180deg, #ff8a5c, #e04a1f); box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .gxCapsule.burst .gxTop { animation:gxFlyTop .5s ease-out forwards; }
+  .gxCapsule.burst .gxBottom { animation:gxFlyBottom .5s ease-out forwards; }
+  .gxCapsule.burst .gxBand { animation:gxFade .3s forwards; }
+  .gxCapsule.crack { animation:gxCrack .6s ease forwards; filter:grayscale(.8); }
+  .gxRays { position:absolute; left:50%; top:44px; width:190px; height:190px; margin:-95px 0 0 -95px; border-radius:50%; background:repeating-conic-gradient(rgba(255,215,80,.35) 0 12deg, transparent 12deg 24deg); animation:gxRaysIn .7s ease-out forwards; pointer-events:none; }
+  .gxFlash { position:absolute; left:50%; top:44px; width:150px; height:150px; margin:-75px 0 0 -75px; border-radius:50%; background:radial-gradient(circle, rgba(255,255,240,.95), rgba(255,210,80,.45) 45%, transparent 70%); animation:gxFlashA .55s ease-out forwards; pointer-events:none; }
+  .gxP { position:absolute; left:50%; top:44px; width:9px; height:9px; margin:-4px 0 0 -4px; border-radius:2px; background:#ffd94d; box-shadow:0 0 8px rgba(255,200,60,.9); animation:gxParticle .65s ease-out forwards; pointer-events:none; }
+  .gxPuff { position:absolute; left:50%; top:44px; width:54px; height:54px; margin:-27px 0 0 -27px; border-radius:50%; background:radial-gradient(circle, rgba(200,200,200,.55), transparent 70%); animation:gxPuffA .6s ease-out forwards; pointer-events:none; }
+  @keyframes gxDrop { 0% { transform:translateY(-46px) scale(.7); opacity:0; } 60% { transform:translateY(4px) scale(1.04,.94); opacity:1; } 100% { transform:translateY(0) scale(1); opacity:1; } }
+  @keyframes gxShake { 0%,100% { transform:rotate(0); } 20% { transform:rotate(-7deg) translateX(-3px); } 40% { transform:rotate(6deg) translateX(3px); } 60% { transform:rotate(-10deg) translateX(-4px); } 80% { transform:rotate(9deg) translateX(4px); } }
+  @keyframes gxFlyTop { to { transform:translate(-26px,-44px) rotate(-38deg); opacity:0; } }
+  @keyframes gxFlyBottom { to { transform:translate(24px,30px) rotate(30deg); opacity:0; } }
+  @keyframes gxFade { to { opacity:0; transform:scale(1.6); } }
+  @keyframes gxCrack { 0% { transform:rotate(0); opacity:1; } 25% { transform:rotate(-5deg) translateY(2px); } 55% { transform:rotate(4deg) translateY(7px); opacity:.75; } 100% { transform:rotate(-2deg) translateY(12px); opacity:.35; } }
+  @keyframes gxRaysIn { 0% { transform:scale(.2) rotate(0); opacity:0; } 35% { opacity:1; } 100% { transform:scale(1.15) rotate(40deg); opacity:0; } }
+  @keyframes gxFlashA { 0% { transform:scale(.3); opacity:0; } 30% { opacity:1; } 100% { transform:scale(1.5); opacity:0; } }
+  @keyframes gxParticle { 0% { transform:translate(0,0) rotate(0) scale(1); opacity:1; } 100% { transform:translate(var(--dx), var(--dy)) rotate(200deg) scale(.4); opacity:0; } }
+  @keyframes gxPuffA { 0% { transform:scale(.4); opacity:0; } 30% { opacity:1; } 100% { transform:scale(1.6); opacity:0; } }
+  .gxReveal { animation:gxRevealA .45s cubic-bezier(.3,1.5,.5,1) both; }
+  @keyframes gxRevealA { 0% { transform:scale(.5); opacity:0; } 100% { transform:scale(1); opacity:1; } }
+  @media (prefers-reduced-motion: reduce) { .gxCapsule, .gxRays, .gxFlash, .gxP, .gxPuff, .gxReveal { animation:none !important; } }
   .friendsHead { display:flex; align-items:center; justify-content:space-between; padding:14px 16px 6px; }
   .friendsHead h2 { margin:0; }
   .friendsClose { width:40px; height:40px; min-height:40px; padding:0; border-radius:50%; font-size:20px; line-height:1; background:rgba(9,30,22,.6); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; }
@@ -1109,18 +1136,47 @@ async function pullGacha(){
   const nameEl = $('gachaResultName'), subEl = $('gachaResultSub');
   subEl.textContent = '';
   const names = Object.values(PERK_NAMES);
-  const spin = setInterval(() => { nameEl.textContent = names[Math.floor(Math.random() * names.length)]; }, 70);
+  const noanim = document.body.classList.contains('noanim');
+  let capsule = null, stage = null;
+  if (!noanim) {
+    nameEl.innerHTML = '<span class="gxStage"><span class="gxCapsule"><span class="gxTop"></span><span class="gxBottom"></span><span class="gxBand"></span></span></span>';
+    stage = nameEl.querySelector('.gxStage');
+    capsule = nameEl.querySelector('.gxCapsule');
+    playSfx('whoosh');
+  }
+  const spin = setInterval(() => { subEl.textContent = names[Math.floor(Math.random() * names.length)]; }, 70);
   try {
     const d = await friendPost('/api/gacha/pull', {});
-    await new Promise(r => setTimeout(r, document.body.classList.contains('noanim') ? 60 : 900));
+    await new Promise(r => setTimeout(r, noanim ? 60 : 900));
     clearInterval(spin);
+    if (capsule && stage) {
+      // Burst moment: win = golden explosion, lose = cracked puff.
+      if (d.drop) {
+        capsule.classList.add('burst');
+        const rays = document.createElement('span'); rays.className = 'gxRays'; stage.appendChild(rays);
+        const fl = document.createElement('span'); fl.className = 'gxFlash'; stage.appendChild(fl);
+        for (let i = 0; i < 10; i++) {
+          const pt = document.createElement('span'); pt.className = 'gxP';
+          const ang = (i / 10) * Math.PI * 2 + Math.random() * 0.5, dist = 52 + Math.random() * 30;
+          pt.style.setProperty('--dx', Math.round(Math.cos(ang) * dist) + 'px');
+          pt.style.setProperty('--dy', Math.round(Math.sin(ang) * dist) + 'px');
+          stage.appendChild(pt);
+        }
+        playSfx('thump');
+      } else if (!d.allOwned) {
+        capsule.classList.add('crack');
+        const puff = document.createElement('span'); puff.className = 'gxPuff'; stage.appendChild(puff);
+      }
+      await new Promise(r => setTimeout(r, 480));
+      nameEl.innerHTML = '';
+    }
     acctGacha = { tickets: d.tickets, pity: d.pity, rate: Math.min(100, 8 + d.pity * 4), unowned: d.unowned != null ? d.unowned : acctGacha.unowned - (d.drop ? 1 : 0), total: acctGacha.total };
     if (d.allOwned) {
       nameEl.textContent = 'コンプリート！';
       subEl.textContent = '演出を全部集めました';
     } else if (d.drop) {
       const nm = PERK_NAMES[d.drop] || d.drop;
-      nameEl.textContent = `🎉 ${nm}`;
+      nameEl.innerHTML = `<span class="gxReveal">🎉 ${escapeHtml(nm)}</span>`;
       subEl.innerHTML = `演出「${escapeHtml(nm)}」をゲット！ <button class="pstate" id="gachaPreviewBtn">演出を見る</button>`;
       playSfx('ron');
       const pv = $('gachaPreviewBtn');
