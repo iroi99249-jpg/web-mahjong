@@ -2005,6 +2005,7 @@ module.exports = {
   recordWinStats: (accountId, delta) => defaultDb.recordWinStats(accountId, delta),
   grantGachaTicket: (accountId, count) => defaultDb.grantGachaTicket(accountId, count),
   pullGacha: (accountId, rng) => defaultDb.pullGacha(accountId, rng),
+  pullGachaMany: (accountId, count, rng) => defaultDb.pullGachaMany(accountId, count, rng),
   gachaState: (accountId) => defaultDb.gachaState(accountId),
   adminIssueCodes: (perkId, count) => defaultDb.adminIssueCodes(perkId, count),
   adminListCodes: (filter, limit, offset) => defaultDb.adminListCodes(filter, limit, offset),
