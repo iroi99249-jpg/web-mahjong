@@ -1320,11 +1320,26 @@ function createDb(options) {
     const ts = now();
     try {
       if (hit) {
-        // Rarity-weighted pick among unowned prizes (SSR is rarest).
-        const RW = { SSR: 1, SR: 3, R: 6, N: 10 };
-        const totalW = unowned.reduce((s2, p2) => s2 + (RW[p2.rarity] || 10), 0);
-        let roll = rand() * totalW, prize = unowned[unowned.length - 1];
-        for (const p2 of unowned) { roll -= (RW[p2.rarity] || 10); if (roll < 0) { prize = p2; break; } }
+        // Rarity weights are applied to tiers, not individual items.
+        // When every tier is available: N 70%, R 20%, SR 8%, SSR 2%.
+        // If a tier has no unowned prizes left, its weight is redistributed
+        // proportionally across the remaining available tiers.
+        const RARITY_WEIGHTS = { N: 70, R: 20, SR: 8, SSR: 2 };
+        const rarityPools = Object.entries(RARITY_WEIGHTS)
+          .map(([rarity, weight]) => ({
+            rarity, weight,
+            items: unowned.filter(p => (RARITY_WEIGHTS[p.rarity] ? p.rarity : 'N') === rarity),
+          }))
+          .filter(group => group.items.length > 0);
+        const totalWeight = rarityPools.reduce((sum, group) => sum + group.weight, 0);
+        let rarityRoll = rand() * totalWeight;
+        let selectedPool = rarityPools[rarityPools.length - 1];
+        for (const group of rarityPools) {
+          rarityRoll -= group.weight;
+          if (rarityRoll < 0) { selectedPool = group; break; }
+        }
+        const prizeIndex = Math.min(selectedPool.items.length - 1, Math.floor(rand() * selectedPool.items.length));
+        const prize = selectedPool.items[prizeIndex];
         await exec('INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, prize.id, ts]);
         await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, 0, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = 0, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.tickets - 1, ts]);
         return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', rate, pity: 0, tickets: st.tickets - 1 };
