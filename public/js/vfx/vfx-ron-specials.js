@@ -79,9 +79,9 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
 
   // Long, full-viewport cuts that intersect the same hand-sized glass surface.
   const cuts=[
-    {name:"diagonal",start:[-24,height*.91],end:[width+24,height*.12],at:560,duration:105,hit:675,power:.82,trail:390},
-    {name:"horizontal",start:[width+38,cy-boxH*.12],end:[-38,cy+boxH*.12],at:755,duration:95,hit:860,power:.98,trail:410},
-    {name:"vertical",start:[cx+width*.035,height+34],end:[cx-width*.035,-34],at:950,duration:90,hit:1045,power:1.28,trail:470}
+    {name:"diagonal",start:[-24,height*.91],end:[width+24,height*.12],at:560,duration:105,hit:675,power:.82,trail:130},
+    {name:"horizontal",start:[width+38,cy-boxH*.12],end:[-38,cy+boxH*.12],at:755,duration:95,hit:860,power:.98,trail:150},
+    {name:"vertical",start:[cx+width*.035,height+34],end:[cx-width*.035,-34],at:950,duration:90,hit:1045,power:1.28,trail:230}
   ];
 
   // Three separate blades with a narrow white edge and a restrained gold wake.
@@ -190,10 +190,10 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
       const p1=boundary[i],p2=boundary[(i+1)%boundary.length];
       const mx=(center[0]+p1[0]+p2[0])/3,my=(center[1]+p1[1]+p2[1])/3;
       const dx=mx-center[0],dy=my-center[1],length=Math.hypot(dx,dy)||1;
-      const push=q*(8+(i%3)*4);
+      const push=q*(28+(i%3)*10);
       const tx=dx/length*push,ty=dy/length*push-q*3;
       ctx.save();ctx.translate(mx+tx,my+ty);
-      ctx.rotate((i%2?1:-1)*q*(.08+(i%4)*.035));
+      ctx.rotate((i%2?1:-1)*q*(.22+(i%4)*.07));
       ctx.globalAlpha=fade*fadeOut*.62;
       ctx.fillStyle=i%2?"rgba(238,247,250,.22)":"rgba(255,234,193,.18)";
       ctx.strokeStyle="rgba(255,250,232,.92)";ctx.lineWidth=.9;
