@@ -1261,6 +1261,32 @@ body.noanim .gxStage.nxGate,body.noanim .gxFrame,body.noanim .gxTile{animation:n
 @keyframes nxShockwave{0%{opacity:0;transform:scale(.1)}22%{opacity:1}100%{opacity:0;transform:scale(24)}}
 @media(prefers-reduced-motion:reduce){.nxGateCharge .nxGateCore,.nxGateCharge .nxGateRing,.nxGateCharge .nxGateOrbit,.nxGateCharge .nxGateArc,.nxGateCharge .nxGateRays,.nxGateCharge .nxGateSweep,.nxGateCharge .nxGateBeam,.nxGateOpen .nxGateRing,.nxGateOpen .nxGateCore,.nxGateOpen .nxGateOrbit,.nxGateOpen .nxGateArc,.nxGateOpen .nxGateRays,.nxGateOpen .nxGateBeam,.nxGateOpen .nxGateShockwave{animation:none!important}}
 </style>
+<style id="nexus-gate-camera-dive">
+/* FIRST-PERSON CAMERA DIVE THROUGH THE NEXUS GATE */
+.nxGateTunnel{position:absolute;left:50%;top:101px;width:176px;height:176px;margin:-88px 0 0 -88px;border-radius:50%;opacity:0;transform:scale(.2);pointer-events:none;z-index:5;background:radial-gradient(circle,rgba(245,255,255,.95) 0 2%,rgba(85,214,245,.42) 4%,transparent 17%),repeating-conic-gradient(from 0deg,rgba(199,250,255,0) 0deg 9deg,rgba(167,244,255,.42) 10deg 11deg,rgba(199,250,255,0) 13deg 20deg);mask:radial-gradient(circle,transparent 0 12%,#000 20% 78%,transparent 88%);filter:drop-shadow(0 0 22px rgba(85,214,245,.85))}
+.nxGateTunnel:before{content:"";position:absolute;inset:12%;border:2px solid rgba(235,254,255,.9);border-radius:50%;box-shadow:0 0 18px #55d6f5,inset 0 0 22px rgba(85,214,245,.5)}
+.nxGateTunnel:after{content:"";position:absolute;inset:27%;border-radius:50%;border:2px dashed rgba(255,255,255,.9);box-shadow:0 0 20px rgba(85,214,245,.9),inset 0 0 20px rgba(85,214,245,.5)}
+.nxGateLaunch{transform:perspective(900px) scale(1.16)!important;filter:brightness(1.55) saturate(1.35)!important;transition:transform .22s ease-in,filter .22s ease-in}
+.nxGateDive{transform-origin:50% 45%!important;transform:perspective(650px) scale(3.15) translateZ(160px)!important;filter:brightness(1.9) saturate(1.8) blur(4px)!important;opacity:.95!important;transition:transform .88s cubic-bezier(.12,.76,.16,1),filter .88s ease-out,opacity .88s ease-out}
+.nxGateDive .nxGateRing{animation:nxCameraRingRush .86s cubic-bezier(.12,.76,.16,1) both!important}
+.nxGateDive .ring2{animation:nxCameraRingRush .94s cubic-bezier(.12,.76,.16,1) both!important}
+.nxGateDive .ring3{animation:nxCameraRingRush .76s cubic-bezier(.12,.76,.16,1) both!important}
+.nxGateDive .ring4{animation:nxCameraRingRush 1s cubic-bezier(.12,.76,.16,1) both!important}
+.nxGateDive .nxGateArc,.nxGateDive .nxGateOrbit{animation:nxCameraOrbitRush .82s ease-in both!important}
+.nxGateDive .nxGateTunnel{animation:nxTunnelRush .9s cubic-bezier(.12,.76,.16,1) both!important}
+.nxGateDive .nxGateCore{animation:nxCoreEnterTunnel .72s cubic-bezier(.12,.76,.16,1) both!important}
+.nxGateDive .nxGateRays{animation:nxCameraRays .9s ease-in both!important}
+.nxGateDive .nxGateBeam{opacity:1!important;animation:nxBeamBurst .82s ease-in both!important}
+.nxGateDive .nxGateFloor{opacity:0;transition:opacity .25s}
+.nxCameraShake{animation:nxCameraShake .68s cubic-bezier(.25,.8,.25,1) both}
+@keyframes nxCameraRingRush{0%{opacity:1;transform:scale(1) rotate(0)}100%{opacity:0;transform:scale(2.25) rotate(95deg)}}
+@keyframes nxCameraOrbitRush{0%{opacity:1;transform:rotate(0) scale(1)}100%{opacity:0;transform:rotate(155deg) scale(2.1)}}
+@keyframes nxTunnelRush{0%{opacity:0;transform:scale(.12) rotate(0);filter:blur(2px)}22%{opacity:1}100%{opacity:1;transform:scale(4.6) rotate(125deg);filter:blur(0)}}
+@keyframes nxCoreEnterTunnel{0%{opacity:1;transform:scale(1)}35%{opacity:1;transform:scale(1.75)}100%{opacity:0;transform:scale(3.7)}}
+@keyframes nxCameraRays{0%{opacity:.9;transform:scale(.7) rotate(0)}100%{opacity:0;transform:scale(2.8) rotate(95deg)}}
+@keyframes nxCameraShake{0%{transform:translate3d(0,0,0)}12%{transform:translate3d(-4px,2px,0)}24%{transform:translate3d(4px,-2px,0)}38%{transform:translate3d(-3px,-1px,0)}52%{transform:translate3d(3px,2px,0)}68%{transform:translate3d(-1px,1px,0)}100%{transform:translate3d(0,0,0)}}
+@media(prefers-reduced-motion:reduce){.nxGateLaunch,.nxGateDive,.nxGateDive .nxGateRing,.nxGateDive .nxGateArc,.nxGateDive .nxGateOrbit,.nxGateDive .nxGateTunnel,.nxGateDive .nxGateCore,.nxGateDive .nxGateRays,.nxCameraShake{animation:none!important;transition:none!important;transform:none!important}.nxGateTunnel{display:none!important}}
+</style>
 </head>
 <body>
 <header><h1>麻雀</h1><span id="roomInfo"></span></header>
@@ -4270,6 +4296,7 @@ function gxStageHtml() {
     '<span class="nxGateBackdrop"></span><span class="nxGateRays"></span>' +
     '<span class="nxGateRing ring4"></span><span class="nxGateRing ring2"></span><span class="nxGateRing"></span><span class="nxGateRing ring3"></span>' +
     '<span class="nxGateOrbit"></span><span class="nxGateArc"></span><span class="nxGateArc arc2"></span>' +
+    '<span class="nxGateTunnel"></span>' +
     '<span class="nxGateCore"><i class="nxGateGlyph">N</i></span>' +
     '<span class="nxGateSweep"></span><span class="nxGateShockwave"></span><span class="nxGateBeam"></span>' +
     '<span class="nxGateFloor"></span><span class="nxGateLabel">NEXUS GATE // STANDBY</span></span>';
@@ -4369,10 +4396,29 @@ async function runGachaFx(stage, grade, fakeout) {
     onSsrBreak();
     await gxWait(320);
   }
+
+  // First-person portal entry: pull back, accelerate, then fly through the gate.
   gxSetGrade(stage, finalGrade);
   stage.classList.remove('nxGateCharge');
+  stage.classList.add('nxGateLaunch');
+  const resultSurface = stage.parentElement;
+  if (resultSurface) resultSurface.classList.add('nxCameraShake');
+  playSfx('whoosh');
+  await gxWait(220);
+  stage.classList.add('nxGateDive');
+  gxFlash(stage, finalGrade);
+  if (navigator.vibrate) {
+    try { navigator.vibrate(finalGrade === 'SSR' ? [35, 25, 80] : [25, 18, 45]); } catch (_) {}
+  }
+  await gxWait(finalGrade === 'SSR' ? 980 : 820);
+
+  // Portal impact and transition into the reward reveal.
   gxBurstCapsule(stage, null, finalGrade);
-  await gxWait(700);
+  if (resultSurface) {
+    resultSurface.classList.remove('nxCameraShake');
+    setTimeout(() => resultSurface.classList.remove('nxCameraShake'), 800);
+  }
+  await gxWait(300);
 }
 function gxFrameHtml(grade, inner) {
   const safeGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
