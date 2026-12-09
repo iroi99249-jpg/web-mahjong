@@ -2114,6 +2114,12 @@ const server = http.createServer(async (req, res) => {
         if (!r.ok) return adminFail(r);
         return sendJSON(res, 200, { ok: true, machine: r.machine });
       }
+      if (url.pathname === '/api/admin/gachas/update' && req.method === 'POST') {
+        const b = await readBody(req);
+        const r = await accountDb.adminUpdateGachaMachine(String(b.id || ''), b);
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, { ok: true, machine: r.machine });
+      }
       if (url.pathname === '/api/admin/gachas/visibility' && req.method === 'POST') {
         const b = await readBody(req);
         const r = await accountDb.adminUpdateGachaMachine(String(b.id || ''), { visible: !!b.visible });

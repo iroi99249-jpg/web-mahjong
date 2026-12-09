@@ -1492,10 +1492,35 @@ function createDb(options) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
     const b = input || {};
     try {
-      const rows = await exec('SELECT id FROM gacha_machines WHERE id = ?', [id]);
+      const rows = await exec('SELECT id, name, starts_at, ends_at, visible, theme, pool, pickup FROM gacha_machines WHERE id = ?', [id]);
       if (!rows.rows.length) return { ok: false, category: 'not-found' };
-      if (typeof b.visible === 'boolean') await exec('UPDATE gacha_machines SET visible = ? WHERE id = ?', [b.visible ? 1 : 0, id]);
-      return { ok: true };
+      const cur = rows.rows[0];
+      const curMachine = { name: cur[1], startsAt: cur[2], endsAt: cur[3], visible: !!cur[4], theme: cur[5], pool: JSON.parse(cur[6] || '[]'), pickup: cur[7] };
+      // Visibility-only callers keep the original behaviour.
+      const hasEdit = ['name', 'startsAt', 'endsAt', 'theme', 'pool', 'pickup'].some(k => k in b);
+      if (!hasEdit) {
+        if (typeof b.visible === 'boolean') await exec('UPDATE gacha_machines SET visible = ? WHERE id = ?', [b.visible ? 1 : 0, id]);
+        return { ok: true, machine: { id, ...curMachine, visible: typeof b.visible === 'boolean' ? b.visible : curMachine.visible } };
+      }
+      // Full edit: unspecified fields keep their current values, and the
+      // machine id never changes, so per-player pity state survives.
+      const name = typeof b.name === 'string' ? b.name.trim().slice(0, 30) : curMachine.name;
+      if (!name) return { ok: false, category: 'invalid-name' };
+      const startsAt = b.startsAt !== undefined ? Math.floor(Number(b.startsAt) || 0) : curMachine.startsAt;
+      const endsAt = b.endsAt !== undefined ? Math.floor(Number(b.endsAt) || 0) : curMachine.endsAt;
+      if (!startsAt || !endsAt || endsAt <= startsAt) return { ok: false, category: 'invalid-period' };
+      let pool = curMachine.pool;
+      if (Array.isArray(b.pool)) {
+        pool = [...new Set(b.pool.filter(x => PERKS_BY_ID.has(x)))];
+        if (!pool.length) return { ok: false, category: 'invalid-pool' };
+      }
+      let pickup;
+      if ('pickup' in b) pickup = b.pickup && pool.includes(b.pickup) ? b.pickup : null;
+      else pickup = curMachine.pickup && pool.includes(curMachine.pickup) ? curMachine.pickup : null;
+      const theme = b.theme !== undefined ? (GACHA_THEMES.includes(b.theme) ? b.theme : curMachine.theme) : curMachine.theme;
+      const visible = typeof b.visible === 'boolean' ? b.visible : curMachine.visible;
+      await exec('UPDATE gacha_machines SET name = ?, starts_at = ?, ends_at = ?, visible = ?, theme = ?, pool = ?, pickup = ? WHERE id = ?', [name, startsAt, endsAt, visible ? 1 : 0, theme, JSON.stringify(pool), pickup, id]);
+      return { ok: true, machine: { id, name, startsAt, endsAt, visible, theme, pool, pickup } };
     } catch (e) { return { ok: false, category: 'unavailable' }; }
   }
 
