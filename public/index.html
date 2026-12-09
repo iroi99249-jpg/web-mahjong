@@ -853,6 +853,8 @@
   .mailTab { min-width:0; min-height:40px; border:0; border-radius:9px; background:transparent; color:#9fb9ae; font-size:13px; font-weight:700; }
   .mailTab.on { background:linear-gradient(145deg,rgba(35,106,112,.5),rgba(17,63,56,.8)); color:#eaffff; box-shadow:inset 0 0 0 1px rgba(85,214,245,.38); }
   .mailStatus { min-height:21px; margin:8px 2px 10px; font-size:12px; }
+  .mailClaimAllBtn { display:block; width:100%; min-height:43px; margin:0 0 8px; border:1px solid rgba(85,214,245,.42); border-radius:11px; color:#bff6ff; background:linear-gradient(145deg,rgba(24,83,91,.55),rgba(10,45,43,.72)); font-size:13px; font-weight:800; }
+  .mailClaimAllBtn:disabled { opacity:.55; }
   .mailList { display:grid; gap:9px; }
   .mailItem { display:flex; align-items:center; gap:12px; width:100%; min-width:0; padding:13px 12px; text-align:left; color:#e6f4ee; border:1px solid rgba(150,192,176,.16); border-radius:14px; background:linear-gradient(145deg,rgba(13,39,29,.98),rgba(7,27,20,.98)); box-shadow:0 7px 20px rgba(0,0,0,.16); }
   .mailItem.unread { border-color:rgba(85,214,245,.52); background:linear-gradient(145deg,rgba(12,48,43,.98),rgba(7,29,23,.98)); }
@@ -1422,6 +1424,7 @@
         <button type="button" class="mailTab" id="mailTabUnread" onclick="setMailboxFilter('unread')">未読</button>
         <button type="button" class="mailTab" id="mailTabUnclaimed" onclick="setMailboxFilter('unclaimed')">未受取</button>
       </div>
+      <button type="button" class="mailClaimAllBtn" id="mailClaimAllBtn" style="display:none" onclick="claimAllMailbox()">未受取の報酬をまとめて受け取る</button>
       <p class="muted mailStatus" id="mailStatus" role="status">読み込み中…</p>
       <div class="mailList" id="mailList"></div>
       <button class="sub mailMore" id="mailMoreBtn" style="display:none" onclick="loadMoreMailbox()">もっと見る</button>
@@ -2252,6 +2255,7 @@ async function loadMailbox(reset) {
     if (r.status === 401 || r.status === 503) {
       $('mailUnavailable').style.display = '';
       $('mailList').innerHTML = '';
+      $('mailClaimAllBtn').style.display = 'none';
       $('mailStatus').textContent = r.status === 503 ? 'アカウント機能が一時停止中です。' : 'ログイン後にメールボックスを利用できます。';
       setMailBadge(0);
       return;
@@ -2261,11 +2265,48 @@ async function loadMailbox(reset) {
     mailboxItems = reset === false ? mailboxItems.concat(d.items || []) : (d.items || []);
     mailboxHasMore = !!d.hasMore;
     $('mailStatus').textContent = '未読 ' + Number(d.unreadCount || 0) + '件 ／ 未受取 ' + Number(d.unclaimedCount || 0) + '件';
+    $('mailClaimAllBtn').style.display = Number(d.unclaimedCount || 0) > 0 ? '' : 'none';
     setMailBadge(d.unreadCount || 0);
     $('mailUnavailable').style.display = 'none';
     renderMailbox();
   } catch (e) {
     $('mailStatus').textContent = e.message || 'メールを読み込めませんでした';
+  }
+}
+async function claimAllMailbox() {
+  const btn = $('mailClaimAllBtn');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  const original = btn.textContent;
+  btn.textContent = '受け取り中…';
+  let totalClaimed = 0;
+  try {
+    let remaining = 1;
+    let loops = 0;
+    while (remaining > 0 && loops < 20) {
+      const r = await fetch('/api/mailbox/claim-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'まとめて受け取れませんでした');
+      totalClaimed += Number(d.claimed || 0);
+      remaining = Number(d.remaining || 0);
+      loops++;
+      btn.textContent = remaining > 0 ? '受け取り中… 残り ' + remaining + '件' : '受け取り完了';
+      if (Number(d.processed || 0) === 0 && remaining > 0) break;
+    }
+    await loadAccount();
+    await loadMailbox(true);
+    $('mailStatus').textContent = totalClaimed > 0
+      ? '報酬を ' + totalClaimed + '件分受け取りました。' + (remaining > 0 ? '残りはもう一度お試しください。' : '')
+      : '受け取れる報酬はありませんでした。';
+  } catch (e) {
+    $('mailStatus').textContent = e.message || 'まとめて受け取れませんでした';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
   }
 }
 async function loadMoreMailbox() {
