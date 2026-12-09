@@ -839,6 +839,65 @@
     .yakuTile { width:25px; height:32px; font-size:10px; }
     .yakuIntroStats { gap:5px; }
   }
+  /* ---- NEXUS Mailbox ---- */
+  .mailBtn { min-height:40px; display:flex; align-items:center; gap:6px; padding:7px 11px; border-radius:999px; background:rgba(8,48,60,.62); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:1px solid rgba(85,214,245,.68); color:#dffaff; font-size:13px; transition:transform .08s ease; }
+  .mailBtn:active { transform:scale(.95); }
+  .mailBtn .fbadge { background:#55D6F5; color:#05202a; border-radius:999px; font-size:11px; padding:1px 7px; font-weight:800; }
+  #panelMail { width:100%; max-width:980px; margin:0 auto; padding:8px 2px calc(40px + env(safe-area-inset-bottom)); }
+  .mailPageHead { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin:5px 0 18px; }
+  .mailPageHead h2 { margin:3px 0 5px; color:#e8f7f4; font-size:clamp(25px,6vw,31px); letter-spacing:.025em; }
+  .mailPageHead p { margin:0; font-size:13px; }
+  .mailEyebrow { color:#55D6F5; font-size:10px; font-weight:900; letter-spacing:.2em; }
+  .mailCount { flex:0 0 auto; padding:7px 11px; border:1px solid rgba(85,214,245,.28); border-radius:999px; color:#c9edf1; background:rgba(85,214,245,.07); font-size:12px; font-weight:700; }
+  .mailTabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-bottom:12px; padding:5px; border:1px solid rgba(85,214,245,.15); border-radius:13px; background:rgba(5,25,18,.72); }
+  .mailTab { min-width:0; min-height:40px; border:0; border-radius:9px; background:transparent; color:#9fb9ae; font-size:13px; font-weight:700; }
+  .mailTab.on { background:linear-gradient(145deg,rgba(35,106,112,.5),rgba(17,63,56,.8)); color:#eaffff; box-shadow:inset 0 0 0 1px rgba(85,214,245,.38); }
+  .mailStatus { min-height:21px; margin:8px 2px 10px; font-size:12px; }
+  .mailList { display:grid; gap:9px; }
+  .mailItem { display:flex; align-items:center; gap:12px; width:100%; min-width:0; padding:13px 12px; text-align:left; color:#e6f4ee; border:1px solid rgba(150,192,176,.16); border-radius:14px; background:linear-gradient(145deg,rgba(13,39,29,.98),rgba(7,27,20,.98)); box-shadow:0 7px 20px rgba(0,0,0,.16); }
+  .mailItem.unread { border-color:rgba(85,214,245,.52); background:linear-gradient(145deg,rgba(12,48,43,.98),rgba(7,29,23,.98)); }
+  .mailItemIcon { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; border-radius:12px; color:#baf3ff; background:rgba(85,214,245,.11); border:1px solid rgba(85,214,245,.2); font-size:19px; }
+  .mailItemMain { display:flex; flex:1; flex-direction:column; gap:4px; min-width:0; }
+  .mailItemTop { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+  .mailItemTop b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
+  .mailItemStatus { flex:0 0 auto; padding:3px 7px; border-radius:999px; color:#a7bab1; background:rgba(255,255,255,.055); font-size:10px; font-weight:800; }
+  .mailItemStatus.reward { color:#a9f2ff; background:rgba(85,214,245,.12); }
+  .mailItemStatus.done { color:#a8ddbd; background:rgba(78,180,117,.12); }
+  .mailItemType { color:#55D6F5; font-size:10px; font-weight:800; letter-spacing:.04em; }
+  .mailItemPreview { overflow:hidden; color:#a9c0b6; font-size:12px; line-height:1.45; text-overflow:ellipsis; white-space:nowrap; }
+  .mailItemDate { color:#779187; font-size:10px; font-variant-numeric:tabular-nums; }
+  .mailItemArrow { flex:0 0 auto; color:#6f9b9c; font-size:25px; }
+  .mailEmpty { display:flex; flex-direction:column; align-items:center; gap:9px; min-height:160px; justify-content:center; padding:24px 16px; color:#a4bcb2; text-align:center; border:1px dashed rgba(85,214,245,.2); border-radius:15px; background:rgba(7,27,20,.45); font-size:13px; }
+  .mailEmpty b { color:#dff3eb; font-size:15px; }
+  .mailEmptyIcon { color:#55D6F5; font-size:30px; }
+  .mailMore { width:100%; margin-top:12px; min-height:44px; border-radius:12px; }
+  .mailDetail { margin-top:16px; padding:16px; }
+  .mailDetailBack { min-height:38px; margin-bottom:16px; padding:7px 11px; border-radius:10px; }
+  .mailDetailType { color:#55D6F5; font-size:11px; font-weight:900; letter-spacing:.08em; }
+  .mailDetail h3 { margin:5px 0 4px; color:#f0fbf7; font-size:20px; overflow-wrap:anywhere; }
+  .mailDetailDate { color:#829e92; font-size:11px; }
+  .mailDetailBody { margin:17px 0; color:#d2e5dc; font-size:14px; line-height:1.85; overflow-wrap:anywhere; }
+  .mailRewardArea { display:grid; gap:8px; margin:14px 0; padding:13px; border:1px solid rgba(85,214,245,.2); border-radius:13px; background:rgba(85,214,245,.045); }
+  .mailRewardHead { display:flex; justify-content:space-between; color:#55D6F5; font-size:10px; font-weight:900; letter-spacing:.16em; }
+  .mailRewardHead span { color:#c2e8e8; font-size:12px; letter-spacing:0; }
+  .mailRewardRow { display:flex; align-items:center; gap:10px; min-height:38px; padding:7px 8px; border-radius:9px; background:rgba(255,255,255,.035); color:#e7f7f2; font-size:13px; }
+  .mailRewardIcon { display:grid; place-items:center; width:28px; height:28px; border-radius:8px; color:#55D6F5; background:rgba(85,214,245,.12); }
+  .mailNoReward { color:#94ada2; font-size:12px; }
+  .mailDetailMsg { min-height:20px; margin:8px 0; font-size:12px; }
+  .mailClaimBtn { width:100%; min-height:50px; border:1px solid rgba(85,214,245,.7); border-radius:13px; color:#04232b; background:linear-gradient(180deg,#8ceeff,#55D6F5 58%,#2c9db8); font-weight:900; font-size:15px; box-shadow:0 7px 20px rgba(27,159,189,.18); }
+  .mailClaimBtn:disabled { opacity:.55; }
+  .mailUnavailable { padding:18px; }
+  .mailUnavailable h3 { margin:0 0 8px; color:#e7f7f2; }
+  #panelMail > .backBtn { min-height:44px; margin-bottom:12px; }
+  @media (max-width:640px) {
+    #panelMail { padding-left:12px; padding-right:12px; padding-bottom:calc(86px + env(safe-area-inset-bottom)); }
+    .mailPageHead { align-items:center; }
+    .mailPageHead p { max-width:265px; font-size:12px; }
+    .mailItem { gap:9px; padding:12px 10px; }
+    .mailItemIcon { flex-basis:38px; width:38px; height:38px; }
+    .mailItemTop b { font-size:13px; }
+    .mailDetail { padding:14px; }
+  }
 </style>
 <link rel="stylesheet" href="/css/vfx-lightning.css">
 
@@ -1044,6 +1103,10 @@
       </button>
       <button class="gachaBtn" onclick="openGacha()" aria-label="ガチャ">
         <span>🎰</span><span>ガチャ</span><span class="fbadge" id="gachaBadge" style="display:none"></span>
+      </button>
+      <button class="mailBtn" onclick="showHomePanel('mail')" aria-label="メールボックス">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+        <span>メール</span><span class="fbadge" id="mailBadge" style="display:none"></span>
       </button>
       </div>
       <button class="helpBtn" onclick="showHomePanel('help')" aria-label="遊び方">
@@ -1343,6 +1406,40 @@
       </div>
       <p class="muted" id="loginMsg"></p>
     </div>
+    </div>
+    <div id="panelMail" style="display:none">
+      <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
+      <div class="mailPageHead">
+        <div>
+          <div class="mailEyebrow">NEXUS MESSAGE CENTER</div>
+          <h2>メールボックス</h2>
+          <p class="muted">運営からのお知らせや、補填・プレゼントを受け取れます。</p>
+        </div>
+        <div class="mailCount" id="mailCount">0件</div>
+      </div>
+      <div class="mailTabs" role="group" aria-label="メールの絞り込み">
+        <button type="button" class="mailTab on" id="mailTabAll" onclick="setMailboxFilter('all')">すべて</button>
+        <button type="button" class="mailTab" id="mailTabUnread" onclick="setMailboxFilter('unread')">未読</button>
+        <button type="button" class="mailTab" id="mailTabUnclaimed" onclick="setMailboxFilter('unclaimed')">未受取</button>
+      </div>
+      <p class="muted mailStatus" id="mailStatus" role="status">読み込み中…</p>
+      <div class="mailList" id="mailList"></div>
+      <button class="sub mailMore" id="mailMoreBtn" style="display:none" onclick="loadMoreMailbox()">もっと見る</button>
+      <div class="mailDetail card" id="mailDetail" style="display:none">
+        <button class="sub mailDetailBack" onclick="closeMailboxDetail()">← メール一覧に戻る</button>
+        <div class="mailDetailType" id="mailDetailType">運営</div>
+        <h3 id="mailDetailTitle"></h3>
+        <div class="mailDetailDate" id="mailDetailDate"></div>
+        <div class="mailDetailBody" id="mailDetailBody"></div>
+        <div class="mailRewardArea" id="mailRewardArea"></div>
+        <p class="muted" id="mailDetailMsg" role="status"></p>
+        <button class="mailClaimBtn" id="mailClaimBtn" style="display:none" onclick="claimMailboxSelected()">報酬を受け取る</button>
+      </div>
+      <div class="card mailUnavailable" id="mailUnavailable" style="display:none">
+        <h3>メールボックスを利用できません</h3>
+        <p class="muted">アカウントにログインしている状態で利用できます。部屋を作成・参加するとゲストアカウントが作成されます。正式アカウントに登録すると、別の端末にも引き継げます。</p>
+        <button class="sub" onclick="showHomePanel('account')">アカウントを確認</button>
+      </div>
     </div>
     <div id="panelHelp" style="display:none">
       <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
@@ -1904,11 +2001,12 @@ function showHomePanel(name){
   const panelChanged = homePanel !== name;
   homePanel = name;
   const target = 'panel' + name[0].toUpperCase() + name.slice(1);
-  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings', 'panelLocker', 'panelStats']) {
+  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelMail', 'panelHelp', 'panelSettings', 'panelLocker', 'panelStats']) {
     $(p).style.display = p === target ? '' : 'none';
   }
   const pb = $('panelBack'); if (pb) pb.style.display = name === 'menu' ? 'none' : '';
   if (name === 'account') loadAccount();
+  if (name === 'mail') loadMailbox(true);
   if (name === 'stats') loadStats();
   if (name === 'locker') { loadAccount(); showLockerCat(lockerCat); }
   if (name === 'settings') { renderSettings(); showSettingsCat(settingsCat); }
@@ -2056,8 +2154,189 @@ async function loadAccount(){
     const jmn = $('joinMyName'); if (jmn) jmn.textContent = d.name;
     const titleName = acctTitles.equipped ? ((acctTitles.titles.find(t => t.id === acctTitles.equipped) || {}).name || '') : '';
     setStatusCard(d.name, `ID：${d.player_code}（${d.is_guest ? 'ゲスト' : (d.username || '正式')}）`, `${titleName ? `称号：${titleName}／` : ''}ロン：${fxName(acctPerks.equipped.ron)}／ツモ：${fxName(acctPerks.equipped.tsumo)}`);
-  } catch(e) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; }
+    refreshMailboxBadge();
+  } catch(e) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; setMailBadge(0); }
 }
+// ---------------- Persistent mailbox ----------------
+let mailboxItems = [];
+let mailboxFilter = 'all';
+let mailboxSelectedId = null;
+let mailboxOffset = 0;
+let mailboxHasMore = false;
+function setMailBadge(count) {
+  const badge = $('mailBadge');
+  if (!badge) return;
+  const n = Math.max(0, Number(count) || 0);
+  badge.textContent = n > 99 ? '99+' : String(n);
+  badge.style.display = n > 0 ? '' : 'none';
+}
+async function refreshMailboxBadge() {
+  try {
+    const r = await fetch('/api/mailbox?limit=1');
+    if (!r.ok) { setMailBadge(0); return; }
+    const d = await r.json();
+    setMailBadge(d.unreadCount || 0);
+  } catch (e) { setMailBadge(0); }
+}
+function mailEscape(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  }[ch]));
+}
+const MAIL_TYPE_LABELS = {
+  system: '運営からのお知らせ',
+  compensation: 'メンテナンス・不具合補填',
+  gift: 'プレゼント',
+  event: 'イベント報酬',
+  personal: '個別メッセージ'
+};
+function mailDate(value) {
+  if (!value) return '日時不明';
+  try { return new Date(Number(value)).toLocaleString('ja-JP', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' }); }
+  catch (e) { return '日時不明'; }
+}
+function mailRewardName(reward) {
+  if (reward.type === 'gacha_ticket') return 'ガチャチケット × ' + Number(reward.count || 0);
+  if (reward.type === 'perk') return reward.name || ((acctPerks && acctPerks.catalog.find(p => p.id === reward.perk_id) || {}).name) || '特別演出';
+  if (reward.type === 'title') return reward.name || '称号';
+  return '報酬';
+}
+function mailboxFilteredItems() {
+  return mailboxItems.filter(item => {
+    if (mailboxFilter === 'unread') return !item.readAt;
+    if (mailboxFilter === 'unclaimed') return item.rewards && item.rewards.length && !item.claimedAt && (!item.expiresAt || item.expiresAt > Date.now());
+    return true;
+  });
+}
+function renderMailbox() {
+  const list = $('mailList');
+  const detail = $('mailDetail');
+  const tabs = { all:'mailTabAll', unread:'mailTabUnread', unclaimed:'mailTabUnclaimed' };
+  Object.entries(tabs).forEach(([key,id]) => $(id).classList.toggle('on', mailboxFilter === key));
+  $('mailCount').textContent = String(mailboxItems.length) + (mailboxHasMore ? '+' : '') + '件';
+  const items = mailboxFilteredItems();
+  if (!items.length) {
+    const emptyText = mailboxFilter === 'unread' ? '未読メールはありません' : mailboxFilter === 'unclaimed' ? '未受取の報酬はありません' : 'メールはまだありません';
+    list.innerHTML = '<div class="mailEmpty"><span class="mailEmptyIcon">✉</span><b>' + emptyText + '</b><span>運営からメールが届くと、ここに表示されます。</span></div>';
+  } else {
+    list.innerHTML = items.map(item => {
+      const hasReward = item.rewards && item.rewards.length > 0;
+      const expired = item.expiresAt && item.expiresAt <= Date.now();
+      const status = hasReward ? (item.claimedAt ? '受取済み' : expired ? '期限切れ' : '報酬あり') : (item.readAt ? '確認済み' : '新着');
+      return '<button type="button" class="mailItem ' + (item.readAt ? '' : 'unread') + '" data-mail-open="' + mailEscape(item.id) + '">' +
+        '<span class="mailItemIcon">' + (hasReward ? '🎁' : '✉') + '</span>' +
+        '<span class="mailItemMain"><span class="mailItemTop"><b>' + mailEscape(item.title) + '</b><span class="mailItemStatus ' + (item.claimedAt ? 'done' : hasReward && !expired ? 'reward' : '') + '">' + status + '</span></span>' +
+        '<span class="mailItemType">' + mailEscape(MAIL_TYPE_LABELS[item.type] || '運営メール') + '</span>' +
+        '<span class="mailItemPreview">' + mailEscape(item.body).replace(/\n/g, ' ').slice(0, 82) + '</span>' +
+        '<span class="mailItemDate">' + mailDate(item.createdAt) + '</span></span><span class="mailItemArrow">›</span></button>';
+    }).join('');
+  }
+  $('mailMoreBtn').style.display = mailboxHasMore ? '' : 'none';
+  detail.style.display = mailboxSelectedId ? '' : 'none';
+}
+function setMailboxFilter(filter) {
+  mailboxFilter = ['unread','unclaimed'].includes(filter) ? filter : 'all';
+  $('mailDetail').style.display = 'none';
+  mailboxSelectedId = null;
+  renderMailbox();
+}
+async function loadMailbox(reset) {
+  if (reset !== false) {
+    mailboxOffset = 0; mailboxHasMore = false; mailboxItems = []; mailboxSelectedId = null;
+    $('mailList').innerHTML = '<div class="mailEmpty">読み込み中…</div>';
+    $('mailUnavailable').style.display = 'none';
+    $('mailDetail').style.display = 'none';
+  }
+  try {
+    const r = await fetch('/api/mailbox?limit=20&offset=' + mailboxOffset);
+    if (r.status === 401 || r.status === 503) {
+      $('mailUnavailable').style.display = '';
+      $('mailList').innerHTML = '';
+      $('mailStatus').textContent = r.status === 503 ? 'アカウント機能が一時停止中です。' : 'ログイン後にメールボックスを利用できます。';
+      setMailBadge(0);
+      return;
+    }
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'メールを読み込めませんでした');
+    mailboxItems = reset === false ? mailboxItems.concat(d.items || []) : (d.items || []);
+    mailboxHasMore = !!d.hasMore;
+    $('mailStatus').textContent = '未読 ' + Number(d.unreadCount || 0) + '件 ／ 未受取 ' + Number(d.unclaimedCount || 0) + '件';
+    setMailBadge(d.unreadCount || 0);
+    $('mailUnavailable').style.display = 'none';
+    renderMailbox();
+  } catch (e) {
+    $('mailStatus').textContent = e.message || 'メールを読み込めませんでした';
+  }
+}
+async function loadMoreMailbox() {
+  if (!mailboxHasMore) return;
+  mailboxOffset += 20;
+  await loadMailbox(false);
+}
+function openMailboxMail(id) {
+  const item = mailboxItems.find(x => x.id === id);
+  if (!item) return;
+  mailboxSelectedId = id;
+  if (!item.readAt) {
+    api('/api/mailbox/read', { id }).then(() => {
+      item.readAt = Date.now();
+      $('mailStatus').textContent = '未読メールを確認しました';
+      refreshMailboxBadge();
+      renderMailbox();
+    }).catch(() => {});
+  }
+  $('mailDetailType').textContent = MAIL_TYPE_LABELS[item.type] || '運営メール';
+  $('mailDetailTitle').textContent = item.title;
+  $('mailDetailDate').textContent = mailDate(item.createdAt);
+  $('mailDetailBody').innerHTML = mailEscape(item.body).replace(/\n/g, '<br>');
+  const rewardArea = $('mailRewardArea');
+  if (item.rewards && item.rewards.length) {
+    rewardArea.innerHTML = '<div class="mailRewardHead">ATTACHED REWARDS <span>報酬</span></div>' + item.rewards.map(r =>
+      '<div class="mailRewardRow"><span class="mailRewardIcon">' + (r.type === 'gacha_ticket' ? '🎟' : r.type === 'title' ? '✦' : '✧') + '</span><b>' + mailEscape(mailRewardName(r)) + '</b></div>'
+    ).join('');
+  } else rewardArea.innerHTML = '<div class="mailNoReward">このメールに添付報酬はありません。</div>';
+  $('mailDetailMsg').textContent = '';
+  const claimBtn = $('mailClaimBtn');
+  const expired = item.expiresAt && item.expiresAt <= Date.now();
+  claimBtn.style.display = item.rewards && item.rewards.length && !item.claimedAt && !expired ? '' : 'none';
+  claimBtn.disabled = false;
+  if (item.claimedAt) $('mailDetailMsg').textContent = 'このメールの報酬は受取済みです。';
+  else if (expired) $('mailDetailMsg').textContent = 'このメールの受取期限は過ぎています。';
+  else if (item.expiresAt) $('mailDetailMsg').textContent = '受取期限：' + mailDate(item.expiresAt);
+  $('mailDetail').style.display = '';
+  $('mailDetail').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function closeMailboxDetail() {
+  mailboxSelectedId = null;
+  $('mailDetail').style.display = 'none';
+  renderMailbox();
+}
+async function claimMailboxSelected() {
+  if (!mailboxSelectedId) return;
+  const selectedId = mailboxSelectedId;
+  const btn = $('mailClaimBtn');
+  btn.disabled = true;
+  $('mailDetailMsg').textContent = '報酬を受け取っています…';
+  try {
+    const d = await api('/api/mailbox/claim', { id: selectedId });
+    const item = mailboxItems.find(x => x.id === selectedId);
+    if (item) item.claimedAt = Date.now();
+    $('mailDetailMsg').textContent = d.alreadyClaimed ? 'この報酬は既に受け取っています。' : '報酬を受け取りました！ ロッカーやガチャに反映されています。';
+    btn.style.display = 'none';
+    await loadAccount();
+    await loadMailbox(true);
+    mailboxSelectedId = selectedId;
+    openMailboxMail(selectedId);
+  } catch (e) {
+    $('mailDetailMsg').textContent = e.message || '受け取りに失敗しました。';
+    btn.disabled = false;
+  }
+}
+$('mailList').addEventListener('click', event => {
+  const btn = event.target.closest('[data-mail-open]');
+  if (btn) openMailboxMail(btn.getAttribute('data-mail-open'));
+});
+
 function perkRowHtml(slot, id, name, state) {
   const right = state === 'equipped' ? '<span class="pstate muted">装備中</span>'
     : state === 'owned' ? `<button class="pstate" data-equip="1" data-slot="${slot}" data-perk="${id || ''}">装備する</button>`
