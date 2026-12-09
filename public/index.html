@@ -4288,7 +4288,58 @@ async function nextHand(){
 }
 </script>
 <script src="/js/vfx/vfx-tester.js"></script>
+
+<style>
+/* ===== GACHA FX v3: SUPERNOVA (full-screen cinematic) ===== */
+.svOverlay{position:fixed;inset:0;z-index:90;background:radial-gradient(ellipse at 50% 46%,#0a1c26 0%,#04090d 58%,#010304 100%);opacity:0;transition:opacity .38s ease;overflow:hidden}
+.svOverlay.svIn{opacity:1}
+.svOverlay.svOut{opacity:0}
+.svCanvas{position:absolute;inset:0;width:100%;height:100%}
+.svBars:before,.svBars:after{content:'';position:absolute;left:0;right:0;height:7dvh;background:#000;z-index:6;transition:transform .5s cubic-bezier(.7,0,.3,1)}
+.svBars:before{top:0;transform:translateY(-100%)}
+.svBars:after{bottom:0;transform:translateY(100%)}
+.svOverlay.svIn .svBars:before,.svOverlay.svIn .svBars:after{transform:translateY(0)}
+.svCore{position:absolute;left:50%;top:46%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;z-index:4;background:radial-gradient(circle at 42% 38%,#ffffff 0%,var(--sv-c1) 34%,var(--sv-c2) 68%,rgba(0,0,0,.25) 100%);box-shadow:0 0 34px var(--sv-c1),0 0 90px var(--sv-c2),0 0 170px var(--sv-c2),inset 0 0 26px rgba(255,255,255,.85);--sv-c1:#e8fbff;--sv-c2:#8fd8e8;transform:scale(.25);opacity:0}
+.svOverlay.svIn .svCore{opacity:1;transition:transform .8s cubic-bezier(.2,.8,.3,1)}
+.svCore[data-grade="N"]{--sv-c1:#e8fbff;--sv-c2:#7fc6d8}
+.svCore[data-grade="R"]{--sv-c1:#baf7ff;--sv-c2:#2fb9e8}
+.svCore[data-grade="SR"]{--sv-c1:#ffe9a8;--sv-c2:#b78bff}
+.svCore[data-grade="SSR"]{--sv-c1:#ffffff;--sv-c2:#ff5da2;animation:svHue 1.1s linear infinite}
+@keyframes svHue{0%{filter:hue-rotate(0deg)}100%{filter:hue-rotate(360deg)}}
+.svCore.svCharging{animation:svPulse .5s ease-in-out infinite alternate}
+.svCore[data-grade="SSR"].svCharging{animation:svHue 1.1s linear infinite,svPulse .34s ease-in-out infinite alternate}
+@keyframes svPulse{from{transform:scale(1)}to{transform:scale(1.13)}}
+.svRing{position:absolute;left:50%;top:46%;border-radius:50%;z-index:3;pointer-events:none}
+.svRing.r1{width:190px;height:190px;margin:-95px 0 0 -95px;border:2px solid var(--sv-rc,rgba(160,230,245,.55));animation:svSpin 7s linear infinite}
+.svRing.r2{width:264px;height:264px;margin:-132px 0 0 -132px;border:2px dashed var(--sv-rc,rgba(160,230,245,.35));animation:svSpinR 11s linear infinite}
+@keyframes svSpin{to{transform:rotate(360deg)}}
+@keyframes svSpinR{to{transform:rotate(-360deg)}}
+.svTier{position:absolute;left:0;right:0;top:15dvh;z-index:7;text-align:center;font-weight:900;letter-spacing:.34em;font-size:15px;color:#dff8ff;text-shadow:0 0 14px rgba(120,220,250,.8);opacity:0}
+.svTier.svSlam{animation:svSlam .45s cubic-bezier(.2,1.4,.4,1) both}
+.svTier[data-grade="R"]{color:#aeeeff}
+.svTier[data-grade="SR"]{color:#ffe9a8;font-size:19px}
+.svTier[data-grade="SSR"]{color:#fff;font-size:26px;background:linear-gradient(90deg,#ff5d5d,#ffb84d,#fff95d,#6dff8a,#5dc8ff,#b45dff,#ff5d5d);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 0 16px rgba(255,255,255,.55))}
+@keyframes svSlam{0%{opacity:0;transform:scale(2.6)}60%{opacity:1;transform:scale(.94)}100%{opacity:1;transform:scale(1)}}
+.svShock{position:absolute;left:50%;top:46%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:3px solid var(--sv-sc,#dff8ff);z-index:5;pointer-events:none;animation:svShockA .8s cubic-bezier(.1,.7,.3,1) both}
+@keyframes svShockA{0%{transform:scale(1);opacity:.95}100%{transform:scale(19);opacity:0}}
+.svFlashFx{position:absolute;inset:0;background:#fff;z-index:8;pointer-events:none;animation:svFlashA .5s ease-out both}
+@keyframes svFlashA{from{opacity:.95}to{opacity:0}}
+.svAurora{position:absolute;inset:-22%;z-index:1;background:conic-gradient(from 0deg at 50% 46%,rgba(255,93,93,.34),rgba(255,184,77,.34),rgba(255,249,93,.3),rgba(109,255,138,.3),rgba(93,200,255,.34),rgba(180,93,255,.34),rgba(255,93,93,.34));filter:blur(34px) saturate(1.5);opacity:0;animation:svSpin 9s linear infinite}
+.svAurora.svOn{opacity:.85;transition:opacity .5s ease}
+.svRays{position:absolute;left:50%;top:46%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;z-index:2;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.10) 0 7deg,transparent 7deg 22deg);border-radius:50%;opacity:0;animation:svSpin 26s linear infinite}
+.svRays.svOn{opacity:1;transition:opacity .4s ease}
+.svGlitch{animation:svGlitchA .09s steps(2) 6}
+@keyframes svGlitchA{0%{transform:translate(0)}25%{transform:translate(-7px,3px) skewX(3deg)}50%{transform:translate(6px,-4px)}75%{transform:translate(-4px,-2px) skewX(-4deg)}100%{transform:translate(0)}}
+.svBlack{position:absolute;inset:0;background:#000;z-index:9;opacity:0;pointer-events:none;transition:opacity .12s ease}
+.svBlack.svOn{opacity:1}
+.svShake{animation:svShakeA .5s linear}
+@keyframes svShakeA{0%,100%{transform:translate(0)}15%{transform:translate(-11px,6px)}30%{transform:translate(10px,-7px)}45%{transform:translate(-8px,-5px)}60%{transform:translate(7px,6px)}75%{transform:translate(-5px,3px)}90%{transform:translate(4px,-2px)}}
+.svSkip{position:absolute;top:calc(7dvh + 14px);right:16px;z-index:12;background:rgba(6,24,32,.72);color:#c9f4ff;border:1px solid rgba(140,225,250,.55);border-radius:999px;padding:8px 18px;font-weight:800;letter-spacing:.14em;font-size:12px}
+.svSkip:active{transform:scale(.94)}
+@media (prefers-reduced-motion: reduce){.svCore,.svRing,.svAurora,.svRays{animation:none!important}}
+</style>
 <script>
+
 
 /* ===== NEXUS GACHA REBUILD: RELIC GATE MOTION ===== */
 function gxStageHtml() {
@@ -4357,68 +4408,190 @@ function gxConfetti(stage, n) {
     setTimeout(() => particle.remove(), 1400);
   }
 }
-async function runGachaFx(stage, grade, fakeout) {
-  if (!stage) return;
+/* ==== GACHA FX v3: SUPERNOVA — full-screen cinematic engine.
+   Replaces the RELIC GATE sequence. Grade colors, hooks (onChargeStart /
+   onRankUp / onFakeoutGlitch / onSsrBreak), the gxSeq skip flag and the
+   SSR skip-piercing rule are preserved. ==== */
+const SV_CFG = { convergeMs: 850, rankStepMs: 500, rankStepSsrMs: 680, fakeoutBlackMs: 520, holdMs: 480, holdSsrMs: 780, fadeMs: 360 };
+const SV_COLORS = {
+  N:   ['#e8fbff', '#a8dcea', '#6fb7cc'],
+  R:   ['#baf7ff', '#55d6f5', '#1e9fd8'],
+  SR:  ['#fff3c4', '#ffd94d', '#b78bff'],
+  SSR: ['#ffffff', '#ffd94d', '#ff5da2', '#5dc8ff', '#6dff8a', '#b45dff']
+};
+function svRunFx(grade, fakeout) {
   const finalGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
   const gi = RARITY_ORDER.indexOf(finalGrade);
+  return new Promise(resolve => {
+    let done = false, raf = 0, parts = [], burstCount = 0;
+    const ov = document.createElement('div');
+    ov.className = 'svOverlay';
+    ov.innerHTML = '<canvas class="svCanvas"></canvas><span class="svAurora"></span><span class="svRays"></span>' +
+      '<span class="svRing r1"></span><span class="svRing r2"></span><span class="svCore" data-grade="N"></span>' +
+      '<div class="svTier" data-grade="N"></div><span class="svBars"></span><span class="svBlack"></span>' +
+      '<button class="svSkip" type="button">SKIP ▸</button>';
+    document.body.appendChild(ov);
+    const core = ov.querySelector('.svCore'), tier = ov.querySelector('.svTier'),
+          black = ov.querySelector('.svBlack'), aurora = ov.querySelector('.svAurora'),
+          rays = ov.querySelector('.svRays'), canvas = ov.querySelector('.svCanvas');
+    const ctx = canvas.getContext && canvas.getContext('2d');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    let W = 0, H = 0, CX = 0, CY = 0;
+    function sizeCanvas() {
+      W = window.innerWidth; H = window.innerHeight; CX = W / 2; CY = H * 0.46;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    sizeCanvas();
+    const skipped = () => !!(gxSeq && gxSeq.skip);
+    ov.querySelector('.svSkip').onclick = () => { if (gxSeq) gxSeq.skip = true; };
+    requestAnimationFrame(() => ov.classList.add('svIn'));
+    // ---- particle engine (canvas) ----
+    let mode = 'converge';
+    function spawnConverge(n) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, r = 180 + Math.random() * Math.max(W, H) * 0.55;
+        parts.push({ k: 'c', x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r, a, r, sp: 2.2 + Math.random() * 2.6, s: 1 + Math.random() * 2.2, hue: 190 + Math.random() * 40 });
+      }
+    }
+    function spawnBurst(g) {
+      const colors = SV_COLORS[g];
+      const n = g === 'SSR' ? 300 : g === 'SR' ? 210 : g === 'R' ? 130 : 70;
+      burstCount = n;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.pow(Math.random(), 1.6) * 11;
+        parts.push({ k: 'b', x: CX, y: CY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.2, s: 1 + Math.random() * 3.4, life: 1, decay: 0.006 + Math.random() * 0.012, c: colors[i % colors.length] });
+      }
+      if (g === 'SR' || g === 'SSR') {
+        for (let side = 0; side < 2; side++) for (let i = 0; i < 45; i++) {
+          parts.push({ k: 'f', x: side ? W - 8 : 8, y: H + 6, vx: (side ? -1 : 1) * (1 + Math.random() * 4.5), vy: -(9 + Math.random() * 6.5), s: 3 + Math.random() * 4, life: 1, decay: 0.004 + Math.random() * 0.006, rot: Math.random() * 6.3, vr: (Math.random() - .5) * .3, c: SV_COLORS.SSR[i % SV_COLORS.SSR.length] });
+        }
+      }
+      if (g === 'SSR') for (let i = 0; i < 70; i++) parts.push({ k: 'r', x: Math.random() * W, y: -10 - Math.random() * H * 0.4, vx: (Math.random() - .5) * .6, vy: 1 + Math.random() * 2.2, s: 1 + Math.random() * 2.4, life: 1, decay: 0.002, c: SV_COLORS.SSR[i % SV_COLORS.SSR.length] });
+    }
+    function frame() {
+      if (done) return;
+      if (ctx) {
+        ctx.clearRect(0, 0, W, H);
+        const next = [];
+        for (const pt of parts) {
+          if (pt.k === 'c') {
+            pt.r -= pt.sp * 3.1; pt.a += 0.045;
+            pt.x = CX + Math.cos(pt.a) * pt.r; pt.y = CY + Math.sin(pt.a) * pt.r;
+            if (pt.r < 14) continue;
+            ctx.globalAlpha = Math.min(1, (pt.r - 14) / 90 + 0.25);
+            ctx.fillStyle = 'hsl(' + pt.hue + ',95%,72%)';
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.s, 0, 6.3); ctx.fill();
+          } else if (pt.k === 'b') {
+            pt.x += pt.vx; pt.y += pt.vy; pt.vx *= 0.985; pt.vy = pt.vy * 0.985 + 0.045; pt.life -= pt.decay;
+            if (pt.life <= 0) continue;
+            ctx.globalAlpha = Math.max(0, pt.life);
+            ctx.fillStyle = pt.c;
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.s * pt.life + 0.4, 0, 6.3); ctx.fill();
+          } else if (pt.k === 'f') {
+            pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.16; pt.vx *= 0.99; pt.rot += pt.vr; pt.life -= pt.decay;
+            if (pt.life <= 0 || pt.y > H + 20) continue;
+            ctx.globalAlpha = Math.max(0, pt.life);
+            ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(pt.rot);
+            ctx.fillStyle = pt.c; ctx.fillRect(-pt.s / 2, -pt.s / 4, pt.s, pt.s / 2); ctx.restore();
+          } else {
+            pt.x += pt.vx; pt.y += pt.vy; pt.life -= pt.decay;
+            if (pt.life <= 0 || pt.y > H + 12) continue;
+            ctx.globalAlpha = Math.max(0, pt.life) * 0.9;
+            ctx.fillStyle = pt.c;
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.s, 0, 6.3); ctx.fill();
+          }
+          next.push(pt);
+        }
+        parts = next;
+        ctx.globalAlpha = 1;
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function fxFlash(strong) {
+      const f = document.createElement('span'); f.className = 'svFlashFx';
+      if (!strong) f.style.animationDuration = '.32s';
+      ov.appendChild(f); setTimeout(() => f.remove(), 560);
+    }
+    function fxShock(color, delay) {
+      const sh = document.createElement('span'); sh.className = 'svShock';
+      sh.style.setProperty('--sv-sc', color); sh.style.animationDelay = (delay || 0) + 'ms';
+      ov.appendChild(sh); setTimeout(() => sh.remove(), 900 + (delay || 0));
+    }
+    function setTier(g, slam) {
+      core.dataset.grade = g;
+      ov.style.setProperty('--sv-rc', SV_COLORS[g][1] + '88');
+      tier.dataset.grade = g;
+      tier.textContent = { N: 'NORMAL', R: 'RARE', SR: 'SUPER RARE', SSR: 'ULTRA RARE' }[g] || g;
+      if (slam) { tier.classList.remove('svSlam'); void tier.offsetWidth; tier.classList.add('svSlam'); }
+    }
+    function cleanup() {
+      if (done) return; done = true;
+      cancelAnimationFrame(raf);
+      ov.classList.add('svOut');
+      setTimeout(() => ov.remove(), 420);
+      resolve({ grade: finalGrade, burstParticles: burstCount });
+    }
+    (async () => {
+      try {
+        onChargeStart();
+        spawnConverge(90);
+        frame();
+        core.style.transform = 'scale(1)';
+        await gxWait(SV_CFG.convergeMs);
+        mode = 'charge';
+        core.classList.add('svCharging');
+        const stopAt = fakeout ? Math.max(1, gi - 1) : gi;
+        for (let st = 1; st <= stopAt; st++) {
+          if (skipped()) break;
+          const g = RARITY_ORDER[st];
+          setTier(g, true);
+          onRankUp(g);
+          fxShock(SV_COLORS[g][1], 0);
+          await gxWait(g === 'SSR' ? SV_CFG.rankStepSsrMs : SV_CFG.rankStepMs);
+        }
+        if (finalGrade === 'SSR' && fakeout && !skipped()) {
+          ov.classList.add('svGlitch');
+          tier.textContent = 'SIGNAL LOST';
+          onFakeoutGlitch();
+          await new Promise(r => setTimeout(r, 240));
+          black.classList.add('svOn');
+          await new Promise(r => setTimeout(r, SV_CFG.fakeoutBlackMs));
+          black.classList.remove('svOn');
+          ov.classList.remove('svGlitch');
+          setTier('SSR', true);
+          onSsrBreak();
+        } else {
+          setTier(finalGrade, finalGrade === 'SSR');
+          if (finalGrade === 'SSR') onSsrBreak();
+        }
+        // SUPERNOVA burst.
+        mode = 'burst';
+        core.style.display = 'none';
+        spawnBurst(finalGrade);
+        fxFlash(true);
+        fxShock(SV_COLORS[finalGrade][1], 0);
+        fxShock('#ffffff', 110);
+        if (finalGrade === 'SR' || finalGrade === 'SSR') fxShock(SV_COLORS[finalGrade][2], 220);
+        if (finalGrade === 'SSR') { aurora.classList.add('svOn'); rays.classList.add('svOn'); }
+        ov.classList.add('svShake');
+        if (navigator.vibrate) { try { navigator.vibrate(finalGrade === 'SSR' ? [40, 30, 90] : finalGrade === 'SR' ? [30, 20, 60] : [20, 15, 35]); } catch (_) {} }
+        playSfx('thump');
+        if (finalGrade === 'SR' || finalGrade === 'SSR') playSfx('ron');
+        await gxWait(skipped() ? 340 : (finalGrade === 'SSR' ? SV_CFG.holdSsrMs : SV_CFG.holdMs));
+      } catch (_) { /* FX must never break the pull flow */ }
+      cleanup();
+    })();
+  });
+}
+async function runGachaFx(stage, grade, fakeout) {
+  const finalGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduceMotion) {
-    gxSetGrade(stage, finalGrade);
-    gxBurstCapsule(stage, null, finalGrade);
+    if (stage) { gxSetGrade(stage, finalGrade); gxBurstCapsule(stage, null, finalGrade); }
     return;
   }
-  onChargeStart();
-  stage.classList.add('nxGateCharge');
-  await gxWait(1250);
-  const stopAt = fakeout ? Math.max(1, gi - 1) : gi;
-  for (let s = 1; s <= stopAt; s++) {
-    if (gxSeq && gxSeq.skip) break;
-    const next = RARITY_ORDER[s];
-    gxSetGrade(stage, next);
-    onRankUp(next);
-    gxFlash(stage, next);
-    await gxWait(next === 'SSR' ? 820 : next === 'SR' ? 680 : 560);
-  }
-  if (finalGrade === 'SSR' && fakeout && !(gxSeq && gxSeq.skip)) {
-    const label = stage.querySelector('.nxGateLabel');
-    if (label) label.textContent = 'NEXUS GATE // SIGNAL LOST';
-    stage.classList.add('nxGateGlitch');
-    gxFlash(stage, 'SSR');
-    onFakeoutGlitch();
-    await gxWait(520);
-    stage.classList.remove('nxGateGlitch');
-    gxSetGrade(stage, 'SSR');
-    onSsrBreak();
-    gxFlash(stage, 'SSR');
-    await gxWait(420);
-  } else if (finalGrade === 'SSR') {
-    gxSetGrade(stage, 'SSR');
-    onSsrBreak();
-    await gxWait(320);
-  }
-
-  // First-person portal entry: pull back, accelerate, then fly through the gate.
-  gxSetGrade(stage, finalGrade);
-  stage.classList.remove('nxGateCharge');
-  stage.classList.add('nxGateLaunch');
-  const resultSurface = stage.parentElement;
-  if (resultSurface) resultSurface.classList.add('nxCameraShake');
-  playSfx('whoosh');
-  await gxWait(220);
-  stage.classList.add('nxGateDive');
-  gxFlash(stage, finalGrade);
-  if (navigator.vibrate) {
-    try { navigator.vibrate(finalGrade === 'SSR' ? [35, 25, 80] : [25, 18, 45]); } catch (_) {}
-  }
-  await gxWait(finalGrade === 'SSR' ? 980 : 820);
-
-  // Portal impact and transition into the reward reveal.
-  gxBurstCapsule(stage, null, finalGrade);
-  if (resultSurface) {
-    resultSurface.classList.remove('nxCameraShake');
-    setTimeout(() => resultSurface.classList.remove('nxCameraShake'), 800);
-  }
-  await gxWait(300);
+  await svRunFx(finalGrade, fakeout);
 }
 function gxFrameHtml(grade, inner) {
   const safeGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
