@@ -991,6 +991,24 @@
     .gxChanceTrack span { transition:none; }
   }
 
+
+  /* Capsule stage alignment: keep the capsule visually centered and clear of action buttons. */
+  #gachaResult { min-height:136px; padding-top:8px; padding-bottom:14px; overflow:visible; }
+  #gachaResultName { width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .gxStage { display:block; width:156px; height:112px; margin:0 auto; transform:translateY(-5px); }
+  .gxCapsule { top:10px; }
+  .gxAura { top:43px; }
+  .gxStageFloor { top:79px; }
+  .gxStageTag { top:-1px; }
+  #gachaPullBtn { margin-top:4px; }
+  @media (max-width:420px) {
+    #gachaResult { min-height:128px; padding-top:6px; padding-bottom:12px; }
+    .gxStage { height:106px; transform:translateY(-4px); }
+    .gxCapsule { top:8px; }
+    .gxAura { top:40px; }
+    .gxStageFloor { top:74px; }
+  }
+
 </style>
 </head>
 <body>
