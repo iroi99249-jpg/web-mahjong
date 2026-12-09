@@ -1266,6 +1266,42 @@ function redeemRecordFail(keys) {
   for (const k of keys) { const e = redeemFailEntry(k, t, true); if (e) e.count += 1; }
 }
 
+// --- Login attempt guard (formal account login) ----------------------
+// Same shape as the redeem guard: FAILED attempts are counted per
+// client key (same IP determination as the issuance guard) and per
+// username, in memory only. Only failures count; a successful login
+// clears the username bucket. State resets on restart.
+const LOGIN_FAIL_LIMIT = 10;
+const LOGIN_FAIL_WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_FAIL_MAX_KEYS = 1000;
+const loginFails = new Map(); // key -> { count, windowStart }
+
+function loginFailEntry(key, t, create) {
+  let e = loginFails.get(key);
+  if (e && t - e.windowStart >= LOGIN_FAIL_WINDOW_MS) { loginFails.delete(key); e = null; }
+  if (!e && create) {
+    if (loginFails.size >= LOGIN_FAIL_MAX_KEYS) {
+      let oldestKey; let oldestStart = Infinity;
+      for (const [k, v] of loginFails) if (v.windowStart < oldestStart) { oldestStart = v.windowStart; oldestKey = k; }
+      if (oldestKey !== undefined) loginFails.delete(oldestKey);
+    }
+    e = { count: 0, windowStart: t };
+    loginFails.set(key, e);
+  }
+  return e || null;
+}
+function loginThrottled(keys) {
+  const t = Date.now();
+  return keys.some(k => { const e = loginFailEntry(k, t, false); return !!e && e.count >= LOGIN_FAIL_LIMIT; });
+}
+function loginRecordFail(keys) {
+  const t = Date.now();
+  for (const k of keys) { const e = loginFailEntry(k, t, true); if (e) e.count += 1; }
+}
+function loginClearFails(usernameKey) {
+  loginFails.delete(usernameKey);
+}
+
 // Ensure the caller has an account: reuse a valid session, otherwise
 // issue a guest account and hand back the Set-Cookie value. Returns
 // { account, setCookie, nameDefaulted }; account is null whenever the
@@ -1476,6 +1512,61 @@ const server = http.createServer(async (req, res) => {
       // Reflect the new name in rooms this account is currently in.
       for (const room of rooms.values()) for (const m of room.members) if (m.accountId === auth.account.id) m.name = u.name;
       return sendJSON(res, 200, { ok: true, name: u.name });
+    }
+    if (url.pathname === '/api/account/register' && req.method === 'POST') {
+      // Formal registration: the caller upgrades their OWN guest
+      // account in place by setting a username + password. All data
+      // keyed by the account id (perks, titles, friends, stats,
+      // gacha) carries over untouched.
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const b = await readBody(req);
+      if (typeof b.passwordConfirm === 'string' && b.password !== b.passwordConfirm) {
+        return sendJSON(res, 400, { error: 'パスワードが一致しません', code: 'password-mismatch' });
+      }
+      const r = await accountDb.registerCredentials(auth.account.id, b.username, b.password);
+      if (!r.ok) {
+        if (r.reason === 'invalid-username') return sendJSON(res, 400, { error: 'ユーザー名が不正です', code: 'invalid-username', detail: r.detail });
+        if (r.reason === 'invalid-password') return sendJSON(res, 400, { error: 'パスワードが不正です', code: 'invalid-password', detail: r.detail });
+        if (r.reason === 'username-taken') return sendJSON(res, 409, { error: 'そのユーザー名は既に使われています', code: 'username-taken' });
+        if (r.reason === 'already-registered') return sendJSON(res, 409, { error: '既に正式アカウントです', code: 'already-registered' });
+        if (r.reason === 'not-found') return sendJSON(res, 404, { error: 'アカウントが見つかりません', code: 'not-found' });
+        return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      }
+      return sendJSON(res, 200, { ok: true, username: r.username, is_guest: false });
+    }
+    if (url.pathname === '/api/account/login' && req.method === 'POST') {
+      // Username + password login from another device / browser.
+      // Issues a NEW session cookie; guest issuance is not involved.
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const b = await readBody(req);
+      const usernameKey = 'u:' + (typeof b.username === 'string' ? b.username.trim().toLowerCase() : '');
+      const keys = [clientIpKey(req), usernameKey];
+      if (loginThrottled(keys)) return sendJSON(res, 429, { error: 'ログイン試行が多すぎます。しばらく待ってからお試しください', code: 'too-many-attempts' });
+      const r = await accountDb.loginWithCredentials(b.username, b.password);
+      if (!r.ok) {
+        if (r.reason === 'invalid-credentials') {
+          loginRecordFail(keys);
+          return sendJSON(res, 401, { error: 'ユーザー名またはパスワードが違います', code: 'invalid-credentials' });
+        }
+        return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      }
+      loginClearFails(usernameKey);
+      return sendJSON(res, 200, {
+        ok: true, player_code: r.account.playerCode, name: r.account.name, is_guest: r.account.isGuest, username: r.account.username,
+      }, { 'Set-Cookie': sessionCookieHeader(r.token) });
+    }
+    if (url.pathname === '/api/account/logout' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (token) await accountDb.logoutSession(token);
+      return sendJSON(res, 200, { ok: true }, { 'Set-Cookie': SESSION_COOKIE + '=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0' });
     }
     if (url.pathname === '/api/account/redeem' && req.method === 'POST') {
       // Cookie-authenticated mutation: strict Origin check first.

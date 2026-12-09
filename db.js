@@ -857,6 +857,181 @@ function createDb(options) {
   }
 
   /*
+   * --- Formal account credentials (registration / login) --------------
+   * The accounts table has always carried username (UNIQUE) and
+   * password_hash columns; this is the first flow that sets them.
+   * Registration upgrades the CALLER'S OWN guest row in place: the
+   * account id never changes, so perks, titles, friends, stats and
+   * gacha state — all keyed by account id — carry over untouched.
+   *
+   * Username rules: trimmed, 4-24 characters, ASCII letters / digits /
+   * underscore only, and none of the display-name NG words (staff
+   * impersonation). Uniqueness is CASE-INSENSITIVE: SQLite's UNIQUE on
+   * the column is case-sensitive, so the duplicate check is done here
+   * with LOWER() and the stored value keeps the case the user chose.
+   *
+   * Password rules: 8-72 characters, no control characters. Stored as
+   * a salted scrypt hash in the self-describing format
+   *   scrypt$N$r$p$<salt base64>$<hash base64>
+   * (N=16384, r=8, p=1, 32-byte key, 16-byte random salt). Plaintext
+   * passwords are never stored and never logged.
+   */
+  const USERNAME_MIN = 4;
+  const USERNAME_MAX = 24;
+  const PASSWORD_MIN = 8;
+  const PASSWORD_MAX = 72;
+  const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
+  const SCRYPT_KEYLEN = 32;
+
+  function validateUsername(raw) {
+    if (typeof raw !== 'string') return { ok: false, code: 'not-a-string' };
+    const username = raw.trim();
+    const len = [...username].length;
+    if (len < USERNAME_MIN) return { ok: false, code: 'too-short' };
+    if (len > USERNAME_MAX) return { ok: false, code: 'too-long' };
+    if (!/^[A-Za-z0-9_]+$/.test(username)) return { ok: false, code: 'bad-chars' };
+    const lower = username.toLowerCase();
+    if (NG_NAME_WORDS.some(w => lower.includes(w))) return { ok: false, code: 'ng-word' };
+    return { ok: true, username };
+  }
+
+  function validatePassword(raw) {
+    if (typeof raw !== 'string') return { ok: false, code: 'not-a-string' };
+    for (const ch of raw) { const cp = ch.codePointAt(0); if (cp < 0x20 || cp === 0x7F) return { ok: false, code: 'control-chars' }; }
+    const len = [...raw].length;
+    if (len < PASSWORD_MIN) return { ok: false, code: 'too-short' };
+    if (len > PASSWORD_MAX) return { ok: false, code: 'too-long' };
+    return { ok: true };
+  }
+
+  function scryptAsync(password, salt, keylen, params) {
+    return new Promise((resolve, reject) => {
+      crypto.scrypt(password, salt, keylen, params, (err, key) => (err ? reject(err) : resolve(key)));
+    });
+  }
+
+  async function hashPassword(password) {
+    const salt = crypto.randomBytes(16);
+    const key = await scryptAsync(password, salt, SCRYPT_KEYLEN, SCRYPT_PARAMS);
+    return ['scrypt', SCRYPT_PARAMS.N, SCRYPT_PARAMS.r, SCRYPT_PARAMS.p, salt.toString('base64'), key.toString('base64')].join('$');
+  }
+
+  async function verifyPassword(password, stored) {
+    if (typeof stored !== 'string') return false;
+    const parts = stored.split('$');
+    if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
+    const params = { N: Number(parts[1]), r: Number(parts[2]), p: Number(parts[3]) };
+    if (!Number.isInteger(params.N) || !Number.isInteger(params.r) || !Number.isInteger(params.p)) return false;
+    const salt = Buffer.from(parts[4], 'base64');
+    const expected = Buffer.from(parts[5], 'base64');
+    if (!salt.length || !expected.length) return false;
+    let key;
+    try {
+      key = await scryptAsync(password, salt, expected.length, params);
+    } catch (e) {
+      return false;
+    }
+    return key.length === expected.length && crypto.timingSafeEqual(key, expected);
+  }
+
+  /*
+   * Set username + password on the caller's own account (guest ->
+   * formal, in place). Returns { ok:true, username } or
+   * { ok:false, reason } with reason 'invalid-username' |
+   * 'invalid-password' (detail = validation code) | 'not-found' |
+   * 'already-registered' | 'username-taken' | 'disabled' |
+   * 'unavailable'. The UPDATE is conditional on username still being
+   * NULL, so a second registration can never overwrite credentials.
+   */
+  async function registerCredentials(accountId, rawUsername, rawPassword) {
+    const vu = validateUsername(rawUsername);
+    if (!vu.ok) return { ok: false, reason: 'invalid-username', detail: vu.code };
+    const vp = validatePassword(rawPassword);
+    if (!vp.ok) return { ok: false, reason: 'invalid-password', detail: vp.code };
+    if (!config.enabled) return { ok: false, reason: 'disabled' };
+    try {
+      const cur = await exec('SELECT username FROM accounts WHERE id = ?', [accountId]);
+      if (!cur.rows.length) return { ok: false, reason: 'not-found' };
+      if (cur.rows[0][0]) return { ok: false, reason: 'already-registered' };
+      const dup = await exec('SELECT COUNT(*) FROM accounts WHERE LOWER(username) = LOWER(?)', [vu.username]);
+      if (dup.rows[0] && dup.rows[0][0] > 0) return { ok: false, reason: 'username-taken' };
+      const passwordHash = await hashPassword(rawPassword);
+      let r;
+      try {
+        r = await exec('UPDATE accounts SET username = ?, password_hash = ?, is_guest = 0 WHERE id = ? AND username IS NULL', [vu.username, passwordHash, accountId]);
+      } catch (e) {
+        // The column UNIQUE fired despite the pre-check (a concurrent
+        // registration won the race): report it as a duplicate.
+        if (e && isPermanentSqlError(e.message || '')) return { ok: false, reason: 'username-taken' };
+        throw e;
+      }
+      if (r.affected !== 1) return { ok: false, reason: 'already-registered' };
+      const check = await exec('SELECT username, is_guest FROM accounts WHERE id = ?', [accountId]);
+      if (!check.rows.length || check.rows[0][0] !== vu.username || check.rows[0][1] !== 0) return { ok: false, reason: 'unavailable', category: 'verify' };
+      for (const e of sessionCache.values()) if (e.account.id === accountId) { e.account.isGuest = false; e.account.username = vu.username; }
+      return { ok: true, username: vu.username };
+    } catch (e) {
+      return { ok: false, reason: 'unavailable', category: e && e.category ? e.category : 'error' };
+    }
+  }
+
+  /*
+   * Username + password login from another device / browser. On
+   * success a NEW session row is created and its plaintext token is
+   * returned (only so the caller can set it as an HttpOnly cookie);
+   * the account object is resolved through the normal session path,
+   * so /api/account/me and friends behave exactly as for a guest
+   * session. Unknown username, missing credentials and wrong password
+   * are deliberately indistinguishable: { ok:false,
+   * reason:'invalid-credentials' }. A dummy scrypt verification runs
+   * when there is no stored hash, to keep response timing similar.
+   */
+  let dummyHashPromise = null;
+  async function loginWithCredentials(rawUsername, rawPassword) {
+    if (!config.enabled) return { ok: false, reason: 'disabled' };
+    if (typeof rawUsername !== 'string' || typeof rawPassword !== 'string' || !rawUsername || !rawPassword) {
+      return { ok: false, reason: 'invalid-credentials' };
+    }
+    try {
+      const r = await exec('SELECT id, password_hash FROM accounts WHERE LOWER(username) = LOWER(?)', [rawUsername.trim()]);
+      const row = r.rows[0];
+      let stored = row ? row[1] : null;
+      if (!stored) {
+        if (!dummyHashPromise) dummyHashPromise = hashPassword('dummy-password-for-timing');
+        stored = await dummyHashPromise;
+      }
+      const okPw = await verifyPassword(rawPassword, stored);
+      if (!row || !row[1] || !okPw) return { ok: false, reason: 'invalid-credentials' };
+      const token = crypto.randomBytes(32).toString('base64url');
+      const tokenHash = sha256Hex(token);
+      const ts = now();
+      await exec('INSERT INTO sessions (token_hash, account_id, expires_at, created_at) VALUES (?,?,?,?)', [tokenHash, row[0], ts + SESSION_TTL_MS, ts]);
+      const sess = await getAccountBySession(token);
+      if (!sess.ok) return { ok: false, reason: 'unavailable' };
+      return { ok: true, account: sess.account, token };
+    } catch (e) {
+      return { ok: false, reason: 'unavailable', category: e && e.category ? e.category : 'error' };
+    }
+  }
+
+  /*
+   * Delete one session (logout). Same session-row mechanism the admin
+   * forced logout uses, scoped to the caller's own token.
+   */
+  async function logoutSession(token) {
+    if (typeof token !== 'string' || !token || token.length > 200) return { ok: false, reason: 'none' };
+    const tokenHash = sha256Hex(token);
+    cacheInvalidateToken(tokenHash);
+    if (!config.enabled) return { ok: false, reason: 'disabled' };
+    try {
+      await exec('DELETE FROM sessions WHERE token_hash = ?', [tokenHash]);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, reason: 'unavailable' };
+    }
+  }
+
+  /*
    * Owned perk ids for an account (A5). Unknown ids stored in the DB
    * (e.g. a retired perk) are filtered out here so callers only ever
    * see catalog ids.
@@ -1422,8 +1597,9 @@ function createDb(options) {
   // The accounts schema has no suspend/ban flag, so the only
   // account-level sanction available here is revoking the account's
   // sessions (forced logout). Later additions: guest->formal flag
-  // promotion (flag only — this codebase has no credential
-  // registration flow, so no username/password is ever set here), a
+  // promotion (flag only — the admin never sets a player's
+  // credentials; self-service registration lives in
+  // registerCredentials), a
   // DB-side admin flag (accounts.is_admin, OR-ed with the server's
   // ADMIN_PLAYER_CODES env list), perk revocation, and title
   // grant/revoke via account_title_overrides.
@@ -1599,10 +1775,11 @@ function createDb(options) {
   }
 
   /*
-   * Guest -> formal promotion (flag only). This codebase has NO
-   * credential registration flow: nothing anywhere sets username /
-   * password_hash, so "formal" here means exactly the is_guest flag
-   * the client already renders as 正式. The admin never sets
+   * Guest -> formal promotion (flag only). Unlike the player's own
+   * registration (registerCredentials), this never sets username /
+   * password_hash: "formal" here means exactly the is_guest flag the
+   * client already renders as 正式, and has_credentials stays false
+   * so the two paths remain distinguishable. The admin never sets
    * credentials on a player's behalf; the promotion touches only the
    * flag and the session-cache copies of it.
    */
@@ -1771,7 +1948,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -1790,6 +1967,11 @@ module.exports = {
   getAccountBySession: (token) => defaultDb.getAccountBySession(token),
   updateAccountName: (accountId, name) => defaultDb.updateAccountName(accountId, name),
   validatePlayerName: (raw) => validatePlayerName(raw),
+  validateUsername: (raw) => defaultDb.validateUsername(raw),
+  validatePassword: (raw) => defaultDb.validatePassword(raw),
+  registerCredentials: (accountId, username, password) => defaultDb.registerCredentials(accountId, username, password),
+  loginWithCredentials: (username, password) => defaultDb.loginWithCredentials(username, password),
+  logoutSession: (token) => defaultDb.logoutSession(token),
   listPerks: (accountId) => defaultDb.listPerks(accountId),
   redeemCode: (accountId, rawCode) => defaultDb.redeemCode(accountId, rawCode),
   equipPerk: (accountId, slot, perkId) => defaultDb.equipPerk(accountId, slot, perkId),
