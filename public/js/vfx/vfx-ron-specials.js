@@ -71,152 +71,136 @@
   function refreshHandTarget(s) {
     if(s.handEl)s.handTarget=measureHandTarget(s.overlay,s.handEl);
   }
-function drawRonMultiSlash(state, time, fade, ctx, width, height) {
+function drawRonMultiSlash(state,time,fade,ctx,width,height) {
   const hand=state.handTarget||{left:width*.08,right:width*.92,top:height*.5-20,bottom:height*.5+20,w:width*.84,h:40,x:width*.5,y:height*.5,tiles:[]};
   const tiles=hand.tiles||[];
-  const left=hand.left,right=hand.right,top=hand.top,bottom=hand.bottom;
-  const cx=hand.x,cy=hand.y;
+  const {left,right,top,bottom,x:cx,y:cy}=hand;
   const clamp=v=>Math.max(0,Math.min(1,v));
-
-  // Each cut has its own direction and sweeps across the entire hand.
-  // 1: lower-left to upper-right. 2: right to left. 3: bottom to top.
   const specs=[
-    {start:[left-24,bottom+48],end:[right+24,top-48],at:560,duration:92,hit:675,power:.78,trail:430,angle:-.72},
-    {start:[right+42,cy-12],end:[left-42,cy+12],at:755,duration:82,hit:860,power:.94,trail:450,angle:.04},
-    {start:[cx+18,bottom+54],end:[cx-18,top-54],at:950,duration:78,hit:1045,power:1.24,trail:540,angle:1.52}
+    {start:[left-24,bottom+48],end:[right+24,top-48],at:560,duration:92,hit:675,power:.78,trail:390,kind:"diagonal"},
+    {start:[right+42,cy-12],end:[left-42,cy+12],at:755,duration:82,hit:860,power:.94,trail:410,kind:"horizontal"},
+    {start:[cx+18,bottom+54],end:[cx-18,top-54],at:950,duration:78,hit:1045,power:1.24,trail:470,kind:"vertical"}
   ];
 
-  // Fast, distinct blade passes with a bright cutting edge and a short hot trail.
-  for(let n=0;n<specs.length;n++){
-    const spec=specs[n];
+  // Three independent blade passes.
+  for(const spec of specs){
     const q=clamp((time-spec.at)/spec.duration);
     if(q>0){
       const progress=1-Math.pow(1-q,3);
-      const x=spec.start[0]+(spec.end[0]-spec.start[0])*progress;
-      const y=spec.start[1]+(spec.end[1]-spec.start[1])*progress;
+      const px=spec.start[0]+(spec.end[0]-spec.start[0])*progress;
+      const py=spec.start[1]+(spec.end[1]-spec.start[1])*progress;
       const tail=clamp(1-(time-spec.at-spec.duration)/spec.trail);
-      const alpha=fade*tail*spec.power;
       const gradient=ctx.createLinearGradient(spec.start[0],spec.start[1],spec.end[0],spec.end[1]);
-      gradient.addColorStop(0,'rgba(255,174,67,0)');
-      gradient.addColorStop(.18,'rgba(255,192,88,.96)');
-      gradient.addColorStop(.48,'rgba(255,255,248,1)');
-      gradient.addColorStop(.82,'rgba(255,190,79,.96)');
-      gradient.addColorStop(1,'rgba(255,174,67,0)');
-      const widths=[42,19,7.5,2.2];
-      const colors=[gradient,'#ffbd57','#fff0c5','#ffffff'];
+      gradient.addColorStop(0,"rgba(255,174,67,0)");
+      gradient.addColorStop(.18,"rgba(255,192,88,.96)");
+      gradient.addColorStop(.48,"rgba(255,255,248,1)");
+      gradient.addColorStop(.82,"rgba(255,190,79,.96)");
+      gradient.addColorStop(1,"rgba(255,174,67,0)");
+      const widths=[42,19,7.5,2.2],colors=[gradient,"#ffbd57","#fff0c5","#ffffff"];
       for(let k=0;k<widths.length;k++){
-        ctx.save();
-        ctx.globalCompositeOperation='lighter';
-        ctx.globalAlpha=alpha*(k===0?.25:1);
-        ctx.lineWidth=widths[k];
-        ctx.lineCap='round';
-        ctx.strokeStyle=colors[k];
-        ctx.shadowColor='#fff0c8';
-        ctx.shadowBlur=24-4*k;
-        ctx.beginPath();
-        ctx.moveTo(spec.start[0],spec.start[1]);
-        ctx.lineTo(x,y);
-        ctx.stroke();
-        ctx.restore();
+        ctx.save();ctx.globalCompositeOperation="lighter";
+        ctx.globalAlpha=fade*tail*spec.power*(k===0?.25:1);
+        ctx.lineWidth=widths[k];ctx.lineCap="round";ctx.strokeStyle=colors[k];
+        ctx.shadowColor="#fff0c8";ctx.shadowBlur=24-4*k;
+        ctx.beginPath();ctx.moveTo(spec.start[0],spec.start[1]);ctx.lineTo(px,py);ctx.stroke();ctx.restore();
       }
     }
-
-    // Impact flash at the center of the hand; each successive hit is stronger.
     const flash=clamp(1-Math.abs(time-spec.hit)/58);
     if(flash>0){
-      ctx.save();
-      ctx.globalCompositeOperation='screen';
+      ctx.save();ctx.globalCompositeOperation="screen";
       const radius=26+flash*34*spec.power;
       const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,radius);
-      glow.addColorStop(0,'rgba(255,255,247,.96)');
-      glow.addColorStop(.28,'rgba(255,213,130,.52)');
-      glow.addColorStop(1,'rgba(255,255,255,0)');
-      ctx.globalAlpha=fade*flash*.9;
-      ctx.fillStyle=glow;
-      ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);
-      ctx.restore();
+      glow.addColorStop(0,"rgba(255,255,247,.96)");
+      glow.addColorStop(.28,"rgba(255,213,130,.52)");
+      glow.addColorStop(1,"rgba(255,255,255,0)");
+      ctx.globalAlpha=fade*flash*.9;ctx.fillStyle=glow;
+      ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);ctx.restore();
     }
   }
 
-  // Every pass leaves its own fracture angle on each tile, revealed in sequence.
+  // A crack is drawn only after its corresponding blade reaches that tile.
+  // It stays visible until the final shatter, so the damage accumulates.
   for(let i=0;i<tiles.length;i++){
-    const tile=tiles[i];
-    const tx=tile.left+1,ty=tile.top+1;
+    const tile=tiles[i],tx=tile.left+1,ty=tile.top+1;
     const tw=Math.max(4,tile.w-2),th=Math.max(4,tile.h-2);
     const x=tx+tw*.5,y=ty+th*.5;
-    ctx.save();
-    ctx.beginPath();ctx.rect(tx,ty,tw,th);ctx.clip();
-    ctx.globalCompositeOperation='screen';
-
+    ctx.save();ctx.beginPath();ctx.rect(tx,ty,tw,th);ctx.clip();
+    ctx.globalCompositeOperation="screen";
     for(let n=0;n<specs.length;n++){
       const spec=specs[n];
-      const local=time-spec.hit-i*5;
-      if(local<-28||local>760)continue;
-      const appear=clamp((local+28)/48);
-      const fadeCrack=clamp(1-Math.max(0,local-280)/480);
-      const alpha=fade*appear*fadeCrack*spec.power;
+      if(n===2 && !(cx>=tile.left-5&&cx<=tile.right+5))continue;
+      const order=n===1?(tiles.length-1-i):i;
+      const stagger=n===2?0:order*5;
+      const age=time-spec.hit-stagger;
+      if(age<0)continue;
+      const progress=clamp(age/52);
+      const hold=clamp(1-Math.max(0,age-1800)/500);
+      const alpha=fade*hold*spec.power;
       if(alpha<.004)continue;
-      ctx.globalAlpha=alpha;
-      ctx.strokeStyle='#fff8e5';
-      ctx.lineWidth=1.35+n*.16;
-      ctx.shadowColor='#ffe4a8';
-      ctx.shadowBlur=5+n*1.5;
-      ctx.beginPath();
-      if(n===0){
-        // Diagonal fracture: lower-left to upper-right.
-        ctx.moveTo(tx+tw*.04,ty+th*.94);
-        ctx.lineTo(x-tw*.12,y+th*.08);
-        ctx.lineTo(x+tw*.1,y-th*.08);
-        ctx.lineTo(tx+tw*.96,ty+th*.06);
-      }else if(n===1){
-        // Horizontal fracture: right to left.
-        ctx.moveTo(tx+tw*.98,ty+th*.36);
-        ctx.lineTo(x+tw*.12,y-th*.04);
-        ctx.lineTo(x-tw*.08,y+th*.08);
-        ctx.lineTo(tx+tw*.02,ty+th*.68);
-      }else{
-        // Vertical fracture: bottom to top.
-        ctx.moveTo(tx+tw*.68,ty+th*.98);
-        ctx.lineTo(x+tw*.06,y+th*.1);
-        ctx.lineTo(x-tw*.08,y-th*.1);
-        ctx.lineTo(tx+tw*.34,ty+th*.02);
+      let points;
+      if(n===0) points=[[tx+tw*.04,ty+th*.94],[x-tw*.15,y+th*.1],[x+tw*.08,y-th*.08],[tx+tw*.96,ty+th*.06]];
+      else if(n===1) points=[[tx+tw*.98,ty+th*.36],[x+tw*.12,y-th*.04],[x-tw*.08,y+th*.08],[tx+tw*.02,ty+th*.68]];
+      else points=[[tx+tw*.68,ty+th*.98],[x+tw*.06,y+th*.1],[x-tw*.08,y-th*.1],[tx+tw*.34,ty+th*.02]];
+
+      // Jagged fracture path, revealed progressively in the exact cut direction.
+      const path=[];
+      for(let p=0;p<points.length-1;p++){
+        const A=points[p],B=points[p+1];
+        const dx=B[0]-A[0],dy=B[1]-A[1];
+        const sign=((i+p+n)%2)?1:-1;
+        path.push(A,[A[0]+dx*.5+sign*tw*.055,A[1]+dy*.5-sign*th*.06]);
       }
+      path.push(points[points.length-1]);
+      const total=path.length-1;
+      const segments=Math.max(1,Math.ceil(progress*total));
+      const partial=(progress*total)%1;
+      ctx.globalAlpha=alpha;
+      ctx.strokeStyle="#fff8e5";ctx.lineWidth=n===2?1.9:1.55;
+      ctx.shadowColor="#ffe4a8";ctx.shadowBlur=8+n*2;
+      ctx.lineCap="round";ctx.lineJoin="round";
+      ctx.beginPath();ctx.moveTo(path[0][0],path[0][1]);
+      for(let p=1;p<segments;p++)ctx.lineTo(path[p][0],path[p][1]);
+      if(segments<path.length)ctx.lineTo(
+        path[segments-1][0]+(path[segments][0]-path[segments-1][0])*partial,
+        path[segments-1][1]+(path[segments][1]-path[segments-1][1])*partial
+      );
       ctx.stroke();
 
-      // Small branching cracks make the tile read as fractured ceramic.
-      ctx.globalAlpha=alpha*.78;
-      ctx.lineWidth=.85;
-      ctx.beginPath();
-      ctx.moveTo(x,y);
-      if(n===0){ctx.lineTo(x-tw*.22,ty+th*.18);ctx.lineTo(tx+tw*.16,ty+th*.02);}
-      else if(n===1){ctx.lineTo(tx+tw*.28,y-th*.22);ctx.lineTo(tx+tw*.08,ty+th*.16);}
-      else{ctx.lineTo(x+tw*.2,ty+th*.28);ctx.lineTo(tx+tw*.9,ty+th*.42);}
-      ctx.stroke();
+      // Branches grow from the fracture after the main cut is established.
+      if(progress>.52){
+        ctx.globalAlpha=alpha*.78;ctx.lineWidth=.9;
+        ctx.beginPath();
+        ctx.moveTo(x,y);
+        if(n===0){ctx.lineTo(x-tw*.22,ty+th*.18);ctx.lineTo(tx+tw*.16,ty+th*.02);}
+        else if(n===1){ctx.lineTo(tx+tw*.28,y-th*.22);ctx.lineTo(tx+tw*.08,ty+th*.16);}
+        else{ctx.lineTo(x+tw*.2,ty+th*.28);ctx.lineTo(tx+tw*.9,ty+th*.42);}
+        ctx.stroke();
+      }
+      const spark=clamp(1-Math.abs(age-26)/36);
+      if(spark>0){ctx.globalAlpha=alpha*spark;ctx.fillStyle="#fffdf2";ctx.beginPath();ctx.arc(x,y,1.2+spark*2,0,Math.PI*2);ctx.fill();}
     }
     ctx.restore();
   }
 
-  // Fine ceramic splinters lift from the hand after the final vertical cut.
-  const shardAge=time-1080;
-  if(shardAge>0&&shardAge<340&&tiles.length){
-    const q=clamp(shardAge/340);
-    const mid=Math.floor((tiles.length-1)*.5);
-    for(let n=-1;n<=1;n++){
-      const tile=tiles[Math.max(0,Math.min(tiles.length-1,mid+n))];
-      const size=3.2+Math.abs(n)*.8;
-      ctx.save();
-      ctx.translate(tile.x+n*q*10,tile.y-q*(10+Math.abs(n)*3));
-      ctx.rotate(n*.55);
-      ctx.globalAlpha=fade*(1-q)*.7;
-      ctx.fillStyle='rgba(239,245,247,.3)';
-      ctx.strokeStyle='rgba(255,250,231,.95)';
-      ctx.lineWidth=.8;
-      ctx.beginPath();
-      ctx.moveTo(-size,-size*.5);
-      ctx.lineTo(size*1.5,-size*.08);
-      ctx.lineTo(size*.1,size*1.25);
-      ctx.closePath();ctx.fill();ctx.stroke();
-      ctx.restore();
+  // After the third cut has fully landed, the tiles burst into ceramic shards.
+  const shatterAge=time-1145;
+  if(shatterAge>0&&shatterAge<620&&tiles.length){
+    const q=clamp(shatterAge/620),fadeOut=1-q;
+    for(let i=0;i<tiles.length;i++){
+      const tile=tiles[i],cx0=tile.x,cy0=tile.y;
+      for(let k=0;k<4;k++){
+        const angle=(-Math.PI*.82)+(k/3)*Math.PI*1.64+(i%2)*.12;
+        const distance=(10+(i%4)*2)*(q*q);
+        const dx=Math.cos(angle)*distance,dy=Math.sin(angle)*distance-8*q;
+        const size=Math.max(3,Math.min(tile.w,tile.h)*(.18+k*.018));
+        ctx.save();ctx.translate(cx0+dx,cy0+dy);ctx.rotate((k%2?1:-1)*q*(.8+i%3*.15));
+        ctx.globalAlpha=fade*fadeOut*.92;
+        ctx.fillStyle=k%2?"rgba(255,239,198,.42)":"rgba(236,245,247,.36)";
+        ctx.strokeStyle="rgba(255,250,232,.98)";ctx.lineWidth=1.15;
+        ctx.shadowColor="#fff0c8";ctx.shadowBlur=7;
+        ctx.beginPath();ctx.moveTo(-size,-size*.55);ctx.lineTo(size*1.3,-size*.25);
+        ctx.lineTo(size*.15,size*1.25);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+      }
     }
   }
 }
@@ -289,7 +273,13 @@ function draw(s,t) {
     if(s.timer)clearTimeout(s.timer);
     if(s.shakeTimer)clearTimeout(s.shakeTimer);
     if(document.body)document.body.classList.remove('nexusSlashHit');
-    if(s.handEl)s.handEl.classList.remove('nexusHandObscured','nexusHandRevealed','nexusHandHit');
+    if(s.handEl){
+      s.handEl.classList.remove('nexusHandObscured','nexusHandRevealed','nexusHandHit','nexusHandShatter');
+      s.handEl.querySelectorAll('.tile').forEach(tile=>{
+        tile.style.removeProperty('--nexus-shard-x');tile.style.removeProperty('--nexus-shard-y');
+        tile.style.removeProperty('--nexus-shard-rotate');tile.style.removeProperty('--nexus-shard-delay');
+      });
+    }
     removeEventListener('resize',s.resize);
     document.removeEventListener('visibilitychange',s.visibility);
     const overlay=s.overlay||document.getElementById('winOverlay');
@@ -321,6 +311,20 @@ function draw(s,t) {
     while(s.id==='ron_dragon'&&s.nextImpact<hitTimes.length&&elapsed>=hitTimes[s.nextImpact]){
       triggerImpactShake(s,s.nextImpact===2);
       s.nextImpact++;
+    }
+    if(s.id==='ron_dragon'&&elapsed>=1145&&!s.shattered){
+      s.shattered=true;
+      if(s.handEl){
+        s.handEl.classList.add('nexusHandShatter');
+        const pieces=Array.from(s.handEl.querySelectorAll('.tile'));
+        pieces.forEach((tile,i)=>{
+          const direction=(i%2===0?-1:1);
+          tile.style.setProperty('--nexus-shard-x',(direction*(18+(i%4)*5))+'px');
+          tile.style.setProperty('--nexus-shard-y',(-22-(i%3)*7)+'px');
+          tile.style.setProperty('--nexus-shard-rotate',(direction*(18+(i%5)*8))+'deg');
+          tile.style.setProperty('--nexus-shard-delay',(i*9)+'ms');
+        });
+      }
     }
     draw(s,elapsed);s.frames++;
     if(now-s.fpsAt>=1200){const fps=s.frames*1000/(now-s.fpsAt);s.lowPower=fps<48;s.frames=0;s.fpsAt=now;}
