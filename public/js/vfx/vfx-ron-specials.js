@@ -71,6 +71,54 @@
   function refreshHandTarget(s) {
     if(s.handEl)s.handTarget=measureHandTarget(s.overlay,s.handEl);
   }
+function drawHandRevealMask(state,time,ctx,width,height) {
+  const hand=state.handTarget;
+  if(!hand||!hand.w||!hand.h)return;
+  const left=hand.left-2,right=hand.right+2,top=hand.top-2,bottom=hand.bottom+2;
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  // Keep the complete hand concealed. Only the exact path of each completed/in-progress cut is revealed.
+  const revealAll=clamp((time-1145)/260);
+  const coverAlpha=.985*(1-revealAll);
+  if(coverAlpha<=0)return;
+  ctx.save();
+  ctx.globalCompositeOperation="source-over";
+  ctx.globalAlpha=coverAlpha;
+  ctx.fillStyle="rgba(2,10,9,1)";
+  ctx.fillRect(left,top,right-left,bottom-top);
+
+  // Feather the veil's edge into the dark overlay so it does not read as a hard card.
+  ctx.globalAlpha=coverAlpha*.32;
+  ctx.fillStyle="rgba(2,10,9,1)";
+  ctx.fillRect(left-3,top-2,3,bottom-top+4);
+  ctx.fillRect(right,top-2,3,bottom-top+4);
+  ctx.restore();
+
+  // Erase a narrow opening from the veil as each blade crosses the hand.
+  const cx=(hand.left+hand.right)*.5,cy=(hand.top+hand.bottom)*.5;
+  const boxH=hand.h;
+  const cuts=[
+    {start:[-24,height*.91],end:[width+24,height*.12],at:560,duration:105},
+    {start:[width+38,cy-boxH*.12],end:[-38,cy+boxH*.12],at:755,duration:95},
+    {start:[cx+width*.035,height+34],end:[cx-width*.035,-34],at:950,duration:90}
+  ];
+  ctx.save();
+  ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+  ctx.globalCompositeOperation="destination-out";
+  for(const cut of cuts){
+    const progress=clamp((time-cut.at)/cut.duration);
+    if(progress<=0)continue;
+    const x=cut.start[0]+(cut.end[0]-cut.start[0])*progress;
+    const y=cut.start[1]+(cut.end[1]-cut.start[1])*progress;
+    const hitAge=time-(cut.at+cut.duration);
+    const widthReveal=hitAge<0?7:Math.min(15,7+Math.max(0,hitAge)*.045);
+    ctx.globalAlpha=1;
+    ctx.strokeStyle="rgba(0,0,0,1)";
+    ctx.lineWidth=widthReveal;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(cut.start[0],cut.start[1]);ctx.lineTo(x,y);ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawRonMultiSlash(state,time,fade,ctx,width,height) {
   const hand=state.handTarget||{left:width*.08,right:width*.92,top:height*.5-20,bottom:height*.5+20,w:width*.84,h:40,x:width*.5,y:height*.5};
   const {left,right,top,bottom,x:cx,y:cy}=hand;
@@ -207,7 +255,9 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
 
 function draw(s,t) {
     const {ctx:c,w,h,id,random:r}=s, p=palette(id), cx=w*.5, cy=h*.53;
-    c.clearRect(0,0,w,h); c.save(); c.globalCompositeOperation='lighter';
+    c.clearRect(0,0,w,h);
+    if(id==='ron_dragon')drawHandRevealMask(s,t,c,w,h);
+    c.save(); c.globalCompositeOperation='lighter';
     const fade=Math.min(1,t/250)*Math.min(1,(DURATION-t)/650);
     if (id==='ron_dragon') {
       drawRonMultiSlash(s,t,fade,c,w,h);
