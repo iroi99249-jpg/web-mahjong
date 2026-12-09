@@ -71,16 +71,31 @@
   function refreshHandTarget(s) {
     if(s.handEl)s.handTarget=measureHandTarget(s.overlay,s.handEl);
   }
+function getRonSlashPaths(hand,width,height) {
+  const left=hand.left,right=hand.right,top=hand.top,bottom=hand.bottom;
+  const cx=(left+right)*.5,cy=(top+bottom)*.5;
+  const h=bottom-top;
+  // Six cuts with deliberately different directions and entry points.
+  return [
+    {name:"diagonal-up",start:[-24,height*.91],end:[width+24,height*.12],at:560,duration:82,hit:642,power:.76,trail:118},
+    {name:"horizontal-left",start:[width+38,cy-h*.16],end:[-38,cy+h*.10],at:700,duration:78,hit:778,power:.82,trail:120},
+    {name:"vertical-up",start:[cx+width*.035,height+34],end:[cx-width*.035,-34],at:840,duration:78,hit:918,power:.88,trail:125},
+    {name:"diagonal-down",start:[-24,height*.10],end:[width+24,height*.89],at:980,duration:78,hit:1058,power:.94,trail:130},
+    {name:"horizontal-right",start:[-38,cy+h*.30],end:[width+38,cy-h*.24],at:1120,duration:76,hit:1196,power:1.02,trail:145},
+    {name:"diagonal-cross",start:[width+24,height*.18],end:[-24,height*.82],at:1260,duration:76,hit:1336,power:1.2,trail:190}
+  ];
+}
+
 function drawHandRevealMask(state,time,ctx,width,height) {
   const hand=state.handTarget;
   if(!hand||!hand.w||!hand.h)return;
   const left=hand.left-2,right=hand.right+2,top=hand.top-2,bottom=hand.bottom+2;
   const paneW=right-left,paneH=bottom-top;
   const clamp=v=>Math.max(0,Math.min(1,v));
-  const burstAt=1145,burstDuration=620;
+  const burstAt=1440,burstDuration=620;
 
-  // Frosted glass conceals uncut tiles without creating a hard black rectangle.
   if(time<burstAt){
+    // A dark frosted glass veil keeps every uncut tile unreadable.
     ctx.save();
     ctx.globalCompositeOperation="source-over";
     ctx.beginPath();
@@ -91,7 +106,6 @@ function drawHandRevealMask(state,time,ctx,width,height) {
     ctx.lineTo(left+radius,bottom);ctx.quadraticCurveTo(left,bottom,left,bottom-radius);
     ctx.lineTo(left,top+radius);ctx.quadraticCurveTo(left,top,left+radius,top);
     ctx.closePath();ctx.clip();
-
     const glass=ctx.createLinearGradient(left,top,right,bottom);
     glass.addColorStop(0,"rgba(11,25,38,.93)");
     glass.addColorStop(.48,"rgba(7,18,30,.92)");
@@ -105,14 +119,8 @@ function drawHandRevealMask(state,time,ctx,width,height) {
     ctx.fillStyle=sheen;ctx.fillRect(left,top,paneW,paneH);
     ctx.restore();
 
-    // The blade reveals only a thin completed track; the rest of the hand stays veiled.
-    const centerX=(hand.left+hand.right)*.5;
-    const centerY=(hand.top+hand.bottom)*.5;
-    const cuts=[
-      {start:[-24,height*.91],end:[width+24,height*.12],at:560,duration:105},
-      {start:[width+38,centerY-hand.h*.12],end:[-38,centerY+hand.h*.12],at:755,duration:95},
-      {start:[centerX+width*.035,height+34],end:[centerX-width*.035,-34],at:950,duration:90}
-    ];
+    // Only the blade's narrow track is erased. All completed tracks remain open.
+    const cuts=getRonSlashPaths(hand,width,height);
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(left+radius,top);ctx.lineTo(right-radius,top);
@@ -129,8 +137,8 @@ function drawHandRevealMask(state,time,ctx,width,height) {
       if(progress<=0)continue;
       const x=cut.start[0]+(cut.end[0]-cut.start[0])*progress;
       const y=cut.start[1]+(cut.end[1]-cut.start[1])*progress;
-      const hitAge=time-(cut.at+cut.duration);
-      const revealWidth=hitAge<0?3.5:Math.min(6.5,3.5+hitAge*.008);
+      const hitAge=time-cut.hit;
+      const revealWidth=hitAge<0?3.2:Math.min(5.8,3.2+hitAge*.006);
       ctx.lineWidth=revealWidth;
       ctx.beginPath();ctx.moveTo(cut.start[0],cut.start[1]);ctx.lineTo(x,y);ctx.stroke();
     }
@@ -138,8 +146,7 @@ function drawHandRevealMask(state,time,ctx,width,height) {
     return;
   }
 
-  // The third cut breaks the single pane into twelve connected facets.
-  // Facets begin in place, then separate and fade so the hand is not exposed early.
+  // The sixth cut breaks the single pane into connected glass facets.
   const q=clamp((time-burstAt)/burstDuration);
   const perimeter=[
     [left,top],[left+paneW*.24,top],[left+paneW*.51,top],[left+paneW*.77,top],[right,top],
@@ -171,16 +178,11 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
   const {left,right,top,bottom,x:cx,y:cy}=hand;
   const boxW=right-left,boxH=bottom-top;
   const clamp=v=>Math.max(0,Math.min(1,v));
+  const cuts=getRonSlashPaths(hand,width,height);
 
-  // Long, full-viewport cuts that intersect the same hand-sized glass surface.
-  const cuts=[
-    {name:"diagonal",start:[-24,height*.91],end:[width+24,height*.12],at:560,duration:105,hit:675,power:.82,trail:130},
-    {name:"horizontal",start:[width+38,cy-boxH*.12],end:[-38,cy+boxH*.12],at:755,duration:95,hit:860,power:.98,trail:150},
-    {name:"vertical",start:[cx+width*.035,height+34],end:[cx-width*.035,-34],at:950,duration:90,hit:1045,power:1.28,trail:230}
-  ];
-
-  // Three separate blades with a narrow white edge and a restrained gold wake.
-  for(const cut of cuts){
+  // Six blade sweeps. Each one has its own approach, direction and short afterimage.
+  for(let n=0;n<cuts.length;n++){
+    const cut=cuts[n];
     const q=clamp((time-cut.at)/cut.duration);
     if(q>0){
       const progress=1-Math.pow(1-q,3);
@@ -194,7 +196,7 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
       gradient.addColorStop(.48,"rgba(255,255,248,1)");
       gradient.addColorStop(.84,"rgba(255,190,79,.94)");
       gradient.addColorStop(1,"rgba(255,174,67,0)");
-      const layers=[[28,gradient,.2,27],[11,"#ffbd57",.62,17],[4.2,"#fff0c5",1,8],[1.5,"#ffffff",.96,3]];
+      const layers=[[25,gradient,.19,25],[10,"#ffbd57",.58,16],[3.8,"#fff0c5",1,8],[1.35,"#ffffff",.96,3]];
       for(const [lineWidth,color,opacity,blur] of layers){
         ctx.save();ctx.globalCompositeOperation="lighter";ctx.globalAlpha=alpha*opacity;
         ctx.lineWidth=lineWidth;ctx.lineCap="round";ctx.strokeStyle=color;
@@ -203,77 +205,62 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
       }
     }
 
-    const flash=clamp(1-Math.abs(time-cut.hit)/58);
+    // Small local flash at the hand intersection, stronger toward the finisher.
+    const flash=clamp(1-Math.abs(time-cut.hit)/46);
     if(flash>0){
       const hitX=(left+right)*.5,hitY=(top+bottom)*.5;
       ctx.save();ctx.globalCompositeOperation="screen";
-      const radius=28+flash*32*cut.power;
+      const radius=20+flash*25*cut.power;
       const glow=ctx.createRadialGradient(hitX,hitY,0,hitX,hitY,radius);
-      glow.addColorStop(0,"rgba(255,255,247,.94)");
-      glow.addColorStop(.28,"rgba(255,213,130,.4)");
+      glow.addColorStop(0,"rgba(255,255,247,.9)");
+      glow.addColorStop(.28,"rgba(255,213,130,.35)");
       glow.addColorStop(1,"rgba(255,255,255,0)");
-      ctx.globalAlpha=fade*flash*.78;ctx.fillStyle=glow;
+      ctx.globalAlpha=fade*flash*.72;ctx.fillStyle=glow;
       ctx.fillRect(hitX-radius,hitY-radius,radius*2,radius*2);ctx.restore();
     }
   }
 
-  // Keep all three cut marks on one continuous glass layer above the hand row.
-  // There is no individual-tile crack animation and no visible rectangular frame.
-  if(time<1145){
-  const cracks=[
-    {cut:cuts[0],hit:675,kind:"diagonal",power:.9},
-    {cut:cuts[1],hit:860,kind:"horizontal",power:1},
-    {cut:cuts[2],hit:1045,kind:"vertical",power:1.22}
-  ];
-  ctx.save();
-  ctx.beginPath();ctx.rect(left-3,top-4,boxW+6,boxH+8);ctx.clip();
-  for(let n=0;n<cracks.length;n++){
-    const crack=cracks[n],age=time-crack.hit;
-    if(age<0)continue;
-    const appear=clamp(age/52);
-    const alpha=fade*appear*crack.power;
-    if(alpha<.004)continue;
-    const x0=crack.cut.start[0],y0=crack.cut.start[1];
-    const x1=crack.cut.end[0],y1=crack.cut.end[1];
+  // Six persistent fractures on one continuous hand-wide glass pane.
+  if(time<1440){
+    const cracks=cuts.map((cut,index)=>({cut,hit:cut.hit,index,power:cut.power}));
+    ctx.save();
+    ctx.beginPath();ctx.rect(left-3,top-4,boxW+6,boxH+8);ctx.clip();
+    for(const crack of cracks){
+      const age=time-crack.hit;
+      if(age<0)continue;
+      const appear=clamp(age/42);
+      const alpha=fade*appear*crack.power;
+      if(alpha<.004)continue;
+      const x0=crack.cut.start[0],y0=crack.cut.start[1];
+      const x1=crack.cut.end[0],y1=crack.cut.end[1];
 
-    // A fine dark fracture edge gives the white crack depth.
-    ctx.save();ctx.globalCompositeOperation="multiply";ctx.globalAlpha=alpha*.6;
-    ctx.strokeStyle="rgba(25,25,31,.88)";ctx.lineWidth=3.1;
-    ctx.lineCap="round";ctx.lineJoin="round";
-    ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
-    ctx.globalCompositeOperation="screen";ctx.globalAlpha=alpha*.92;
-    ctx.strokeStyle="#fff9e9";ctx.lineWidth=n===2?1.8:1.45;
-    ctx.shadowColor="#fff0c8";ctx.shadowBlur=6;
-    ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+      // A dark hairline under the bright cut makes the fracture feel embedded in glass.
+      ctx.save();ctx.globalCompositeOperation="multiply";ctx.globalAlpha=alpha*.58;
+      ctx.strokeStyle="rgba(18,22,28,.9)";ctx.lineWidth=2.6;
+      ctx.lineCap="round";ctx.lineJoin="round";
+      ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+      ctx.globalCompositeOperation="screen";ctx.globalAlpha=alpha*.88;
+      ctx.strokeStyle="#fff9e9";ctx.lineWidth=crack.index===5?1.7:1.25;
+      ctx.shadowColor="#fff0c8";ctx.shadowBlur=5;
+      ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
 
-    // Branches grow from the line intersections, staying inside the hand area.
-    const branchPoints=n===0
-      ? [[cx-boxW*.16,cy-boxH*.18],[cx+boxW*.15,cy+boxH*.16]]
-      : n===1
-        ? [[left+boxW*.24,cy],[right-boxW*.24,cy]]
-        : [[cx,top+boxH*.22],[cx,bottom-boxH*.22]];
-    ctx.globalAlpha=alpha*.75;ctx.lineWidth=.9;ctx.shadowBlur=3;
-    for(let j=0;j<branchPoints.length;j++){
-      const [bx,by]=branchPoints[j],dir=j%2===0?-1:1;
-      ctx.beginPath();ctx.moveTo(bx,by);
-      if(n===0){
-        ctx.lineTo(bx+dir*boxH*.15,by-boxH*.2);
-        ctx.lineTo(bx+dir*boxH*.23,by-boxH*.28);
-      }else if(n===1){
-        ctx.lineTo(bx+dir*boxH*.2,by-boxH*.16);
-        ctx.lineTo(bx+dir*boxH*.3,by-boxH*.22);
-      }else{
-        ctx.lineTo(bx+dir*boxH*.22,by+dir*boxH*.04);
-        ctx.lineTo(bx+dir*boxH*.3,by+dir*boxH*.12);
+      // Two restrained branch cracks per strike, placed at the actual hand intersections.
+      const branchPoints=[
+        [left+boxW*(.22+(crack.index%3)*.12),top+boxH*(.25+(crack.index%2)*.28)],
+        [left+boxW*(.66-(crack.index%3)*.08),top+boxH*(.64-(crack.index%2)*.2)]
+      ];
+      ctx.globalAlpha=alpha*.66;ctx.lineWidth=.75;ctx.shadowBlur=2.5;
+      for(let j=0;j<branchPoints.length;j++){
+        const [bx,by]=branchPoints[j],dir=(crack.index+j)%2?1:-1;
+        ctx.beginPath();ctx.moveTo(bx,by);
+        ctx.lineTo(bx+dir*boxH*(.11+(crack.index%2)*.035),by-boxH*.13);
+        ctx.lineTo(bx+dir*boxH*.19,by-boxH*.2);
+        ctx.stroke();
       }
-      ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
   }
-  ctx.restore();
-
-  }
-
 }
 
 function draw(s,t) {
