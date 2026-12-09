@@ -1070,6 +1070,18 @@
     .gxStageFloor { top:74px; }
   }
 
+
+/* NEXUS admin mail composer */
+.mailAdminPanel{display:none;margin-top:22px;padding:16px;border:1px solid rgba(85,214,245,.32);border-radius:16px;background:linear-gradient(145deg,rgba(8,35,29,.98),rgba(5,22,19,.98));}
+.mailAdminPanel h3{margin:0 0 6px;color:#e8f7f4;font-size:18px}
+.mailAdminPanel .adminMailGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.mailAdminPanel label{display:flex;flex-direction:column;gap:6px;min-width:0;color:#cfe5dc;font-size:12px;font-weight:700}
+.mailAdminPanel input,.mailAdminPanel select,.mailAdminPanel textarea{width:100%;min-width:0;min-height:42px;padding:10px;border:1px solid rgba(164,202,190,.3);border-radius:10px;background:#0b2a20;color:#eaf6f8;font:inherit}
+.mailAdminPanel textarea{min-height:100px;resize:vertical}
+.mailAdminPanel .wide{grid-column:1/-1}
+.mailAdminPanel .mailAdminSend{width:100%;min-height:46px;margin-top:12px;border:1px solid rgba(85,214,245,.55);border-radius:11px;background:linear-gradient(180deg,#8ceeff,#55D6F5);color:#04232b;font-weight:900}
+.mailAdminPanel .mailAdminNote{font-size:11px;color:#91b8aa;line-height:1.5}
+@media(max-width:520px){.mailAdminPanel{padding:13px}.mailAdminPanel .adminMailGrid{grid-template-columns:1fr}.mailAdminPanel .wide{grid-column:auto}}
 </style>
 </head>
 <body>
@@ -1444,6 +1456,56 @@
         <button class="sub" onclick="showHomePanel('account')">アカウントを確認</button>
       </div>
     </div>
+
+      <section class="mailAdminPanel" id="mailAdminPanel">
+        <div class="mailEyebrow">OPERATOR CONSOLE</div>
+        <h3>運営メール配布</h3>
+        <p class="mailAdminNote">管理者専用。送信すると対象アカウントのメールボックスへ即時配布されます。全員配布は取り消せません。</p>
+        <div class="adminMailGrid">
+          <label>メール種別
+            <select id="adminMailType">
+              <option value="system">運営からのお知らせ</option>
+              <option value="compensation">メンテナンス・不具合補填</option>
+              <option value="gift">プレゼント</option>
+              <option value="event">イベント報酬</option>
+              <option value="personal">個別メッセージ</option>
+            </select>
+          </label>
+          <label>配布対象
+            <select id="adminMailTarget" onchange="updateAdminMailTarget()">
+              <option value="all">全プレイヤー</option>
+              <option value="player_code">プレイヤーコードを指定</option>
+            </select>
+          </label>
+          <label id="adminMailPlayerWrap" class="wide" style="display:none">プレイヤーコード（8文字）
+            <input id="adminMailPlayerCode" maxlength="8" autocomplete="off" placeholder="例：ABCD2345">
+          </label>
+          <label class="wide">タイトル（60文字以内）
+            <input id="adminMailTitle" maxlength="60" placeholder="例：メンテナンス補填のお知らせ">
+          </label>
+          <label class="wide">本文（1,200文字以内）
+            <textarea id="adminMailBody" maxlength="1200" placeholder="プレイヤーへのメッセージを入力"></textarea>
+          </label>
+          <label>添付報酬
+            <select id="adminMailRewardType" onchange="updateAdminMailReward()">
+              <option value="none">報酬なし</option>
+              <option value="gacha_ticket">ガチャチケット</option>
+              <option value="perk">特別演出</option>
+            </select>
+          </label>
+          <label id="adminMailRewardValueWrap" style="display:none">報酬内容
+            <select id="adminMailRewardValue"></select>
+          </label>
+          <label id="adminMailTicketWrap" style="display:none">チケット枚数（1〜100）
+            <input id="adminMailTicketCount" type="number" min="1" max="100" value="1" inputmode="numeric">
+          </label>
+          <label>受取期限（任意）
+            <input id="adminMailExpiry" type="datetime-local">
+          </label>
+        </div>
+        <p class="mailAdminNote" id="adminMailStatus" role="status"></p>
+        <button type="button" class="mailAdminSend" id="adminMailSendBtn" onclick="sendAdminMail()">この内容で配布する</button>
+      </section>
     <div id="panelHelp" style="display:none">
       <button class="sub backBtn" onclick="showHomePanel('menu')">← もどる</button>
       <div class="helpHero">
@@ -2009,7 +2071,7 @@ function showHomePanel(name){
   }
   const pb = $('panelBack'); if (pb) pb.style.display = name === 'menu' ? 'none' : '';
   if (name === 'account') loadAccount();
-  if (name === 'mail') loadMailbox(true);
+  if (name === 'mail') { loadAccount().then(renderAdminMailPanel); loadMailbox(true); }
   if (name === 'stats') loadStats();
   if (name === 'locker') { loadAccount(); showLockerCat(lockerCat); }
   if (name === 'settings') { renderSettings(); showSettingsCat(settingsCat); }
@@ -2181,7 +2243,67 @@ async function refreshMailboxBadge() {
     setMailBadge(d.unreadCount || 0);
   } catch (e) { setMailBadge(0); }
 }
-function mailEscape(value) {
+
+function renderAdminMailPanel() {
+  const panel = $('mailAdminPanel');
+  if (!panel) return;
+  panel.style.display = acctIsAdmin ? '' : 'none';
+  if (!acctIsAdmin) return;
+  const perkSelect = $('adminMailRewardValue');
+  if (perkSelect && acctPerks) {
+    const current = perkSelect.value;
+    perkSelect.innerHTML = acctPerks.catalog.map(p => '<option value="' + mailEscape(p.id) + '">' + mailEscape(p.name) + '（' + mailEscape(p.rarity) + '）</option>').join('');
+    if ([...perkSelect.options].some(o => o.value === current)) perkSelect.value = current;
+  }
+  updateAdminMailReward();
+}
+function updateAdminMailTarget() {
+  $('adminMailPlayerWrap').style.display = $('adminMailTarget').value === 'player_code' ? '' : 'none';
+}
+function updateAdminMailReward() {
+  const type = $('adminMailRewardType').value;
+  $('adminMailRewardValueWrap').style.display = type === 'perk' ? '' : 'none';
+  $('adminMailTicketWrap').style.display = type === 'gacha_ticket' ? '' : 'none';
+}
+async function sendAdminMail() {
+  const btn = $('adminMailSendBtn');
+  if (btn.disabled) return;
+  const type = $('adminMailType').value;
+  const target = $('adminMailTarget').value;
+  const title = $('adminMailTitle').value.trim();
+  const body = $('adminMailBody').value.trim();
+  const rewardType = $('adminMailRewardType').value;
+  const rewards = rewardType === 'gacha_ticket'
+    ? [{ type:'gacha_ticket', count:Number($('adminMailTicketCount').value) }]
+    : rewardType === 'perk'
+      ? [{ type:'perk', perk_id:$('adminMailRewardValue').value }]
+      : [];
+  const expiryValue = $('adminMailExpiry').value;
+  const payload = { type, target, title, body, rewards };
+  if (target === 'player_code') payload.player_code = $('adminMailPlayerCode').value.trim().toUpperCase();
+  if (expiryValue) payload.expires_at = new Date(expiryValue).getTime();
+  if (!title || !body) { $('adminMailStatus').textContent = 'タイトルと本文を入力してください。'; return; }
+  const targetText = target === 'all' ? '全プレイヤー' : '指定プレイヤー';
+  const rewardText = rewards.length ? '報酬付き' : '報酬なし';
+  if (!confirm(targetText + 'へ' + rewardText + 'のメールを配布します。送信後は取り消せません。よろしいですか？')) return;
+  btn.disabled = true;
+  btn.textContent = '配布中…';
+  $('adminMailStatus').textContent = '配布処理を実行しています。';
+  try {
+    const result = await api('/api/admin/mail/send', payload);
+    $('adminMailStatus').textContent = '配布完了：' + Number(result.recipients || 0) + '人に送信しました。';
+    $('adminMailTitle').value = '';
+    $('adminMailBody').value = '';
+    $('adminMailPlayerCode').value = '';
+    $('adminMailExpiry').value = '';
+  } catch (e) {
+    $('adminMailStatus').textContent = e.message || '配布に失敗しました。';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'この内容で配布する';
+  }
+}
+\nfunction mailEscape(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
   }[ch]));
