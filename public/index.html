@@ -575,6 +575,140 @@
     #panelLocker { max-width:980px; margin:0 auto; width:100%; }
     #lockerBody .setSide { position:sticky; top:12px; }
   }
+
+  /* ---- NEXUS UI system polish: shared surfaces, forms and mobile panels ---- */
+  #homeView .card, #lobbyView .card {
+    background:linear-gradient(145deg,rgba(13,39,29,.98),rgba(7,27,20,.98));
+    border:1px solid rgba(85,214,245,.17); border-radius:16px;
+    box-shadow:0 10px 28px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.025);
+  }
+  #homeView .card h2, #lobbyView .card h2 {
+    margin:0 0 12px; color:#e8f7f4; font-size:clamp(21px,5vw,25px);
+    letter-spacing:.025em; line-height:1.35;
+  }
+  #homeView .card h3, #lobbyView .card h3 { color:#bfeaf0; font-size:16px; margin:18px 0 8px; }
+  #homeView .muted, #lobbyView .muted { color:#a6beb4; line-height:1.65; }
+  #panelSettings, #panelStats, #panelAccount, #panelHelp, #panelCreate, #panelJoin {
+    width:100%; max-width:980px; margin:0 auto; padding:8px 2px 28px;
+  }
+  #panelSettings > h2, #panelStats > h2, #panelAccount > h2, #panelHelp > h2,
+  #panelCreate h2, #panelJoin h2 {
+    color:#e8f7f4; font-size:clamp(24px,6vw,30px); line-height:1.25;
+    letter-spacing:.025em; margin:4px 0 18px;
+  }
+  #panelSettings .setLayout, #panelStats .setLayout { gap:14px; }
+  #panelSettings .setMain, #panelStats .setMain { min-width:0; }
+  #panelSettings .setRow {
+    padding:14px 4px; border-bottom-color:rgba(190,225,212,.12);
+    line-height:1.5;
+  }
+  #panelSettings .setRow > span:first-child { color:#d8eae3; }
+  #panelSettings .setOpts button {
+    min-width:54px; border-radius:10px; transition:background .16s,border-color .16s,transform .16s;
+  }
+  #panelSettings .setOpts button.on { box-shadow:0 0 0 2px rgba(85,214,245,.12); }
+  #panelAccount .card, #panelCreate .card, #panelJoin .card, #panelHelp .card { padding:18px; }
+  #panelAccount label, #panelCreate label, #panelJoin label, #lockerPageCode label {
+    display:flex; flex:1 1 190px; flex-direction:column; align-items:stretch;
+    gap:7px; min-width:0; color:#cfe5dc; font-size:14px; font-weight:600;
+  }
+  #panelAccount input, #panelAccount select, #panelCreate input, #panelCreate select,
+  #panelJoin input, #panelJoin select, #lockerPageCode input {
+    width:100%; max-width:100%; min-width:0; min-height:46px;
+    padding:10px 12px; border-radius:11px;
+    border:1px solid rgba(164,202,190,.34); background:#0b2a20;
+    transition:border-color .16s,box-shadow .16s,background .16s;
+  }
+  #panelAccount input:focus, #panelAccount select:focus, #panelCreate input:focus,
+  #panelCreate select:focus, #panelJoin input:focus, #panelJoin select:focus,
+  #lockerPageCode input:focus {
+    outline:none; border-color:#55D6F5;
+    box-shadow:0 0 0 3px rgba(85,214,245,.14); background:#0e3028;
+  }
+  #panelAccount button:not(.tile), #panelCreate button, #panelJoin button,
+  #panelStats button, #panelSettings button:not(.setCat) {
+    min-height:42px; border-radius:11px;
+  }
+  #panelAccount .backBtn, #panelCreate .backBtn, #panelJoin .backBtn, #panelHelp .backBtn {
+    margin-bottom:14px; border-radius:12px;
+  }
+  #panelHelp ul { color:#d3e7df; }
+  #panelHelp li { padding:2px 0; }
+  #statsSummaryBody h3 { color:#c9edf1; margin:18px 0 10px; }
+  #statsHistoryBody { min-width:0; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  #statsHistoryBody .histRow {
+    min-width:480px; padding:12px 8px; border-bottom-color:rgba(190,225,212,.12);
+    align-items:center; border-radius:8px;
+  }
+  .statBox { border-radius:14px; background:linear-gradient(145deg,rgba(38,112,114,.18),rgba(85,214,245,.045)); border-color:rgba(85,214,245,.18); }
+  .statBox .v { color:#e9f8fb; font-variant-numeric:tabular-nums; }
+  .distTrack { height:10px; border:1px solid rgba(255,255,255,.04); }
+  .distBar { background:linear-gradient(90deg,#268ca1,#55D6F5); }
+  #panelSettings .setCat, #panelStats .setCat { border-radius:11px; }
+  #panelSettings .setCat.on, #panelStats .setCat.on {
+    background:rgba(85,214,245,.12); border-color:rgba(85,214,245,.38);
+    box-shadow:inset 3px 0 0 #55D6F5;
+  }
+  #homeView .toast { border-radius:13px; border-color:rgba(85,214,245,.42); }
+
+  /* Rarity labels appear consistently in the locker and gacha. */
+  .lockerRarity { margin-left:7px; vertical-align:middle; }
+  .perkRow .pname .rarityChip { flex:none; transform:translateY(-1px); }
+  .rarityChip[data-r="N"] { color:#20303b; background:#dfe6ee; }
+  .rarityChip[data-r="R"] { background:#57a8ff; color:#fff; }
+  .rarityChip[data-r="SR"] { background:#ffd94d; color:#3c2c00; }
+  .rarityChip[data-r="SSR"] {
+    color:#26152b; background:linear-gradient(90deg,#ff9fa7,#ffd94d,#a7ffb5,#8ac8ff,#d88aff);
+    box-shadow:0 0 8px rgba(212,135,255,.18);
+  }
+  .gachaOddsPanel {
+    margin:10px 0 8px; padding:12px 13px; border-radius:12px;
+    background:rgba(85,214,245,.07); border:1px solid rgba(85,214,245,.16);
+    color:#cce9e4; line-height:1.6;
+  }
+  .gachaRarityGuide {
+    display:flex; flex-wrap:wrap; gap:7px; margin:10px 0 14px;
+  }
+  .gachaRarityItem {
+    display:inline-flex; align-items:center; gap:5px; padding:6px 8px;
+    border-radius:999px; background:rgba(255,255,255,.045);
+    border:1px solid rgba(255,255,255,.07); color:#b9cbc4; font-size:10px;
+    white-space:nowrap;
+  }
+  .gachaRarityItem .rarityChip { font-style:normal; }
+  #gachaList .perkRow { min-height:48px; padding:9px 2px; }
+  #gachaList .perkRow > span:first-child { min-width:0; flex:1; line-height:1.5; }
+  #gachaList .perkRow .row { flex:0 0 auto; margin:0; }
+  @media (max-width:640px) {
+    #panelSettings, #panelStats, #panelAccount, #panelHelp, #panelCreate, #panelJoin {
+      padding-left:14px; padding-right:14px;
+    }
+    #panelSettings .setLayout, #panelStats .setLayout { display:block; }
+    #panelSettings .setSide, #panelStats .setSide {
+      position:sticky; top:0; z-index:8; display:flex; flex-direction:row;
+      width:100%; gap:7px; padding:7px; margin:0 0 14px;
+      border:1px solid rgba(85,214,245,.16); border-radius:14px;
+      background:rgba(5,24,17,.94); -webkit-backdrop-filter:blur(12px);
+      backdrop-filter:blur(12px);
+    }
+    #panelSettings .setCat, #panelStats .setCat {
+      flex:1 1 0; min-width:0; min-height:42px; padding:8px 5px;
+      text-align:center; font-size:14px;
+    }
+    #panelSettings .setCat.on, #panelStats .setCat.on {
+      box-shadow:inset 0 -3px 0 #55D6F5;
+    }
+    #panelSettings .setMain, #panelStats .setMain { width:100%; }
+    #panelAccount .row, #panelCreate .row, #panelJoin .row { align-items:stretch; }
+    #panelAccount .row > button, #panelCreate .row > button, #panelJoin .row > button {
+      flex:1 1 100%; min-height:44px;
+    }
+    #panelAccount .card, #panelCreate .card, #panelJoin .card, #panelHelp .card {
+      padding:15px; border-radius:15px;
+    }
+    .gachaRarityGuide { gap:6px; }
+    .gachaRarityItem { flex:1 1 calc(50% - 6px); justify-content:flex-start; }
+  }
 </style>
 <link rel="stylesheet" href="/css/vfx-lightning.css">
 
@@ -830,7 +964,13 @@
         <div class="friendsScroll">
           <p class="muted">対局で和了すると「ガチャ券」が1枚もらえます。券を使って、まだ持っていない特別演出を当てよう。</p>
           <p style="margin:8px 0">ガチャ券：<b id="gachaTickets">0</b> 枚</p>
-          <p class="muted" id="gachaOdds"></p>
+          <p class="muted gachaOddsPanel" id="gachaOdds"></p>
+          <div class="gachaRarityGuide" aria-label="レアリティ一覧">
+            <span class="gachaRarityItem"><i class="rarityChip" data-r="N">N</i> ノーマル</span>
+            <span class="gachaRarityItem"><i class="rarityChip" data-r="R">R</i> レア</span>
+            <span class="gachaRarityItem"><i class="rarityChip" data-r="SR">SR</i> スーパーレア</span>
+            <span class="gachaRarityItem"><i class="rarityChip" data-r="SSR">SSR</i> 最高レア</span>
+          </div>
           <div id="gachaResult"><div id="gachaResultName">何が出るかな？</div><div id="gachaResultSub" class="muted"></div></div>
           <button class="gachaBig" id="gachaPullBtn">ガチャを回す</button>
           <button class="gachaBig gxPull10" id="gachaPull10Btn" style="margin-top:8px">10連ガチャ（券10枚）</button>
@@ -1299,7 +1439,9 @@ function perkRowHtml(slot, id, name, state) {
     : state === 'owned' ? `<button class="pstate" data-equip="1" data-slot="${slot}" data-perk="${id || ''}">装備する</button>`
     : '<span class="pstate muted">未解放</span>';
   const pv = acctIsAdmin ? `<button class="pstate" data-preview="1" data-slot="${slot}" data-perk="${id || ''}">プレビュー</button>` : '';
-  return `<div class="perkRow"><span class="pname">${escapeHtml(name)}</span><span class="prow">${pv}${right}</span></div>`;
+  const rarity = id ? perkRarity(id) : 'N';
+  const rarityTag = `<span class="rarityChip lockerRarity" data-r="${rarity}" aria-label="レアリティ ${rarity}">${rarity}</span>`;
+  return `<div class="perkRow"><span class="pname">${escapeHtml(name)} ${rarityTag}</span><span class="prow">${pv}${right}</span></div>`;
 }
 function renderPerks(){
   const boxes = { ron: $('lockerRon'), tsumo: $('lockerTsumo') };
