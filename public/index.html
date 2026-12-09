@@ -2734,23 +2734,32 @@ function initSfx(){
       a.preload = 'auto';
       a.src = url;
       a.load();
-      remoteSfx[name] = { audio: a, failed: false };
+      remoteSfx[name] = { pool: [a], failed: false };
       a.addEventListener('error', () => { remoteSfx[name].failed = true; });
-    } catch(e) { remoteSfx[name] = { audio: null, failed: true }; }
+    } catch(e) { remoteSfx[name] = { pool: [], failed: true }; }
   }
 }
 function playRemoteSfx(name, fallbackName){
+  if (!soundOn || settings.seVolume <= 0) return false;
   const entry = remoteSfx[name];
-  if (!entry || entry.failed || !entry.audio) return false;
-  const source = entry.audio;
-  if (source.readyState < 2) {
+  if (!entry || entry.failed || !entry.pool) return false;
+  let a = entry.pool.find(x => x.paused || x.ended);
+  if (!a && entry.pool.length < 3) {
+    try {
+      a = new Audio(REMOTE_SFX[name]);
+      a.preload = 'auto';
+      a.addEventListener('error', () => { entry.failed = true; });
+      a.load();
+      entry.pool.push(a);
+    } catch(e) { entry.failed = true; }
+  }
+  if (!a || a.readyState < 2) {
     if (fallbackName) playSfxLive(fallbackName);
     return true;
   }
   try {
-    const a = new Audio(REMOTE_SFX[name]);
-    a.preload = 'auto';
     a.volume = Math.min(1, settings.seVolume / 100 * 1.7);
+    a.currentTime = 0;
     const p = a.play();
     if (p && p.catch) p.catch(() => { if (fallbackName) playSfxLive(fallbackName); });
     return true;
