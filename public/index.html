@@ -2303,7 +2303,8 @@ async function sendAdminMail() {
     btn.textContent = 'この内容で配布する';
   }
 }
-\nfunction mailEscape(value) {
+
+function mailEscape(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
   }[ch]));
