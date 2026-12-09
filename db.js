@@ -1389,11 +1389,166 @@ function createDb(options) {
       nextRetryAt: state.nextRetryAt || null,
     };
   }
+  // ------------------------------------------------------------------
+  // Admin operations (for the management-tool API in server.js). Same
+  // rules as every other operation in this layer: bound parameters
+  // only, coarse error categories, NO schema changes. Codes exist in
+  // the DB only as SHA-256 hashes (see redeemCode), so a plaintext
+  // code can never be recovered by listing; it is returned exactly
+  // once, at issuance. The accounts schema has no suspend/ban flag,
+  // so the only account-level sanction available here is revoking the
+  // account's sessions (forced logout).
+  function generateBonusCode() {
+    let out = '';
+    for (let i = 0; i < 16; i++) out += PLAYER_CODE_ALPHABET[crypto.randomInt(PLAYER_CODE_ALPHABET.length)];
+    return out;
+  }
+
+  async function adminIssueCodes(perkId, count) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const perk = PERKS_BY_ID.get(perkId);
+    if (!perk) return { ok: false, category: 'invalid-perk' };
+    const n = Math.floor(Number(count));
+    if (!Number.isFinite(n) || n < 1 || n > 100) return { ok: false, category: 'invalid-count' };
+    const issued = [];
+    try {
+      for (let i = 0; i < n; i++) {
+        let done = false;
+        for (let attempt = 0; attempt < 5 && !done; attempt++) {
+          const code = generateBonusCode();
+          const hash = sha256Hex(code);
+          const exists = await exec('SELECT COUNT(*) FROM codes WHERE code_hash = ?', [hash]);
+          if (exists.rows[0] && exists.rows[0][0] > 0) continue; // hash collision: regenerate
+          await exec('INSERT INTO codes (code_hash, perk_id, used_by, used_at, created_at) VALUES (?, ?, NULL, NULL, ?)', [hash, perk.id, now()]);
+          issued.push({ code, perk_id: perk.id });
+          done = true;
+        }
+        if (!done) return { ok: false, category: 'unavailable' };
+      }
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+    return { ok: true, codes: issued };
+  }
+
+  // filter: 'all' | 'used' | 'unused'. Rows carry the code_hash (the
+  // only identifier a stored code has) plus redemption info.
+  async function adminListCodes(filter, limit, offset) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const f = filter === 'used' || filter === 'unused' ? filter : 'all';
+    try {
+      const r = await exec("SELECT c.code_hash, c.perk_id, c.used_by, c.used_at, c.created_at, a.player_code, a.name FROM codes c LEFT JOIN accounts a ON a.id = c.used_by WHERE (? = 'all' OR (? = 'used' AND c.used_by IS NOT NULL) OR (? = 'unused' AND c.used_by IS NULL)) ORDER BY c.created_at DESC, c.code_hash LIMIT ? OFFSET ?", [f, f, f, limit + 1, offset]);
+      const rows = r.rows.map(row => ({ code_hash: row[0], perk_id: row[1], used_by: row[2], used_at: row[3], created_at: row[4], used_by_player_code: row[5], used_by_name: row[6] }));
+      return { ok: true, codes: rows.slice(0, limit), hasMore: rows.length > limit };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  // Disabling = deleting the row, and only while it is still unused:
+  // a redeemed code is history and stays. No schema change needed.
+  async function adminDisableCode(codeHash) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    if (typeof codeHash !== 'string' || !/^[0-9a-f]{64}$/.test(codeHash)) return { ok: false, category: 'invalid' };
+    try {
+      const r = await exec('DELETE FROM codes WHERE code_hash = ? AND used_by IS NULL', [codeHash]);
+      if (r.affected === 1) return { ok: true };
+      const chk = await exec('SELECT used_by FROM codes WHERE code_hash = ?', [codeHash]);
+      if (!chk.rows.length) return { ok: false, category: 'not-found' };
+      return { ok: false, category: 'already-used' };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  // Redemption history is the codes table itself: rows with used_by
+  // set, joined to the redeeming account.
+  async function adminListRedemptions(limit, offset) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    try {
+      const r = await exec('SELECT c.code_hash, c.perk_id, c.used_at, a.id, a.player_code, a.name FROM codes c JOIN accounts a ON a.id = c.used_by WHERE c.used_by IS NOT NULL ORDER BY c.used_at DESC LIMIT ? OFFSET ?', [limit + 1, offset]);
+      const rows = r.rows.map(row => ({ code_hash: row[0], perk_id: row[1], used_at: row[2], account_id: row[3], player_code: row[4], name: row[5] }));
+      return { ok: true, redemptions: rows.slice(0, limit), hasMore: rows.length > limit };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  async function adminSearchAccounts(query, limit, offset) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const q = typeof query === 'string' ? query.trim() : '';
+    const pattern = '%' + q.replace(/[\\%_]/g, ch => '\\' + ch) + '%';
+    try {
+      const r = await exec("SELECT a.id, a.player_code, a.name, a.is_guest, a.username, a.created_at FROM accounts a WHERE (? = '' OR a.player_code LIKE ? ESCAPE '\\' OR a.name LIKE ? ESCAPE '\\') ORDER BY a.created_at DESC LIMIT ? OFFSET ?", [q, pattern, pattern, limit + 1, offset]);
+      const rows = r.rows.map(row => ({ id: row[0], player_code: row[1], name: row[2], is_guest: !!row[3], username: row[4], created_at: row[5] }));
+      return { ok: true, players: rows.slice(0, limit), hasMore: rows.length > limit };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  async function adminGetAccount(accountId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    try {
+      const a = await exec('SELECT id, player_code, name, is_guest, username, created_at FROM accounts WHERE id = ?', [accountId]);
+      if (!a.rows.length) return { ok: false, category: 'not-found' };
+      const row = a.rows[0];
+      const st = await exec('SELECT games, hands, agari, ron_count, tsumo_count, first_count FROM stats WHERE account_id = ?', [accountId]);
+      const set = await exec('SELECT equipped_ron, equipped_tsumo, equipped_title, gacha_tickets FROM account_settings WHERE account_id = ?', [accountId]);
+      const sess = await exec('SELECT COUNT(*) FROM sessions WHERE account_id = ?', [accountId]);
+      const perksRes = await listPerks(accountId);
+      const srow = st.rows[0] || [0, 0, 0, 0, 0, 0];
+      const setrow = set.rows[0] || [null, null, null, 0];
+      return {
+        ok: true,
+        player: {
+          id: row[0], player_code: row[1], name: row[2], is_guest: !!row[3], username: row[4], created_at: row[5],
+          stats: { games: srow[0], hands: srow[1], agari: srow[2], ron_count: srow[3], tsumo_count: srow[4], first_count: srow[5] },
+          equipped: { ron: setrow[0], tsumo: setrow[1], title: setrow[2] },
+          gacha_tickets: setrow[3] || 0,
+          perks: perksRes.ok ? perksRes.perks : [],
+          active_sessions: sess.rows[0] ? sess.rows[0][0] : 0,
+        },
+      };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  // Forced logout: delete every session of the account and drop the
+  // in-memory verification cache entries for it.
+  async function adminRevokeSessions(accountId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    try {
+      const chk = await exec('SELECT COUNT(*) FROM accounts WHERE id = ?', [accountId]);
+      if (!chk.rows.length || !chk.rows[0][0]) return { ok: false, category: 'not-found' };
+      const r = await exec('DELETE FROM sessions WHERE account_id = ?', [accountId]);
+      cacheInvalidateAccount(accountId);
+      return { ok: true, revoked: r.affected };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  async function adminGrantPerk(accountId, perkId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const perk = PERKS_BY_ID.get(perkId);
+    if (!perk) return { ok: false, category: 'invalid-perk' };
+    try {
+      const chk = await exec('SELECT COUNT(*) FROM accounts WHERE id = ?', [accountId]);
+      if (!chk.rows.length || !chk.rows[0][0]) return { ok: false, category: 'not-found' };
+      const r = await exec('INSERT OR IGNORE INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, perk.id, now()]);
+      if (r.affected === 1) return { ok: true, granted: true };
+      return { ok: true, granted: false, alreadyOwned: true };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
 
   // Note: exec / runTransaction stay internal. Account features are
-  // exposed only as the three operations below (A2), so callers can
-  // never compose their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode };
+  // exposed only as the operations below, so callers can never compose
+  // their own SQL against this layer.
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminGrantPerk };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -1421,6 +1576,14 @@ module.exports = {
   grantGachaTicket: (accountId) => defaultDb.grantGachaTicket(accountId),
   pullGacha: (accountId, rng) => defaultDb.pullGacha(accountId, rng),
   gachaState: (accountId) => defaultDb.gachaState(accountId),
+  adminIssueCodes: (perkId, count) => defaultDb.adminIssueCodes(perkId, count),
+  adminListCodes: (filter, limit, offset) => defaultDb.adminListCodes(filter, limit, offset),
+  adminDisableCode: (codeHash) => defaultDb.adminDisableCode(codeHash),
+  adminListRedemptions: (limit, offset) => defaultDb.adminListRedemptions(limit, offset),
+  adminSearchAccounts: (query, limit, offset) => defaultDb.adminSearchAccounts(query, limit, offset),
+  adminGetAccount: (accountId) => defaultDb.adminGetAccount(accountId),
+  adminRevokeSessions: (accountId) => defaultDb.adminRevokeSessions(accountId),
+  adminGrantPerk: (accountId, perkId) => defaultDb.adminGrantPerk(accountId, perkId),
   findAccountByPlayerCode: (code) => defaultDb.findAccountByPlayerCode(code),
   sendFriendRequest: (fromId, code) => defaultDb.sendFriendRequest(fromId, code),
   respondFriendRequest: (accountId, fromId, accept) => defaultDb.respondFriendRequest(accountId, fromId, accept),

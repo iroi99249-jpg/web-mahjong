@@ -1670,6 +1670,108 @@ const server = http.createServer(async (req, res) => {
       if (room.endVotes.size >= endVotesNeeded(room)) { endGameByVote(room); ended = true; }
       return sendJSON(res, 200, { ok: true, count: room.endVotes.size, needed: endVotesNeeded(room), ended });
     }
+    // ---- Admin API (management tool) --------------------------------
+    // Enabled ONLY when ADMIN_API_KEY is set in the environment. The
+    // key arrives in the x-admin-key header, is compared in constant
+    // time, and is never logged. When the key is unset, the whole
+    // /api/admin/ namespace answers 404 (its existence is not
+    // advertised); a wrong key answers 403. All data access goes
+    // through the admin operations in db.js — no SQL lives here.
+    if (url.pathname.startsWith('/api/admin/')) {
+      const adminKey = process.env.ADMIN_API_KEY || '';
+      if (!adminKey) return sendJSON(res, 404, { error: 'not found' });
+      const provided = Buffer.from(String(req.headers['x-admin-key'] || ''), 'utf8');
+      const expected = Buffer.from(adminKey, 'utf8');
+      if (provided.length !== expected.length || !crypto.timingSafeEqual(provided, expected)) {
+        return sendJSON(res, 403, { error: 'forbidden', code: 'admin-forbidden' });
+      }
+      const adminPage = () => {
+        const limit = Math.min(200, Math.max(1, Math.floor(Number(url.searchParams.get('limit'))) || 50));
+        const offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset'))) || 0);
+        return { limit, offset };
+      };
+      const adminFail = (r) => {
+        if (r.category === 'not-found') return sendJSON(res, 404, { error: '見つかりません', code: 'not-found' });
+        if (r.category === 'already-used') return sendJSON(res, 409, { error: '使用済みのコードは無効化できません', code: 'already-used' });
+        if (r.category && r.category.startsWith('invalid')) return sendJSON(res, 400, { error: 'リクエストが不正です', code: r.category });
+        return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      };
+      if (url.pathname === '/api/admin/status' && req.method === 'GET') {
+        const st = accountDb.status();
+        return sendJSON(res, 200, { ok: true, account_system: { configured: st.configured, mode: st.mode } });
+      }
+      if (url.pathname === '/api/admin/perks' && req.method === 'GET') {
+        return sendJSON(res, 200, { ok: true, perks: accountDb.PERK_CATALOG || [] });
+      }
+      if (url.pathname === '/api/admin/codes' && req.method === 'POST') {
+        const b = await readBody(req);
+        const r = await accountDb.adminIssueCodes(typeof b.perk_id === 'string' ? b.perk_id : '', b.count === undefined ? 1 : b.count);
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, {
+          ok: true,
+          // The plaintext is returned ONLY here, at issuance; the DB
+          // stores just its hash, so it can never be shown again.
+          codes: r.codes.map(c => ({ code: c.code, formatted: c.code.replace(/(.{4})(?=.)/g, '$1-'), perk_id: c.perk_id })),
+        });
+      }
+      if (url.pathname === '/api/admin/codes' && req.method === 'GET') {
+        const { limit, offset } = adminPage();
+        const r = await accountDb.adminListCodes(url.searchParams.get('filter') || 'all', limit, offset);
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, { ok: true, codes: r.codes, hasMore: r.hasMore });
+      }
+      if (url.pathname === '/api/admin/codes/disable' && req.method === 'POST') {
+        const b = await readBody(req);
+        const r = await accountDb.adminDisableCode(typeof b.code_hash === 'string' ? b.code_hash : '');
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (url.pathname === '/api/admin/redemptions' && req.method === 'GET') {
+        const { limit, offset } = adminPage();
+        const r = await accountDb.adminListRedemptions(limit, offset);
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, { ok: true, redemptions: r.redemptions, hasMore: r.hasMore });
+      }
+      if (url.pathname === '/api/admin/players' && req.method === 'GET') {
+        const { limit, offset } = adminPage();
+        const r = await accountDb.adminSearchAccounts(url.searchParams.get('q') || '', limit, offset);
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, {
+          ok: true,
+          players: r.players.map(p => ({ ...p, is_admin: ADMIN_PLAYER_CODES.has(p.player_code) })),
+          hasMore: r.hasMore,
+        });
+      }
+      const playerMatch = url.pathname.match(/^\/api\/admin\/players\/([A-Za-z0-9_-]+)(\/(revoke-sessions|grant-perk|grant-ticket))?$/);
+      if (playerMatch) {
+        const accountId = playerMatch[1];
+        const action = playerMatch[3] || null;
+        if (!action && req.method === 'GET') {
+          const r = await accountDb.adminGetAccount(accountId);
+          if (!r.ok) return adminFail(r);
+          return sendJSON(res, 200, { ok: true, player: { ...r.player, is_admin: ADMIN_PLAYER_CODES.has(r.player.player_code) } });
+        }
+        if (action === 'revoke-sessions' && req.method === 'POST') {
+          const r = await accountDb.adminRevokeSessions(accountId);
+          if (!r.ok) return adminFail(r);
+          return sendJSON(res, 200, { ok: true, revoked: r.revoked });
+        }
+        if (action === 'grant-perk' && req.method === 'POST') {
+          const b = await readBody(req);
+          const r = await accountDb.adminGrantPerk(accountId, typeof b.perk_id === 'string' ? b.perk_id : '');
+          if (!r.ok) return adminFail(r);
+          return sendJSON(res, 200, { ok: true, granted: r.granted, alreadyOwned: !!r.alreadyOwned });
+        }
+        if (action === 'grant-ticket' && req.method === 'POST') {
+          const chk = await accountDb.adminGetAccount(accountId);
+          if (!chk.ok) return adminFail(chk);
+          const r = await accountDb.grantGachaTicket(accountId);
+          if (!r.ok) return adminFail(r);
+          return sendJSON(res, 200, { ok: true });
+        }
+      }
+      return sendJSON(res, 404, { error: 'not found', code: 'admin-not-found' });
+    }
     if (url.pathname === '/api/state' && req.method === 'GET') {
       const room = rooms.get((url.searchParams.get('code') || '').toUpperCase());
       if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
