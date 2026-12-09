@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const net = require('net');
+const zlib = require('zlib');
 // Account layer (PHASE 2.4-A). Requiring it performs no I/O; it stays
 // fully inert unless ACCOUNT_ENABLED=1 and the Turso env vars are set.
 const accountDb = require('./db');
@@ -1972,16 +1973,43 @@ const server = http.createServer(async (req, res) => {
       touchMember(stateMember);
       return sendJSON(res, 200, publicState(room, pid));
     }
-    // static files
+    // static files (PHASE 1 / Ver.1.1.0: cache control, gzip, security headers)
     let filePath = url.pathname === '/' ? '/index.html' : url.pathname;
     filePath = path.normalize(path.join(PUBLIC_DIR, filePath));
     if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end('Forbidden'); }
-    fs.readFile(filePath, (err, data) => {
-      if (err) { res.writeHead(404); return res.end('Not Found'); }
+    fs.stat(filePath, (statErr, stat) => {
+      if (statErr || !stat.isFile()) { res.writeHead(404); return res.end('Not Found'); }
       const ext = path.extname(filePath);
       const type = ext === '.html' ? 'text/html; charset=utf-8' : ext === '.js' ? 'text/javascript' : ext === '.css' ? 'text/css' : 'application/octet-stream';
-      res.writeHead(200, { 'Content-Type': type });
-      res.end(data);
+      const headers = {
+        'Content-Type': type,
+        'Cache-Control': 'no-cache',
+        'Last-Modified': stat.mtime.toUTCString(),
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'same-origin',
+      };
+      const ims = req.headers['if-modified-since'];
+      if (ims) {
+        const imsMs = Date.parse(ims);
+        const mtimeSecMs = Math.floor(stat.mtimeMs / 1000) * 1000;
+        if (!Number.isNaN(imsMs) && imsMs >= mtimeSecMs) { res.writeHead(304, headers); return res.end(); }
+      }
+      fs.readFile(filePath, (err, data) => {
+        if (err) { res.writeHead(404); return res.end('Not Found'); }
+        let body = data;
+        const compressible = type.startsWith('text/');
+        const wantsGzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+        if (wantsGzip && compressible && data.length >= 1024) {
+          body = zlib.gzipSync(data);
+          headers['Content-Encoding'] = 'gzip';
+          headers['Vary'] = 'Accept-Encoding';
+        }
+        headers['Content-Length'] = body.length;
+        res.writeHead(200, headers);
+        if (req.method === 'HEAD') return res.end();
+        return res.end(body);
+      });
     });
   } catch (e) {
     console.error(e);
