@@ -108,7 +108,7 @@
     if(!ok){stopPreview();card.textContent='演出を開始できませんでした。ページを再読み込みしてください。';return;}
     if(id==='ron_dragon'){
       previewTimers.push(setTimeout(()=>{winner.classList.add('in');hand.classList.add('in');},520));
-      previewTimers.push(setTimeout(()=>{score.classList.add('in');points.classList.add('in');},1320));
+      previewTimers.push(setTimeout(()=>{score.classList.add('in');points.classList.add('in');},1900));
     }
   }
 
