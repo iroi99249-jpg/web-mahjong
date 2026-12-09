@@ -1033,6 +1033,9 @@
     .gxBannerTab { flex:0 0 196px; }
     .gxBannerTab.on { transform:translateY(3px); }
   }
+  #gachaModal .gxChancePanel { display:none; }
+  #gachaResult { display:none; }
+  #gachaResult.show { display:block; }
   body.noanim .gxMain.fadeIn { animation:none !important; }
   @media (prefers-reduced-motion: reduce) { .gxMain.fadeIn { animation:none !important; } }
   .gxChanceHead { display:flex; align-items:center; justify-content:space-between; margin-bottom:7px; color:#a9cbd4; font-size:11px; }
@@ -1597,6 +1600,7 @@ body.noanim .gxStage.nxGate,body.noanim .gxFrame,body.noanim .gxTile{animation:n
                   <div class="gxHeroMeta">
                     <span class="gxHeroChip">天井まで <b id="gachaHeroPity">あと24回</b></span>
                     <button class="gxRatesBtn" id="gachaRatesBtn" type="button">提供割合</button>
+                    <button class="gxRatesBtn" id="gachaListBtn" type="button">演出一覧</button>
                   </div>
                 </div>
               </div>
@@ -1614,6 +1618,7 @@ body.noanim .gxStage.nxGate,body.noanim .gxFrame,body.noanim .gxTile{animation:n
                   <span class="gachaRarityItem" id="grSSRItem"><i class="rarityChip" data-r="SSR">SSR</i><b id="grSSR">2%</b></span>
                 </div>
                 <p class="muted gachaRarityFoot">抽選はこのガチャの全演出が対象で、所持済みが当たると「被り」になります（天井の回だけ未所持から選ばれます）。このガチャに無いランクの確率は、残りのランクへ再配分されます。</p>
+                <p class="muted gachaRarityFoot">外れ・被りのたびに当選率が+4%上がります。最大24回目までに必ず新しい演出が当たります。当たった演出はロッカーで装備できます。</p>
               </div>
               <div id="gachaResult"><div id="gachaResultName"><span class="gxIdle"><i>✦</i><b>次の演出を解放しよう</b><small>YOUR NEXT EFFECT IS WAITING</small></span></div><div id="gachaResultSub" class="muted"></div></div>
             </div>
@@ -1623,9 +1628,7 @@ body.noanim .gxStage.nxGate,body.noanim .gxFrame,body.noanim .gxTile{animation:n
             <button class="gachaBig gxPull10" id="gachaPull10Btn"><span>10連チャレンジ</span><small>10 TICKETS</small></button>
           </div>
           <p class="muted" id="gachaMsg"></p>
-          <button class="sub" id="gachaListBtn" style="width:100%">何が出る？（演出一覧）</button>
           <div id="gachaList" style="display:none"></div>
-          <p class="muted">外れ・被りのたびに確率が+4%上がります。最大24回目までに必ず新しい演出が当たります。当たった演出はロッカーで装備できます。</p>
         </div>
       </div>
     </div>
@@ -2944,7 +2947,7 @@ async function equipPerk(slot, perkId){
 let acctGacha = null;
 let gachaSpinning = false;
 let gachaNameSpinTimer = null;
-function openGacha(){ openModalEl($('gachaModal')); loadAccount(); }
+function openGacha(){ const gr = $('gachaResult'); if (gr) gr.classList.remove('show'); openModalEl($('gachaModal')); loadAccount(); }
 function closeGacha(){ closeModalEl($('gachaModal')); }
 let gachaMachine = 'ron';
 try { if (localStorage.getItem('mj_gacha_machine') === 'tsumo') gachaMachine = 'tsumo'; } catch (e) {}
@@ -3128,6 +3131,7 @@ function gxFrameHtml(grade, inner) {
 async function pullGacha(){
   if (gachaSpinning || !acctGacha || acctGacha.tickets < 1) return;
   gachaSpinning = true;
+  { const gr = $('gachaResult'); if (gr) gr.classList.add('show'); }
   const btn = $('gachaPullBtn'); btn.disabled = true;
   const btn10 = $('gachaPull10Btn'); if (btn10) btn10.disabled = true;
   $('gachaMsg').textContent = '';
@@ -3191,6 +3195,7 @@ async function pullGacha(){
 async function pullGacha10(){
   if (gachaSpinning || !acctGacha || acctGacha.tickets < 10) return;
   gachaSpinning = true;
+  { const gr = $('gachaResult'); if (gr) gr.classList.add('show'); }
   const btn = $('gachaPullBtn'); btn.disabled = true;
   const btn10 = $('gachaPull10Btn'); if (btn10) btn10.disabled = true;
   $('gachaMsg').textContent = '';
