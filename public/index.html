@@ -2735,9 +2735,9 @@ function initSfx(){
       const a = new Audio();
       a.preload = 'auto';
       a.src = url;
-      a.load();
       remoteSfx[name] = { pool: [a], failed: false };
       a.addEventListener('error', () => { remoteSfx[name].failed = true; });
+      a.load();
     } catch(e) { remoteSfx[name] = { pool: [], failed: true }; }
   }
 }
