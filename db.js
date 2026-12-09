@@ -1486,15 +1486,41 @@ function createDb(options) {
         steps.push({ sql: "INSERT INTO account_title_overrides (account_id, title_id, mode, updated_at) VALUES (?, ?, 'grant', ?) ON CONFLICT(account_id, title_id) DO UPDATE SET mode = 'grant', updated_at = excluded.updated_at", args: [accountId, reward.title_id, ts] });
       }
     }
-    const tx = await runTransaction(steps, results =>
-      results.length === steps.length && results.every(r => r && r.ok) && results[0].affected === 1
-        ? { action: 'commit', classification: 'mail-claim' }
-        : { action: 'rollback', outcome: 'failed', why: 'mail-claim-conflict' });
+    const tx = await runTransaction(steps, results => {
+      if (!results[0] || !results[0].ok) return { action: 'rollback', outcome: 'failed', why: 'mail-claim-db-error' };
+      if (results[0].affected !== 1) return { action: 'rollback', outcome: 'failed', why: 'mail-claim-conflict' };
+      if (!results.every(r => r && r.ok)) return { action: 'rollback', outcome: 'failed', why: 'mail-claim-db-error' };
+      return { action: 'commit', classification: 'mail-claim' };
+    });
     if (tx.outcome !== 'committed') {
       if (tx.outcome === 'failed' && tx.why === 'mail-claim-conflict') return { ok: false, category: 'already-claimed' };
       return { ok: false, category: 'unavailable' };
     }
     return { ok: true, claimed: true, rewards };
+  }
+
+  async function claimMailboxAll(accountId, limit) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const cap = Math.max(1, Math.min(50, Math.floor(Number(limit)) || 50));
+    try {
+      const pending = await exec(
+        "SELECT r.mail_id FROM mail_recipients r JOIN mail_messages m ON m.id = r.mail_id WHERE r.account_id = ? AND r.claimed_at IS NULL AND m.rewards_json <> '[]' AND (m.expires_at IS NULL OR m.expires_at > ?) ORDER BY m.created_at DESC LIMIT ?",
+        [accountId, now(), cap]
+      );
+      let claimed = 0, skipped = 0;
+      for (const row of pending.rows) {
+        const result = await claimMailbox(accountId, row[0]);
+        if (result.ok && result.claimed) claimed++;
+        else skipped++;
+      }
+      const left = await exec(
+        "SELECT COUNT(*) FROM mail_recipients r JOIN mail_messages m ON m.id = r.mail_id WHERE r.account_id = ? AND r.claimed_at IS NULL AND m.rewards_json <> '[]' AND (m.expires_at IS NULL OR m.expires_at > ?)",
+        [accountId, now()]
+      );
+      return { ok: true, claimed, skipped, remaining: Number(left.rows[0]?.[0] || 0), processed: pending.rows.length };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
   }
 
   async function adminSendMail(input) {
@@ -2205,7 +2231,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, adminSendMail, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -2260,6 +2286,7 @@ module.exports = {
   listMailbox: (accountId, limit, offset) => defaultDb.listMailbox(accountId, limit, offset),
   markMailboxRead: (accountId, mailId) => defaultDb.markMailboxRead(accountId, mailId),
   claimMailbox: (accountId, mailId) => defaultDb.claimMailbox(accountId, mailId),
+  claimMailboxAll: (accountId, limit) => defaultDb.claimMailboxAll(accountId, limit),
   adminSendMail: (input) => defaultDb.adminSendMail(input),
   sendFriendRequest: (fromId, code) => defaultDb.sendFriendRequest(fromId, code),
   respondFriendRequest: (accountId, fromId, accept) => defaultDb.respondFriendRequest(accountId, fromId, accept),
