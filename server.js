@@ -1635,6 +1635,19 @@ const server = http.createServer(async (req, res) => {
       }
       return sendJSON(res, 200, { ok: true, changed: !!r.changed });
     }
+    if (url.pathname === '/api/mailbox/claim-all' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'メールボックスは一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const r = await accountDb.claimMailboxAll(auth.account.id, 50);
+      if (!r.ok) return sendJSON(res, 503, { error: '報酬をまとめて受け取れませんでした', code: 'account-unavailable' });
+      return sendJSON(res, 200, { ok: true, claimed: r.claimed, skipped: r.skipped, remaining: r.remaining, processed: r.processed });
+    }
     if (url.pathname === '/api/mailbox/claim' && req.method === 'POST') {
       if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
       const token = parseCookies(req)[SESSION_COOKIE];
