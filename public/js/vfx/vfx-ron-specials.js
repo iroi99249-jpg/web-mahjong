@@ -73,134 +73,94 @@
   }
 function drawRonMultiSlash(state,time,fade,ctx,width,height) {
   const hand=state.handTarget||{left:width*.08,right:width*.92,top:height*.5-20,bottom:height*.5+20,w:width*.84,h:40,x:width*.5,y:height*.5,tiles:[]};
-  const tiles=hand.tiles||[];
   const {left,right,top,bottom,x:cx,y:cy}=hand;
-  const clamp=v=>Math.max(0,Math.min(1,v));
+  const w=right-left,h=bottom-top,clamp=v=>Math.max(0,Math.min(1,v));
   const specs=[
-    {start:[left-24,bottom+48],end:[right+24,top-48],at:560,duration:92,hit:675,power:.78,trail:390,kind:"diagonal"},
-    {start:[right+42,cy-12],end:[left-42,cy+12],at:755,duration:82,hit:860,power:.94,trail:410,kind:"horizontal"},
-    {start:[cx+18,bottom+54],end:[cx-18,top-54],at:950,duration:78,hit:1045,power:1.24,trail:470,kind:"vertical"}
+    {start:[left-w*.32,bottom+h*.75],end:[right+w*.32,top-h*.75],at:560,duration:105,hit:675,power:.82},
+    {start:[right+w*.38,cy-h*.12],end:[left-w*.38,cy+h*.12],at:755,duration:95,hit:860,power:.98},
+    {start:[cx+w*.08,bottom+h*.9],end:[cx-w*.08,top-h*.9],at:950,duration:90,hit:1045,power:1.28}
   ];
 
-  // Three independent blade passes.
+  // Each blade extends well beyond the entire hand, never stopping at tile edges.
   for(const spec of specs){
     const q=clamp((time-spec.at)/spec.duration);
     if(q>0){
       const progress=1-Math.pow(1-q,3);
       const px=spec.start[0]+(spec.end[0]-spec.start[0])*progress;
       const py=spec.start[1]+(spec.end[1]-spec.start[1])*progress;
-      const tail=clamp(1-(time-spec.at-spec.duration)/spec.trail);
+      const tail=clamp(1-(time-spec.at-spec.duration)/520);
       const gradient=ctx.createLinearGradient(spec.start[0],spec.start[1],spec.end[0],spec.end[1]);
       gradient.addColorStop(0,"rgba(255,174,67,0)");
-      gradient.addColorStop(.18,"rgba(255,192,88,.96)");
-      gradient.addColorStop(.48,"rgba(255,255,248,1)");
+      gradient.addColorStop(.2,"rgba(255,192,88,.96)");
+      gradient.addColorStop(.5,"rgba(255,255,248,1)");
       gradient.addColorStop(.82,"rgba(255,190,79,.96)");
       gradient.addColorStop(1,"rgba(255,174,67,0)");
-      const widths=[42,19,7.5,2.2],colors=[gradient,"#ffbd57","#fff0c5","#ffffff"];
-      for(let k=0;k<widths.length;k++){
-        ctx.save();ctx.globalCompositeOperation="lighter";
-        ctx.globalAlpha=fade*tail*spec.power*(k===0?.25:1);
-        ctx.lineWidth=widths[k];ctx.lineCap="round";ctx.strokeStyle=colors[k];
-        ctx.shadowColor="#fff0c8";ctx.shadowBlur=24-4*k;
+      for(const [lineWidth,color,glow] of [[48,gradient,34],[18,"#ffbd57",25],[7,"#fff0c5",17],[2.4,"#ffffff",10]]){
+        ctx.save();ctx.globalCompositeOperation="lighter";ctx.globalAlpha=fade*tail*spec.power;
+        ctx.lineWidth=lineWidth;ctx.lineCap="round";ctx.strokeStyle=color;ctx.shadowColor="#fff0c8";ctx.shadowBlur=glow;
         ctx.beginPath();ctx.moveTo(spec.start[0],spec.start[1]);ctx.lineTo(px,py);ctx.stroke();ctx.restore();
       }
     }
-    const flash=clamp(1-Math.abs(time-spec.hit)/58);
+    const flash=clamp(1-Math.abs(time-spec.hit)/65);
     if(flash>0){
       ctx.save();ctx.globalCompositeOperation="screen";
-      const radius=26+flash*34*spec.power;
+      const radius=30+flash*48*spec.power;
       const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,radius);
-      glow.addColorStop(0,"rgba(255,255,247,.96)");
-      glow.addColorStop(.28,"rgba(255,213,130,.52)");
-      glow.addColorStop(1,"rgba(255,255,255,0)");
-      ctx.globalAlpha=fade*flash*.9;ctx.fillStyle=glow;
-      ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);ctx.restore();
+      glow.addColorStop(0,"rgba(255,255,247,.98)");glow.addColorStop(.3,"rgba(255,213,130,.56)");glow.addColorStop(1,"rgba(255,255,255,0)");
+      ctx.globalAlpha=fade*flash;ctx.fillStyle=glow;ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);ctx.restore();
     }
   }
 
-  // A crack is drawn only after its corresponding blade reaches that tile.
-  // It stays visible until the final shatter, so the damage accumulates.
-  for(let i=0;i<tiles.length;i++){
-    const tile=tiles[i],tx=tile.left+1,ty=tile.top+1;
-    const tw=Math.max(4,tile.w-2),th=Math.max(4,tile.h-2);
-    const x=tx+tw*.5,y=ty+th*.5;
-    ctx.save();ctx.beginPath();ctx.rect(tx,ty,tw,th);ctx.clip();
-    ctx.globalCompositeOperation="screen";
-    for(let n=0;n<specs.length;n++){
-      const spec=specs[n];
-      if(n===2 && !(cx>=tile.left-5&&cx<=tile.right+5))continue;
-      const order=n===1?(tiles.length-1-i):i;
-      const stagger=n===2?0:order*5;
-      const age=time-spec.hit-stagger;
-      if(age<0)continue;
-      const progress=clamp(age/52);
-      const hold=clamp(1-Math.max(0,age-1800)/500);
-      const alpha=fade*hold*spec.power;
-      if(alpha<.004)continue;
-      let points;
-      if(n===0) points=[[tx+tw*.04,ty+th*.94],[x-tw*.15,y+th*.1],[x+tw*.08,y-th*.08],[tx+tw*.96,ty+th*.06]];
-      else if(n===1) points=[[tx+tw*.98,ty+th*.36],[x+tw*.12,y-th*.04],[x-tw*.08,y+th*.08],[tx+tw*.02,ty+th*.68]];
-      else points=[[tx+tw*.68,ty+th*.98],[x+tw*.06,y+th*.1],[x-tw*.08,y-th*.1],[tx+tw*.34,ty+th*.02]];
-
-      // Jagged fracture path, revealed progressively in the exact cut direction.
-      const path=[];
-      for(let p=0;p<points.length-1;p++){
-        const A=points[p],B=points[p+1];
-        const dx=B[0]-A[0],dy=B[1]-A[1];
-        const sign=((i+p+n)%2)?1:-1;
-        path.push(A,[A[0]+dx*.5+sign*tw*.055,A[1]+dy*.5-sign*th*.06]);
+  // Continuous fracture paths across the hand rectangle: the three cracks accumulate.
+  const cracks=[
+    {hit:675,power:.9,points:[[left-w*.08,bottom+h*.16],[left+w*.28,cy+h*.12],[cx-w*.06,cy-h*.02],[right-w*.22,top+h*.1],[right+w*.08,top-h*.14]]},
+    {hit:860,power:1,points:[[right+w*.08,cy-h*.05],[right-w*.24,cy-h*.1],[cx+w*.06,cy+h*.03],[left+w*.22,cy+h*.1],[left-w*.08,cy+h*.04]]},
+    {hit:1045,power:1.24,points:[[cx+w*.035,bottom+h*.2],[cx-w*.035,cy+h*.18],[cx+w*.025,cy-h*.08],[cx-w*.02,top-h*.18]]}
+  ];
+  for(let n=0;n<cracks.length;n++){
+    const crack=cracks[n],age=time-crack.hit;
+    if(age<0)continue;
+    const progress=clamp(age/115),hold=clamp(1-Math.max(0,age-1900)/500);
+    if(hold<=0)continue;
+    const pts=crack.points,segment=(pts.length-1)*progress;
+    ctx.save();ctx.globalCompositeOperation="screen";ctx.globalAlpha=fade*hold*crack.power;
+    ctx.strokeStyle="#fff9e9";ctx.lineWidth=n===2?3:2.3;ctx.lineCap="round";ctx.lineJoin="round";
+    ctx.shadowColor="#fff0c8";ctx.shadowBlur=12;
+    ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+    for(let i=1;i<pts.length;i++){
+      if(i<=segment)ctx.lineTo(pts[i][0],pts[i][1]);
+      else{
+        const q=segment-(i-1);
+        if(q>0)ctx.lineTo(pts[i-1][0]+(pts[i][0]-pts[i-1][0])*q,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*q);
+        break;
       }
-      path.push(points[points.length-1]);
-      const total=path.length-1;
-      const segments=Math.max(1,Math.ceil(progress*total));
-      const partial=(progress*total)%1;
-      ctx.globalAlpha=alpha;
-      ctx.strokeStyle="#fff8e5";ctx.lineWidth=n===2?1.9:1.55;
-      ctx.shadowColor="#ffe4a8";ctx.shadowBlur=8+n*2;
-      ctx.lineCap="round";ctx.lineJoin="round";
-      ctx.beginPath();ctx.moveTo(path[0][0],path[0][1]);
-      for(let p=1;p<segments;p++)ctx.lineTo(path[p][0],path[p][1]);
-      if(segments<path.length)ctx.lineTo(
-        path[segments-1][0]+(path[segments][0]-path[segments-1][0])*partial,
-        path[segments-1][1]+(path[segments][1]-path[segments-1][1])*partial
-      );
+    }
+    ctx.stroke();
+    // Fine branching fractures make the large crack feel like fractured glass.
+    if(progress>.45){
+      ctx.globalAlpha=fade*hold*.82;ctx.lineWidth=1.05;ctx.beginPath();
+      for(let i=1;i<pts.length-1;i++){
+        const x=pts[i][0],y=pts[i][1],sgn=((i+n)%2)?1:-1;
+        ctx.moveTo(x,y);ctx.lineTo(x+sgn*w*.035,y-h*.12);ctx.lineTo(x+sgn*w*.065,y-h*.17);
+      }
       ctx.stroke();
-
-      // Branches grow from the fracture after the main cut is established.
-      if(progress>.52){
-        ctx.globalAlpha=alpha*.78;ctx.lineWidth=.9;
-        ctx.beginPath();
-        ctx.moveTo(x,y);
-        if(n===0){ctx.lineTo(x-tw*.22,ty+th*.18);ctx.lineTo(tx+tw*.16,ty+th*.02);}
-        else if(n===1){ctx.lineTo(tx+tw*.28,y-th*.22);ctx.lineTo(tx+tw*.08,ty+th*.16);}
-        else{ctx.lineTo(x+tw*.2,ty+th*.28);ctx.lineTo(tx+tw*.9,ty+th*.42);}
-        ctx.stroke();
-      }
-      const spark=clamp(1-Math.abs(age-26)/36);
-      if(spark>0){ctx.globalAlpha=alpha*spark;ctx.fillStyle="#fffdf2";ctx.beginPath();ctx.arc(x,y,1.2+spark*2,0,Math.PI*2);ctx.fill();}
     }
     ctx.restore();
   }
 
-  // After the third cut has fully landed, the tiles burst into ceramic shards.
-  const shatterAge=time-1145;
-  if(shatterAge>0&&shatterAge<620&&tiles.length){
-    const q=clamp(shatterAge/620),fadeOut=1-q;
-    for(let i=0;i<tiles.length;i++){
-      const tile=tiles[i],cx0=tile.x,cy0=tile.y;
-      for(let k=0;k<4;k++){
-        const angle=(-Math.PI*.82)+(k/3)*Math.PI*1.64+(i%2)*.12;
-        const distance=(10+(i%4)*2)*(q*q);
-        const dx=Math.cos(angle)*distance,dy=Math.sin(angle)*distance-8*q;
-        const size=Math.max(3,Math.min(tile.w,tile.h)*(.18+k*.018));
-        ctx.save();ctx.translate(cx0+dx,cy0+dy);ctx.rotate((k%2?1:-1)*q*(.8+i%3*.15));
-        ctx.globalAlpha=fade*fadeOut*.92;
-        ctx.fillStyle=k%2?"rgba(255,239,198,.42)":"rgba(236,245,247,.36)";
-        ctx.strokeStyle="rgba(255,250,232,.98)";ctx.lineWidth=1.15;
-        ctx.shadowColor="#fff0c8";ctx.shadowBlur=7;
-        ctx.beginPath();ctx.moveTo(-size,-size*.55);ctx.lineTo(size*1.3,-size*.25);
-        ctx.lineTo(size*.15,size*1.25);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
-      }
+  // At the final hit, break the hand-sized glass plane as one surface.
+  const burstAge=time-1145;
+  if(burstAge>0&&burstAge<650){
+    const q=clamp(burstAge/650),fadeOut=1-q;
+    const cols=7,rows=2;
+    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+      const seed=col*17+row*31,px=left+(col+.5)*w/cols,py=top+(row+.5)*h/rows;
+      const dx=(col-(cols-1)/2)*q*7,dy=(row===0?-1:1)*q*(12+(seed%5)*2);
+      const size=w/cols*.42;
+      ctx.save();ctx.translate(px+dx,py+dy);ctx.rotate((col%2?1:-1)*q*(.28+(seed%4)*.08));
+      ctx.globalAlpha=fade*fadeOut*.85;ctx.fillStyle="rgba(235,245,250,.18)";
+      ctx.strokeStyle="rgba(255,250,232,.95)";ctx.lineWidth=1.1;ctx.shadowColor="#fff0c8";ctx.shadowBlur=8;
+      ctx.beginPath();ctx.moveTo(-size,-h*.45);ctx.lineTo(size,-h*.42);ctx.lineTo(size*.8,h*.42);ctx.lineTo(-size*.8,h*.45);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
     }
   }
 }
@@ -273,13 +233,7 @@ function draw(s,t) {
     if(s.timer)clearTimeout(s.timer);
     if(s.shakeTimer)clearTimeout(s.shakeTimer);
     if(document.body)document.body.classList.remove('nexusSlashHit');
-    if(s.handEl){
-      s.handEl.classList.remove('nexusHandObscured','nexusHandRevealed','nexusHandHit','nexusHandShatter');
-      s.handEl.querySelectorAll('.tile').forEach(tile=>{
-        tile.style.removeProperty('--nexus-shard-x');tile.style.removeProperty('--nexus-shard-y');
-        tile.style.removeProperty('--nexus-shard-rotate');tile.style.removeProperty('--nexus-shard-delay');
-      });
-    }
+    if(s.handEl)s.handEl.classList.remove('nexusHandObscured','nexusHandRevealed','nexusHandHit','nexusHandShatter');
     removeEventListener('resize',s.resize);
     document.removeEventListener('visibilitychange',s.visibility);
     const overlay=s.overlay||document.getElementById('winOverlay');
