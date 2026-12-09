@@ -214,3 +214,19 @@ body.nexusSlashHit > main {
 }
 
 
+
+
+/* One hand-wide pane reacts together; individual tile elements never fly apart. */
+#winOverlay[data-fx="ron_dragon"] .woHand.nexusHandShatter {
+  transform-origin:center;
+  animation:nexusHandGlassBurst 360ms cubic-bezier(.14,.82,.22,1) both;
+}
+@keyframes nexusHandGlassBurst {
+  0% { transform:translateY(0) scale(1); filter:brightness(1); }
+  22% { transform:translateY(-4px) scale(1.045); filter:brightness(1.5) saturate(1.1); }
+  52% { transform:translateY(1px) scale(.99); filter:brightness(1.18); }
+  100% { transform:translateY(0) scale(1); filter:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #winOverlay[data-fx="ron_dragon"] .woHand.nexusHandShatter { animation:none; }
+}
