@@ -1,7 +1,7 @@
 /* NEXUS MAHJONG — RON special effects (Canvas 2D, dependency-free) */
 (function () {
   'use strict';
-  const IDS = ['ron_dragon', 'ron_meteor', 'ron_sakura', 'ron_wave', 'ron_eclipse', 'tsumo_moon', 'tsumo_nexus', 'tsumo_rainbow', 'tsumo_flame', 'tsumo_star', 'tsumo_snow', 'tsumo_gold', 'tsumo_forest'];
+  const IDS = ['ron_issen', 'ron_meteor', 'ron_sakura', 'ron_wave', 'ron_eclipse', 'tsumo_moon', 'tsumo_nexus', 'tsumo_rainbow', 'tsumo_flame', 'tsumo_star', 'tsumo_snow', 'tsumo_gold', 'tsumo_forest'];
   const DURATION = 4500, MAX_DPR = 1.5;
   let active = null;
 
@@ -12,7 +12,7 @@
   function hash(s) { let h=2166136261; for (const c of String(s || 'nexus-ron')) h=Math.imul(h^c.charCodeAt(0),16777619); return h>>>0 || 1; }
   function palette(id) {
     return ({
-      ron_dragon:['#ff4d35','#ff9b38','#ffe28a'],
+      ron_issen:['#ff4d35','#ff9b38','#ffe28a'],
       ron_meteor:['#ffb45c','#ff6b35','#fff4d6'],
       ron_sakura:['#ff9fc8','#ffd2e4','#fff7fb'],
       ron_wave:['#49d9ff','#258bc9','#d9fbff'],
@@ -278,10 +278,10 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
 function draw(s,t) {
     const {ctx:c,w,h,id,random:r}=s, p=palette(id), cx=w*.5, cy=h*.53;
     c.clearRect(0,0,w,h);
-    if(id==='ron_dragon')drawHandRevealMask(s,t,c,w,h);
+    if(id==='ron_issen')drawHandRevealMask(s,t,c,w,h);
     c.save(); c.globalCompositeOperation='lighter';
     const fade=Math.min(1,t/250)*Math.min(1,(DURATION-t)/650);
-    if (id==='ron_dragon') {
+    if (id==='ron_issen') {
       drawRonMultiSlash(s,t,fade,c,w,h);
     } else if (id==='ron_meteor') {
       for(let i=0;i<4;i++){const start=500+i*430, q=Math.max(0,Math.min(1,(t-start)/620)); if(q<=0||q>=1)continue;
@@ -334,7 +334,7 @@ function draw(s,t) {
       for(let i=0;i<5;i++){const rr=Math.min(w,h)*(.12+i*.07);c.strokeStyle=p[i%3];c.globalAlpha=fade*.35;c.lineWidth=2;c.beginPath();c.arc(cx,cy,rr,t*.0002+i, t*.0002+i+Math.PI*.9);c.stroke();}
     }
     // Shared restrained particles, capped for mobile GPUs.
-    const count=id==='ron_dragon'?0:(s.lowPower?24:54);
+    const count=id==='ron_issen'?0:(s.lowPower?24:54);
     for(let i=0;i<count;i++){const a=i*2.399+t*.00015, dist=(i*37+t*.035)%(Math.min(w,h)*.48), x=cx+Math.cos(a)*dist, y=cy+Math.sin(a)*dist*.72;
       c.globalAlpha=fade*(.18+.42*(1-dist/(Math.min(w,h)*.48)));c.fillStyle=p[i%3];c.beginPath();c.arc(x,y,1.2+(i%3),0,Math.PI*2);c.fill();}
     c.restore();
@@ -371,8 +371,8 @@ function draw(s,t) {
     const s=active;
     if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
     const elapsed=now-s.startedAt;
-    const hitTimes=s.id==='ron_dragon'&&s.handTarget ? getRonSlashPaths(s.handTarget,s.w,s.h).map(cut=>cut.hit) : [];
-    while(s.id==='ron_dragon'&&s.nextImpact<hitTimes.length&&elapsed>=hitTimes[s.nextImpact]){
+    const hitTimes=s.id==='ron_issen'&&s.handTarget ? getRonSlashPaths(s.handTarget,s.w,s.h).map(cut=>cut.hit) : [];
+    while(s.id==='ron_issen'&&s.nextImpact<hitTimes.length&&elapsed>=hitTimes[s.nextImpact]){
       triggerImpactShake(s,s.nextImpact===hitTimes.length-1);
       s.nextImpact++;
     }
@@ -389,10 +389,10 @@ function draw(s,t) {
     const made=setupCanvas(overlay);if(!made)return false;
     const reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const now=performance.now();
-    const handEl=id==='ron_dragon'?overlay.querySelector('.woHand'):null;
+    const handEl=id==='ron_issen'?overlay.querySelector('.woHand'):null;
     const s={...made,id,overlay,handEl,handTarget:null,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,nextImpact:0,shakeTimer:0};
     resize(s);refreshHandTarget(s);
-    const staticFrame=id==='ron_dragon'?2200:1400;
+    const staticFrame=id==='ron_issen'?2200:1400;
     s.resize=()=>{resize(s);refreshHandTarget(s);if(reduced)draw(s,staticFrame);};
     s.visibility=()=>{
       if(document.hidden){if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;s.hiddenAt=s.hiddenAt||performance.now();}
@@ -401,7 +401,7 @@ function draw(s,t) {
     addEventListener('resize',s.resize,{passive:true});
     document.addEventListener('visibilitychange',s.visibility);
     active=s;overlay.classList.add('hasNexusCanvasVFX');
-    if(id==='ron_dragon'&&handEl)overlay.classList.add('nexusTileBreak');
+    if(id==='ron_issen'&&handEl)overlay.classList.add('nexusTileBreak');
     if(reduced){draw(s,staticFrame);s.timer=setTimeout(stop,DURATION);}
     else s.raf=requestAnimationFrame(frame);
     return true;
