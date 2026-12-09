@@ -2195,6 +2195,7 @@ async function equipPerk(slot, perkId){
 }
 let acctGacha = null;
 let gachaSpinning = false;
+let gachaNameSpinTimer = null;
 function openGacha(){ openModalEl($('gachaModal')); loadAccount(); }
 function closeGacha(){ closeModalEl($('gachaModal')); }
 function renderGacha(){
@@ -2349,10 +2350,12 @@ async function pullGacha(){
       const stage = nameEl.querySelector('.gxStage'), capsule = nameEl.querySelector('.gxCapsule');
       gxSeq = { skip: false };
       const skipBtn = $('gachaSkipBtn'); if (skipBtn) skipBtn.style.display = '';
-      const spin = setInterval(() => { subEl.textContent = names_shuffle(); }, 70);
+      if (gachaNameSpinTimer) clearInterval(gachaNameSpinTimer);
+      gachaNameSpinTimer = setInterval(() => { subEl.textContent = names_shuffle(); }, 70);
       function names_shuffle() { const ns = Object.values(PERK_NAMES); return ns[Math.floor(Math.random() * ns.length)]; }
       await runGachaFx(stage, capsule, grade, grade === 'SSR' && Math.random() < GACHA_FX_CFG.fakeoutChance);
-      clearInterval(spin);
+      if (gachaNameSpinTimer) clearInterval(gachaNameSpinTimer);
+      gachaNameSpinTimer = null;
       gxSeq = null;
       if (skipBtn) skipBtn.style.display = 'none';
       nameEl.innerHTML = '';
@@ -2378,6 +2381,8 @@ async function pullGacha(){
     }
     loadAccount();
   } catch(e) {
+    if (gachaNameSpinTimer) clearInterval(gachaNameSpinTimer);
+    gachaNameSpinTimer = null;
     gxSeq = null;
     const skipBtn = $('gachaSkipBtn'); if (skipBtn) skipBtn.style.display = 'none';
     nameEl.textContent = '何が出るかな？';
@@ -2434,7 +2439,8 @@ async function pullGacha10(){
         await new Promise(r => setTimeout(r, 580));
         const r0 = results[ssrIdx];
         tile.className = 'gxTile frame-SSR';
-        tile.innerHTML = `${escapeHtml(PERK_NAMES[r0.drop] || r0.drop)}<span class="rarityChip" data-r="SSR">SSR</span>`;
+        const slotLabel = r0.drop.startsWith('ron_') ? 'RON' : 'TSUMO';
+        tile.innerHTML = `<small class="gxTileType">${slotLabel}</small><b>${escapeHtml(PERK_NAMES[r0.drop] || r0.drop)}</b><span class="rarityChip" data-r="SSR">SSR</span>`;
         onSsrBreak();
         gxConfetti(tile, 8);
       }
