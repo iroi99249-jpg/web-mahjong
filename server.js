@@ -1599,6 +1599,37 @@ const server = http.createServer(async (req, res) => {
       if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
       return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
     }
+    // PHASE 3-2: the caller's own match statistics and history. The
+    // account id always comes from the session cookie; there is
+    // deliberately no parameter that could name another account.
+    // Read-only, and only called when the player opens the stats
+    // panel — never from the 1s game polling.
+    if (url.pathname === '/api/account/stats' && req.method === 'GET') {
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const r = await accountDb.getAccountBySession(token);
+      if (!r.ok) {
+        if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const s = await accountDb.getMatchStats(r.account.id);
+      if (!s.ok) return sendJSON(res, 503, { error: '戦績を取得できませんでした', code: 'account-unavailable' });
+      return sendJSON(res, 200, { ok: true, stats: s.stats, placements: s.placements });
+    }
+    if (url.pathname === '/api/account/history' && req.method === 'GET') {
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const r = await accountDb.getAccountBySession(token);
+      if (!r.ok) {
+        if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 20));
+      const offset = Math.min(10000, Math.max(0, parseInt(url.searchParams.get('offset'), 10) || 0));
+      const h = await accountDb.listMatchRecords(r.account.id, limit, offset);
+      if (!h.ok) return sendJSON(res, 503, { error: '対局履歴を取得できませんでした', code: 'account-unavailable' });
+      return sendJSON(res, 200, { ok: true, matches: h.matches, hasMore: h.hasMore });
+    }
     if (url.pathname === '/api/account/name' && req.method === 'POST') {
       // Cookie-authenticated mutation: strict Origin check first.
       if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });

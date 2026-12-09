@@ -1717,6 +1717,42 @@ function createDb(options) {
     }
   }
 
+  // PHASE 3-2: read the caller's own match statistics (the stats table
+  // plus the placement distribution from counted match_records).
+  // Read-only; only ever called with the session owner's account id.
+  async function getMatchStats(accountId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    try {
+      const st = await exec('SELECT games, hands, agari, ron_count, tsumo_count, first_count FROM stats WHERE account_id = ?', [accountId]);
+      const pl = await exec('SELECT placement, COUNT(*) FROM match_records WHERE account_id = ? AND counted = 1 GROUP BY placement', [accountId]);
+      const srow = st.rows[0] || [0, 0, 0, 0, 0, 0];
+      const placements = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      for (const row of pl.rows) {
+        const p = Number(row[0]);
+        if (p >= 1 && p <= 4) placements[p] = Number(row[1]) || 0;
+      }
+      return { ok: true, stats: { games: srow[0], hands: srow[1], agari: srow[2], ron: srow[3], tsumo: srow[4], first: srow[5] }, placements };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  // PHASE 3-2: the caller's own match history, newest first. Only
+  // counted records are visible. limit/offset are clamped here as well
+  // as at the HTTP layer (limit max 50, offset max 10000).
+  async function listMatchRecords(accountId, limit, offset) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const lim = Math.min(50, Math.max(1, Math.floor(Number(limit) || 20)));
+    const off = Math.min(10000, Math.max(0, Math.floor(Number(offset) || 0)));
+    try {
+      const r = await exec('SELECT match_id, seat, final_score, placement, hands_played, agari_count, ron_count, tsumo_count, ended_at FROM match_records WHERE account_id = ? AND counted = 1 ORDER BY ended_at DESC, match_id DESC LIMIT ? OFFSET ?', [accountId, lim + 1, off]);
+      const rows = r.rows.map(row => ({ matchId: row[0], seat: row[1], finalScore: row[2], placement: row[3], handsPlayed: row[4], agariCount: row[5], ronCount: row[6], tsumoCount: row[7], endedAt: row[8] }));
+      return { ok: true, matches: rows.slice(0, lim), hasMore: rows.length > lim };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
   async function adminGetAccount(accountId) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
     try {
@@ -1973,7 +2009,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -1988,6 +2024,8 @@ module.exports = {
   init: () => defaultDb.init(),
   status: () => defaultDb.status(),
   recordMatch: (payload) => defaultDb.recordMatch(payload),
+  getMatchStats: (accountId) => defaultDb.getMatchStats(accountId),
+  listMatchRecords: (accountId, limit, offset) => defaultDb.listMatchRecords(accountId, limit, offset),
   createGuestAccount: (name) => defaultDb.createGuestAccount(name),
   getAccountBySession: (token) => defaultDb.getAccountBySession(token),
   updateAccountName: (accountId, name) => defaultDb.updateAccountName(accountId, name),

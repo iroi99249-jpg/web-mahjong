@@ -257,6 +257,17 @@
   .setSide { display:flex; flex-direction:column; gap:4px; width:92px; flex:none; }
   .setCat { background:transparent; border:1px solid transparent; color:#9fb3ab; text-align:left; padding:10px 12px; border-radius:10px; font-weight:normal; min-height:44px; font-size:15px; }
   .setCat.on { background:rgba(85,214,245,.14); color:#55D6F5; border-color:rgba(85,214,245,.45); font-weight:bold; }
+  .statGrid { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin:8px 0; }
+  .statBox { background:rgba(85,214,245,.07); border:1px solid rgba(85,214,245,.25); border-radius:10px; padding:10px 12px; }
+  .statBox .v { font-size:22px; font-weight:bold; color:#eaf6f8; }
+  .statBox .k { font-size:12px; color:#9fb3ab; }
+  .distRow { display:flex; align-items:center; gap:8px; margin:5px 0; font-size:14px; }
+  .distRow .dk { width:2.2em; color:#cfe8dd; }
+  .distTrack { flex:1; height:12px; background:rgba(255,255,255,.08); border-radius:6px; overflow:hidden; }
+  .distBar { height:100%; background:linear-gradient(90deg, #2b9dbb, #55D6F5); border-radius:6px; }
+  .distRow .dv { width:3.2em; text-align:right; color:#9fb3ab; }
+  .histRow { display:flex; justify-content:space-between; gap:8px; padding:8px 4px; border-bottom:1px solid rgba(255,255,255,.08); font-size:14px; }
+  .histRow .hp { font-weight:bold; }
   .setMain { flex:1; min-width:0; }
   .setMain .setRow { flex-wrap:wrap; }
   body.noanim .discZone .tile.justDiscarded, body.noanim .plate.current, body.noanim .riichiStick.just, body.noanim #resultBox.celebrate, body.noanim .star, body.noanim .pt { animation:none !important; }
@@ -634,6 +645,28 @@
       </div>
       <button class="sub" onclick="showHomePanel('menu')">戻る</button>
     </div>
+    <div id="panelStats" style="display:none">
+      <h2>戦績・対局履歴</h2>
+      <div class="setLayout">
+        <div class="setSide">
+          <button class="setCat on" id="statsCatSummary" onclick="showStatsCat('summary')">サマリ</button>
+          <button class="setCat" id="statsCatHistory" onclick="showStatsCat('history')">対局履歴</button>
+        </div>
+        <div class="setMain">
+          <div id="statsPageSummary">
+            <div id="statsSummaryBody"><p class="muted">読み込み中…</p></div>
+            <p class="muted">平均順位は（1位×1＋2位×2＋3位×3＋4位×4）÷ 対局数で計算しています。</p>
+            <p class="muted">3人対局と4人対局を合わせた集計です。記録は2026年12月9日に開始したため、それ以前の対局は含まれません。全員が退出して終了した対局も記録されません。</p>
+          </div>
+          <div id="statsPageHistory" style="display:none">
+            <div id="statsHistoryBody"><p class="muted">読み込み中…</p></div>
+            <button class="sub" id="statsMoreBtn" style="display:none" onclick="loadMoreHistory()">もっと見る</button>
+          </div>
+        </div>
+      </div>
+      <p class="muted" id="statsMsg"></p>
+      <button class="sub" onclick="showHomePanel('account')">戻る</button>
+    </div>
     <div id="panelFriends" class="modalOv" style="display:none" onclick="if(event.target===this)closeFriends()">
       <div class="modalWin friendsWindow" role="dialog" aria-modal="true" aria-label="フレンド">
         <div class="friendsHead">
@@ -744,6 +777,9 @@
         <p class="muted">正式アカウント（ユーザー名：<span id="acctUsername"></span>）</p>
         <button class="sub" id="logoutBtn">ログアウト</button>
         <p class="muted" id="logoutMsg"></p>
+      </div>
+      <div class="row">
+        <button class="sub" onclick="showHomePanel('stats')">戦績・対局履歴を見る</button>
       </div>
       <p class="muted">ロン／ツモ演出と称号は、ホームの「ロッカー」で変更できます。</p>
       <button class="sub" onclick="showHomePanel('locker')">ロッカーを開く</button>
@@ -971,16 +1007,94 @@ function showHomePanel(name){
   const panelChanged = homePanel !== name;
   homePanel = name;
   const target = 'panel' + name[0].toUpperCase() + name.slice(1);
-  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings', 'panelLocker']) {
+  for (const p of ['panelMenu', 'panelCreate', 'panelJoin', 'panelAccount', 'panelHelp', 'panelSettings', 'panelLocker', 'panelStats']) {
     $(p).style.display = p === target ? '' : 'none';
   }
   const pb = $('panelBack'); if (pb) pb.style.display = name === 'menu' ? 'none' : '';
   if (name === 'account') loadAccount();
+  if (name === 'stats') loadStats();
   if (name === 'locker') { loadAccount(); showLockerCat(lockerCat); }
   if (name === 'settings') { renderSettings(); showSettingsCat(settingsCat); }
   if (panelChanged) playSfx('whoosh');
   window.scrollTo(0, 0);
 }
+// ---------------- PHASE 3-2: stats panel ----------------
+let statsCat = 'summary';
+let statsHistoryOffset = 0;
+let statsHistoryHasMore = false;
+function showStatsCat(cat){
+  statsCat = cat;
+  $('statsCatSummary').classList.toggle('on', cat === 'summary');
+  $('statsCatHistory').classList.toggle('on', cat === 'history');
+  $('statsPageSummary').style.display = cat === 'summary' ? '' : 'none';
+  $('statsPageHistory').style.display = cat === 'history' ? '' : 'none';
+}
+function fmtPct(x){ return (Math.round(x * 1000) / 10) + '%'; }
+function statsAvgPlacement(placements, games){
+  if (!games) return null;
+  let sum = 0;
+  for (const p of [1, 2, 3, 4]) sum += p * (placements[p] || 0);
+  return sum / games;
+}
+async function loadStats(){
+  showStatsCat(statsCat);
+  $('statsMsg').textContent = '';
+  try {
+    const r = await fetch('/api/account/stats');
+    if (!r.ok) throw new Error('stats');
+    renderStatsSummary(await r.json());
+  } catch (e) {
+    $('statsSummaryBody').innerHTML = '<p class="muted">戦績を取得できませんでした。時間をおいて再度お試しください。</p>';
+  }
+  statsHistoryOffset = 0;
+  await loadHistoryPage(false);
+}
+function renderStatsSummary(d){
+  const s = d.stats || { games: 0, hands: 0, agari: 0, ron: 0, tsumo: 0, first: 0 };
+  const pl = d.placements || {};
+  const body = $('statsSummaryBody');
+  if (!s.games) { body.innerHTML = '<p class="muted">まだ記録された対局がありません。対局を最後まで終えると、ここに戦績が表示されます。</p>'; return; }
+  const avg = statsAvgPlacement(pl, s.games);
+  const maxPl = Math.max(1, pl[1] || 0, pl[2] || 0, pl[3] || 0, pl[4] || 0);
+  let dist = '';
+  for (const p of [1, 2, 3, 4]) {
+    const n = pl[p] || 0;
+    dist += `<div class="distRow"><span class="dk">${p}位</span><div class="distTrack"><div class="distBar" style="width:${Math.round(n / maxPl * 100)}%"></div></div><span class="dv">${n}回</span></div>`;
+  }
+  body.innerHTML =
+    `<div class="statGrid">
+      <div class="statBox"><div class="v">${s.games}</div><div class="k">総対局数</div></div>
+      <div class="statBox"><div class="v">${avg != null ? avg.toFixed(2) : '—'}</div><div class="k">平均順位</div></div>
+      <div class="statBox"><div class="v">${fmtPct(s.first / s.games)}</div><div class="k">1位率</div></div>
+      <div class="statBox"><div class="v">${s.hands ? fmtPct(s.agari / s.hands) : '—'}</div><div class="k">和了率（局あたり）</div></div>
+    </div>
+    <h3>順位分布</h3>${dist}
+    <p class="muted">和了 ${s.agari}回（ロン ${s.ron}回 ／ ツモ ${s.tsumo}回）・総プレイ局数 ${s.hands}局</p>`;
+}
+async function loadHistoryPage(append){
+  try {
+    const r = await fetch('/api/account/history?limit=20&offset=' + statsHistoryOffset);
+    if (!r.ok) throw new Error('history');
+    renderStatsHistory(await r.json(), append);
+  } catch (e) {
+    if (!append) $('statsHistoryBody').innerHTML = '<p class="muted">対局履歴を取得できませんでした。時間をおいて再度お試しください。</p>';
+  }
+}
+function renderStatsHistory(d, append){
+  const body = $('statsHistoryBody');
+  const rows = (d.matches || []).map(m => {
+    const dt = new Date(m.endedAt);
+    const when = dt.toLocaleDateString('ja-JP') + ' ' + dt.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+    return `<div class="histRow"><span>${when}</span><span class="hp">${m.placement}位</span><span>${m.finalScore}点</span><span>${m.handsPlayed}局</span><span>和了${m.agariCount}</span></div>`;
+  }).join('');
+  if (!append) body.innerHTML = rows || '<p class="muted">対局履歴はまだありません。</p>';
+  else body.insertAdjacentHTML('beforeend', rows);
+  statsHistoryOffset += (d.matches || []).length;
+  statsHistoryHasMore = !!d.hasMore;
+  $('statsMoreBtn').style.display = statsHistoryHasMore ? '' : 'none';
+}
+function loadMoreHistory(){ if (statsHistoryHasMore) return loadHistoryPage(true); }
+
 let myPlayerCode = '';
 async function copyTextToClipboard(text, msgEl) {
   if (!text) { if (msgEl) msgEl.textContent = 'コードがありません'; return; }
