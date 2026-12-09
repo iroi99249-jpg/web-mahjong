@@ -19,7 +19,9 @@
     ['tsumo_star','TSUMO','星'],
     ['tsumo_snow','TSUMO','雪'],
     ['tsumo_gold','TSUMO','GOLD'],
-    ['tsumo_forest','TSUMO','FOREST']
+    ['tsumo_forest','TSUMO','FOREST'],
+    ['ron_aurora','RON','AURORA'],
+    ['tsumo_galaxy','TSUMO','GALAXY']
   ];
 
   const trigger=document.createElement('button');
