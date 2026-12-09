@@ -286,7 +286,7 @@ function drawRonMultiSlash(state, time, fade, ctx, width, height) {
     removeEventListener('resize',s.resize);
     document.removeEventListener('visibilitychange',s.visibility);
     const overlay=s.overlay||document.getElementById('winOverlay');
-    if(overlay)overlay.classList.remove('hasNexusCanvasVFX','nexusSlashImpact','nexusTileBreak');
+    if(overlay)overlay.classList.remove('hasNexusCanvasVFX','nexusSlashImpact','nexusSlashFinalHit','nexusTileBreak');
     s.canvas.width=0;s.canvas.height=0;
     if(s.canvas.parentNode)s.canvas.remove();
   }
