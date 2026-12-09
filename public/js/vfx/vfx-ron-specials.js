@@ -149,7 +149,7 @@ function drawHandRevealMask(state,time,ctx,width,height) {
       const x=cut.start[0]+(cut.end[0]-cut.start[0])*progress;
       const y=cut.start[1]+(cut.end[1]-cut.start[1])*progress;
       const hitAge=time-cut.hit;
-      const revealWidth=hitAge<0?3.2:Math.min(5.8,3.2+hitAge*.006);
+      const revealWidth=hitAge<0?3.2:Math.min(10,3.2+hitAge*.012);
       ctx.lineWidth=revealWidth;
       ctx.beginPath();ctx.moveTo(cut.start[0],cut.start[1]);ctx.lineTo(x,y);ctx.stroke();
     }
@@ -482,6 +482,7 @@ function draw(s,t) {
     const s=active;
     if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
     const elapsed=now-s.startedAt;
+    if(s.id==='ron_issen')refreshHandTarget(s);
     const cuts=s.id==='ron_issen'&&s.handTarget ? getRonSlashPaths(s.handTarget,s.w,s.h) : [];
     const hitTimes=cuts.map(cut=>cut.hit);
     while(s.id==='ron_issen'&&s.nextImpact<hitTimes.length&&elapsed>=hitTimes[s.nextImpact]){

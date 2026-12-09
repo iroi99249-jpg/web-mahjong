@@ -294,6 +294,8 @@
   /* ---- 和了演出オーバーレイ（PHASE 2.3-G） ---- */
   #winOverlay { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; background:rgba(2,10,6,.8); padding:18px; box-sizing:border-box; }
   #winOverlay.woHidden { display:none; }
+  .nexusRonCanvas, .nexusLightningCanvas { position:absolute; inset:0; z-index:6; pointer-events:none; }
+  #winOverlay .woCard { z-index:1; }
   .woCard { position:relative; text-align:center; width:100%; max-width:520px; }
   .woFx { position:absolute; left:50%; top:60px; width:0; height:0; }
   .woParticle { position:absolute; width:7px; height:7px; border-radius:50%; pointer-events:none; animation:woFly var(--dur,1.1s) ease-out forwards; }
