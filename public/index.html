@@ -1185,6 +1185,7 @@
 }
 body.noanim .gxStage.nxGate,body.noanim .gxFrame,body.noanim .gxTile{animation:none!important}
 
+.gxFrame,.gxTile{position:relative}.gxTile{overflow:hidden}.gxFrame>*:not(.gxHalo){position:relative;z-index:1}
 </style>
 </head>
 <body>
@@ -4256,6 +4257,12 @@ async function runGachaFx(stage, capsule, grade, fakeout) {
   if (!stage) return;
   const finalGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
   const gi = RARITY_ORDER.indexOf(finalGrade);
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion) {
+    gxSetGrade(stage, finalGrade);
+    gxBurstCapsule(stage, null, finalGrade);
+    return;
+  }
   onChargeStart();
   stage.classList.add('nxGateCharge');
   await gxWait(950);
