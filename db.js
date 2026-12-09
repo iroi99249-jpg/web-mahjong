@@ -1287,14 +1287,21 @@ function createDb(options) {
     const row = s.rows.length ? s.rows[0] : [0, 0];
     return { owned, pity: row[0] || 0, tickets: row[1] || 0 };
   }
-  async function grantGachaTicket(accountId) {
+  // Grants n tickets (default 1, integer 1..100; the admin API
+  // validates the same range). The increment stays a single atomic
+  // UPSERT in SQL, never a read-modify-write. Returns the balance
+  // after the grant so callers can show the result.
+  async function grantGachaTicket(accountId, count) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
+    const n = count === undefined ? 1 : count;
+    if (!Number.isInteger(n) || n < 1 || n > 100) return { ok: false, category: 'invalid-count' };
     try {
-      await exec('INSERT INTO account_settings (account_id, gacha_tickets, updated_at) VALUES (?, 1, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_tickets = account_settings.gacha_tickets + 1, updated_at = excluded.updated_at', [accountId, now()]);
+      await exec('INSERT INTO account_settings (account_id, gacha_tickets, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_tickets = account_settings.gacha_tickets + excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, n, now()]);
+      const st = await gachaSettings(accountId);
+      return { ok: true, granted: n, tickets: st.tickets };
     } catch (e) {
       return { ok: false, category: 'unavailable' };
     }
-    return { ok: true };
   }
   async function pullGacha(accountId, rng) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
@@ -1996,7 +2003,7 @@ module.exports = {
   listTitles: (accountId, opts) => defaultDb.listTitles(accountId, opts),
   equipTitle: (accountId, titleId, opts) => defaultDb.equipTitle(accountId, titleId, opts),
   recordWinStats: (accountId, delta) => defaultDb.recordWinStats(accountId, delta),
-  grantGachaTicket: (accountId) => defaultDb.grantGachaTicket(accountId),
+  grantGachaTicket: (accountId, count) => defaultDb.grantGachaTicket(accountId, count),
   pullGacha: (accountId, rng) => defaultDb.pullGacha(accountId, rng),
   gachaState: (accountId) => defaultDb.gachaState(accountId),
   adminIssueCodes: (perkId, count) => defaultDb.adminIssueCodes(perkId, count),

@@ -1940,11 +1940,21 @@ const server = http.createServer(async (req, res) => {
           return sendJSON(res, 200, { ok: true, revoked: true, wasUnlocked: !!r.wasUnlocked, equippedCleared: !!r.equippedCleared });
         }
         if (action === 'grant-ticket' && req.method === 'POST') {
+          // { count } optional: omitted means 1 ticket (backwards
+          // compatible). When present it must be an integer 1..100.
+          const b = await readBody(req);
+          let count = 1;
+          if (b && b.count !== undefined) {
+            if (!Number.isInteger(b.count) || b.count < 1 || b.count > 100) {
+              return sendJSON(res, 400, { error: 'リクエストが不正です', code: 'invalid-count' });
+            }
+            count = b.count;
+          }
           const chk = await accountDb.adminGetAccount(accountId);
           if (!chk.ok) return adminFail(chk);
-          const r = await accountDb.grantGachaTicket(accountId);
+          const r = await accountDb.grantGachaTicket(accountId, count);
           if (!r.ok) return adminFail(r);
-          return sendJSON(res, 200, { ok: true });
+          return sendJSON(res, 200, { ok: true, granted: r.granted != null ? r.granted : count, tickets: r.tickets != null ? r.tickets : null });
         }
       }
       return sendJSON(res, 404, { error: 'not found', code: 'admin-not-found' });
