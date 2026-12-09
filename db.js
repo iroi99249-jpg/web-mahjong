@@ -192,6 +192,15 @@ const SCHEMA = [
      created_at INTEGER NOT NULL,
      PRIMARY KEY (from_id, to_id)
    )`,
+  `CREATE TABLE IF NOT EXISTS mail_messages (
+     id TEXT PRIMARY KEY, mail_type TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+     rewards_json TEXT NOT NULL DEFAULT '[]', expires_at INTEGER, created_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS mail_recipients (
+     mail_id TEXT NOT NULL, account_id TEXT NOT NULL, read_at INTEGER, claimed_at INTEGER,
+     PRIMARY KEY (mail_id, account_id)
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_mail_recipients_account ON mail_recipients(account_id, mail_id)`,
   `CREATE TABLE IF NOT EXISTS meta (
      key TEXT PRIMARY KEY,
      boots INTEGER NOT NULL DEFAULT 0,
@@ -1396,6 +1405,144 @@ function createDb(options) {
     return { ok: true, account: { id: r.rows[0][0], name: r.rows[0][1], title: sanitizeTitle(r.rows[0][2]) } };
   }
 
+  // ---- Persistent mailbox ------------------------------------------------
+  const MAIL_TYPES = new Set(['system', 'compensation', 'gift', 'event', 'personal']);
+  function normalizeMailRewards(raw) {
+    if (!Array.isArray(raw) || raw.length > 10) return null;
+    const out = [];
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') return null;
+      if (item.type === 'gacha_ticket') {
+        const count = Number(item.count);
+        if (!Number.isInteger(count) || count < 1 || count > 100) return null;
+        out.push({ type: 'gacha_ticket', count });
+      } else if (item.type === 'perk') {
+        const perk = PERKS_BY_ID.get(typeof item.perk_id === 'string' ? item.perk_id : '');
+        if (!perk) return null;
+        out.push({ type: 'perk', perk_id: perk.id, name: perk.name });
+      } else if (item.type === 'title') {
+        const title = titleById(typeof item.title_id === 'string' ? item.title_id : '');
+        if (!title) return null;
+        out.push({ type: 'title', title_id: title.id, name: title.name });
+      } else return null;
+    }
+    return out;
+  }
+
+  async function listMailbox(accountId, limit, offset) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const lim = Math.max(1, Math.min(50, Math.floor(Number(limit)) || 20));
+    const off = Math.max(0, Math.min(10000, Math.floor(Number(offset)) || 0));
+    try {
+      const rows = await exec('SELECT m.id, m.mail_type, m.title, m.body, m.rewards_json, m.expires_at, m.created_at, r.read_at, r.claimed_at FROM mail_recipients r JOIN mail_messages m ON m.id = r.mail_id WHERE r.account_id = ? ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?', [accountId, lim + 1, off]);
+      const counts = await exec("SELECT COUNT(*), SUM(CASE WHEN r.read_at IS NULL THEN 1 ELSE 0 END), SUM(CASE WHEN r.claimed_at IS NULL AND m.rewards_json <> '[]' AND (m.expires_at IS NULL OR m.expires_at > ?) THEN 1 ELSE 0 END) FROM mail_recipients r JOIN mail_messages m ON m.id = r.mail_id WHERE r.account_id = ?", [now(), accountId]);
+      const hasMore = rows.rows.length > lim;
+      const items = rows.rows.slice(0, lim).map(row => {
+        let rewards = [];
+        try { rewards = JSON.parse(row[4] || '[]'); } catch (e) { rewards = []; }
+        if (!Array.isArray(rewards)) rewards = [];
+        return { id: row[0], type: row[1], title: row[2], body: row[3], rewards,
+          expiresAt: row[5] == null ? null : Number(row[5]), createdAt: Number(row[6]),
+          readAt: row[7] == null ? null : Number(row[7]), claimedAt: row[8] == null ? null : Number(row[8]) };
+      });
+      const c = counts.rows[0] || [0, 0, 0];
+      return { ok: true, items, hasMore, total: Number(c[0] || 0), unreadCount: Number(c[1] || 0), unclaimedCount: Number(c[2] || 0) };
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+  }
+
+  async function markMailboxRead(accountId, mailId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    if (typeof mailId !== 'string' || !/^[0-9a-f-]{36}$/i.test(mailId)) return { ok: false, category: 'invalid-id' };
+    try {
+      const r = await exec('UPDATE mail_recipients SET read_at = ? WHERE mail_id = ? AND account_id = ? AND read_at IS NULL', [now(), mailId, accountId]);
+      if (r.affected > 0) return { ok: true, changed: true };
+      const chk = await exec('SELECT COUNT(*) FROM mail_recipients WHERE mail_id = ? AND account_id = ?', [mailId, accountId]);
+      return chk.rows[0] && chk.rows[0][0] > 0 ? { ok: true, changed: false } : { ok: false, category: 'not-found' };
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+  }
+
+  async function claimMailbox(accountId, mailId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    if (typeof mailId !== 'string' || !/^[0-9a-f-]{36}$/i.test(mailId)) return { ok: false, category: 'invalid-id' };
+    let row;
+    try {
+      const r = await exec('SELECT m.rewards_json, m.expires_at, r.claimed_at FROM mail_recipients r JOIN mail_messages m ON m.id = r.mail_id WHERE r.mail_id = ? AND r.account_id = ?', [mailId, accountId]);
+      if (!r.rows.length) return { ok: false, category: 'not-found' };
+      row = r.rows[0];
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    if (row[2] != null) return { ok: true, alreadyClaimed: true };
+    if (row[1] != null && Number(row[1]) <= now()) return { ok: false, category: 'expired' };
+    let rewards;
+    try { rewards = normalizeMailRewards(JSON.parse(row[0] || '[]')); } catch (e) { rewards = null; }
+    if (!rewards) return { ok: false, category: 'invalid-rewards' };
+    const ts = now();
+    const steps = [{ sql: 'UPDATE mail_recipients SET claimed_at = ? WHERE mail_id = ? AND account_id = ? AND claimed_at IS NULL', args: [ts, mailId, accountId] }];
+    for (const reward of rewards) {
+      if (reward.type === 'gacha_ticket') {
+        steps.push({ sql: 'INSERT INTO account_settings (account_id, gacha_tickets, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_tickets = account_settings.gacha_tickets + excluded.gacha_tickets, updated_at = excluded.updated_at', args: [accountId, reward.count, ts] });
+      } else if (reward.type === 'perk') {
+        steps.push({ sql: 'INSERT OR IGNORE INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', args: [accountId, reward.perk_id, ts] });
+      } else if (reward.type === 'title') {
+        steps.push({ sql: "INSERT INTO account_title_overrides (account_id, title_id, mode, updated_at) VALUES (?, ?, 'grant', ?) ON CONFLICT(account_id, title_id) DO UPDATE SET mode = 'grant', updated_at = excluded.updated_at", args: [accountId, reward.title_id, ts] });
+      }
+    }
+    const tx = await runTransaction(steps, results =>
+      results.length === steps.length && results.every(r => r && r.ok) && results[0].affected === 1
+        ? { action: 'commit', classification: 'mail-claim' }
+        : { action: 'rollback', outcome: 'failed', why: 'mail-claim-conflict' });
+    if (tx.outcome !== 'committed') {
+      if (tx.outcome === 'failed' && tx.why === 'mail-claim-conflict') return { ok: false, category: 'already-claimed' };
+      return { ok: false, category: 'unavailable' };
+    }
+    return { ok: true, claimed: true, rewards };
+  }
+
+  async function adminSendMail(input) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const b = input && typeof input === 'object' ? input : {};
+    const mailType = typeof b.type === 'string' ? b.type : 'system';
+    const title = typeof b.title === 'string' ? b.title.trim() : '';
+    const body = typeof b.body === 'string' ? b.body.trim() : '';
+    if (!MAIL_TYPES.has(mailType)) return { ok: false, category: 'invalid-type' };
+    if (!title || title.length > 60 || !body || body.length > 1200) return { ok: false, category: 'invalid-content' };
+    const rewards = normalizeMailRewards(b.rewards === undefined ? [] : b.rewards);
+    if (!rewards) return { ok: false, category: 'invalid-rewards' };
+    let expiresAt = null;
+    if (b.expires_at !== undefined && b.expires_at !== null && b.expires_at !== '') {
+      expiresAt = Number(b.expires_at);
+      if (!Number.isSafeInteger(expiresAt) || expiresAt <= now() || expiresAt > now() + 366 * 24 * 60 * 60 * 1000) return { ok: false, category: 'invalid-expiry' };
+    }
+    const target = b.target === 'player_code' ? 'player_code' : b.target === 'all' ? 'all' : '';
+    if (!target) return { ok: false, category: 'invalid-target' };
+    let playerCode = null;
+    if (target === 'player_code') {
+      playerCode = typeof b.player_code === 'string' ? b.player_code.trim().toUpperCase() : '';
+      if (playerCode.length !== 8 || [...playerCode].some(ch => !PLAYER_CODE_ALPHABET.includes(ch))) return { ok: false, category: 'invalid-player-code' };
+      try {
+        const found = await exec('SELECT id FROM accounts WHERE player_code = ?', [playerCode]);
+        if (!found.rows.length) return { ok: false, category: 'not-found' };
+      } catch (e) { return { ok: false, category: 'unavailable' }; }
+    }
+    const id = crypto.randomUUID(), ts = now();
+    const recipientStep = target === 'all'
+      ? { sql: 'INSERT INTO mail_recipients (mail_id, account_id, read_at, claimed_at) SELECT ?, id, NULL, NULL FROM accounts', args: [id] }
+      : { sql: 'INSERT INTO mail_recipients (mail_id, account_id, read_at, claimed_at) SELECT ?, id, NULL, NULL FROM accounts WHERE player_code = ?', args: [id, playerCode] };
+    const steps = [
+      { sql: 'INSERT INTO mail_messages (id, mail_type, title, body, rewards_json, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', args: [id, mailType, title, body, JSON.stringify(rewards), expiresAt, ts] },
+      recipientStep,
+      { sql: 'SELECT COUNT(*) FROM mail_recipients WHERE mail_id = ?', args: [id] },
+    ];
+    const tx = await runTransaction(steps, results =>
+      results.length === 3 && results.every(r => r && r.ok) && Number(results[2].rows?.[0]?.[0] || 0) > 0
+        ? { action: 'commit', classification: 'mail-send', detail: { recipients: Number(results[2].rows[0][0]) } }
+        : { action: 'rollback', outcome: 'failed', why: 'mail-no-recipients' });
+    if (tx.outcome !== 'committed') {
+      if (tx.outcome === 'failed' && tx.why === 'mail-no-recipients') return { ok: false, category: 'no-recipients' };
+      return { ok: false, category: 'unavailable' };
+    }
+    return { ok: true, id, recipients: Number(tx.detail?.recipients || 0), createdAt: ts };
+  }
+
   async function friendState(a, b) {
     const f = await exec('SELECT COUNT(*) FROM friends WHERE account_id = ? AND friend_id = ?', [a, b]);
     if (f.rows[0][0] > 0) return 'friends';
@@ -2058,7 +2205,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, adminSendMail, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -2110,6 +2257,10 @@ module.exports = {
   adminGrantTitle: (accountId, titleId) => defaultDb.adminGrantTitle(accountId, titleId),
   adminRevokeTitle: (accountId, titleId) => defaultDb.adminRevokeTitle(accountId, titleId),
   findAccountByPlayerCode: (code) => defaultDb.findAccountByPlayerCode(code),
+  listMailbox: (accountId, limit, offset) => defaultDb.listMailbox(accountId, limit, offset),
+  markMailboxRead: (accountId, mailId) => defaultDb.markMailboxRead(accountId, mailId),
+  claimMailbox: (accountId, mailId) => defaultDb.claimMailbox(accountId, mailId),
+  adminSendMail: (input) => defaultDb.adminSendMail(input),
   sendFriendRequest: (fromId, code) => defaultDb.sendFriendRequest(fromId, code),
   respondFriendRequest: (accountId, fromId, accept) => defaultDb.respondFriendRequest(accountId, fromId, accept),
   removeFriend: (accountId, friendId) => defaultDb.removeFriend(accountId, friendId),
