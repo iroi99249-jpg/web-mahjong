@@ -412,11 +412,12 @@ function drawLimitedOverlay(s,t,fade,c,w,h,p) {
     if(inQ>0&&outQ>0){
       const ease=1-Math.pow(1-inQ,3), overshoot=1+Math.sin(Math.min(1,inQ)*Math.PI)*0.06;
       const scale=(.6+.4*ease)*overshoot, alpha=fade*inQ*outQ;
-      c.save(); c.translate(cx,cy-minWH*.3); c.scale(scale,scale); c.globalAlpha=alpha; c.textAlign='center'; c.textBaseline='middle';
-      c.font='700 '+Math.round(minWH*.045)+'px sans-serif'; c.fillStyle='rgba(255,240,200,.92)';
+      const ey=h*.13;
+      c.save(); c.translate(cx,ey); c.scale(scale,scale); c.globalAlpha=alpha; c.textAlign='center'; c.textBaseline='middle';
+      c.font='700 '+Math.round(minWH*.036)+'px sans-serif'; c.fillStyle='rgba(255,240,200,.92)';
       c.shadowColor='rgba(255,190,60,.9)'; c.shadowBlur=12;
-      c.fillText('期 間 限 定',0,-minWH*.052);
-      const fs=minWH*.115;
+      c.fillText('期 間 限 定',0,-minWH*.04);
+      const fs=minWH*.07;
       const grad=c.createLinearGradient(0,-fs*.6,0,fs*.6);
       grad.addColorStop(0,'#fff7cf'); grad.addColorStop(.45,'#ffd94d'); grad.addColorStop(.55,'#ffb52e'); grad.addColorStop(1,'#fff0a6');
       c.font='900 '+Math.round(fs)+'px sans-serif'; c.fillStyle=grad;
@@ -431,8 +432,8 @@ function drawLimitedOverlay(s,t,fade,c,w,h,p) {
       c.restore();
       // Spark burst at the slam moment.
       if(t>1050&&t<1500){const bq=1-(t-1050)/450;
-        for(let i=0;i<12;i++){const a=i/12*Math.PI*2+t*.001, d=(1-bq)*minWH*.3;
-          c.fillStyle=p[i%3]; c.globalAlpha=fade*bq; c.beginPath(); c.arc(cx+Math.cos(a)*d,cy-minWH*.3+Math.sin(a)*d*.6,2.4,0,Math.PI*2); c.fill();}
+        for(let i=0;i<12;i++){const a=i/12*Math.PI*2+t*.001, d=(1-bq)*minWH*.22;
+          c.fillStyle=p[i%3]; c.globalAlpha=fade*bq; c.beginPath(); c.arc(cx+Math.cos(a)*d,h*.13+Math.sin(a)*d*.6,2.4,0,Math.PI*2); c.fill();}
         c.globalAlpha=1;}
     }
   }
@@ -485,7 +486,7 @@ function drawLimitedOverlay(s,t,fade,c,w,h,p) {
         for(let x=w;x>=0;x-=22){const y=h*(B.base+B.hgt)+Math.sin(x*.006+t*B.sp+B.ph)*B.amp+Math.sin(x*.017-t*B.sp*1.7)*B.amp*.35; c.lineTo(x,y);}
         c.closePath();
         const g=c.createLinearGradient(0,h*B.base,0,h*(B.base+B.hgt));
-        g.addColorStop(0,'rgba('+B.col+','+(.5*shimmer)+')'); g.addColorStop(.55,'rgba('+B.col+','+(.22*shimmer)+')'); g.addColorStop(1,'rgba('+B.col+',0)');
+        g.addColorStop(0,'rgba('+B.col+','+(.36*shimmer)+')'); g.addColorStop(.55,'rgba('+B.col+','+(.15*shimmer)+')'); g.addColorStop(1,'rgba('+B.col+',0)');
         c.fillStyle=g; c.globalAlpha=fade; c.fill();}
       // Light rays fanning from the horizon glow.
       const pulse=.5+.5*Math.sin(t*.0022);
