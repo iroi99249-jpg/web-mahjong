@@ -2718,8 +2718,46 @@ function sfxWavUrl(name){
   } catch(e){ return Promise.resolve(null); }
 }
 const sfxUrls = {}, sfxPool = {};
+// CC0 Mahjong sound sources. Local synthesized effects remain the fallback.
+const REMOTE_SFX = {
+  discard: 'https://sfxmint.com/dl/mahjong-04.mp3',
+  tileContact: 'https://sfxmint.com/dl/mahjong-06.mp3',
+  tileReveal: 'https://sfxmint.com/dl/mahjong-05.mp3',
+  draw: 'https://sfxmint.com/dl/mahjong-10.mp3'
+};
+const remoteSfx = {};
 function initSfx(){
   for (const name of Object.keys(SFX)) sfxWavUrl(name).then(url => { if (url) sfxUrls[name] = url; });
+  for (const [name, url] of Object.entries(REMOTE_SFX)) {
+    try {
+      const a = new Audio();
+      a.preload = 'auto';
+      a.src = url;
+      a.load();
+      remoteSfx[name] = { audio: a, failed: false };
+      a.addEventListener('error', () => { remoteSfx[name].failed = true; });
+    } catch(e) { remoteSfx[name] = { audio: null, failed: true }; }
+  }
+}
+function playRemoteSfx(name, fallbackName){
+  const entry = remoteSfx[name];
+  if (!entry || entry.failed || !entry.audio) return false;
+  const source = entry.audio;
+  if (source.readyState < 2) {
+    if (fallbackName) playSfxLive(fallbackName);
+    return true;
+  }
+  try {
+    const a = new Audio(REMOTE_SFX[name]);
+    a.preload = 'auto';
+    a.volume = Math.min(1, settings.seVolume / 100 * 1.7);
+    const p = a.play();
+    if (p && p.catch) p.catch(() => { if (fallbackName) playSfxLive(fallbackName); });
+    return true;
+  } catch(e) {
+    if (fallbackName) playSfxLive(fallbackName);
+    return true;
+  }
 }
 const sfxLastAt = {};
 function playSfx(name){
@@ -2728,6 +2766,8 @@ function playSfx(name){
     const now = Date.now();
     if (sfxLastAt[name] && now - sfxLastAt[name] < 50) return; // same-sound retrigger guard
     sfxLastAt[name] = now;
+    const remoteName = name === 'click' ? 'discard' : name === 'chi' || name === 'pon' ? 'tileContact' : name === 'draw' ? 'draw' : null;
+    if (remoteName && playRemoteSfx(remoteName, name)) return;
     const url = sfxUrls[name];
     if (url) {
       const pool = sfxPool[name] || (sfxPool[name] = []);
@@ -2890,6 +2930,7 @@ let lastWinSfxAt = 0;
 function playWin(mine){
   lastWinSfxAt = Date.now();
   const t = state && state.game && state.game.result ? state.game.result.type : null;
+  playRemoteSfx('tileReveal', null);
   if (t === 'ron') playSfx('ron');
   else if (t === 'tsumo') playSfx('tsumo');
   else playSfx(mine ? 'winMine' : 'winOther');
