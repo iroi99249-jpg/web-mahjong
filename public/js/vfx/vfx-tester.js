@@ -7,7 +7,7 @@
 
   const effects = [
     ['ron_lightning','RON','雷'],
-    ['ron_dragon','RON','一閃'],
+    ['ron_issen','RON','一閃'],
     ['ron_meteor','RON','メテオ'],
     ['ron_sakura','RON','桜'],
     ['ron_wave','RON','波'],
@@ -69,7 +69,7 @@
 
     const hand=document.createElement('div');
     hand.className='woHand woFade nexusVfxTestHand';hand.id='woStage2';
-    if(id==='ron_dragon'){
+    if(id==='ron_issen'){
       const sample=['一','二','三','四','五','六','七','八','九','東','東','白','發','中'];
       sample.forEach((value,index)=>{
         const tile=document.createElement('span');
@@ -106,7 +106,7 @@
     if(id==='ron_lightning'&&window.NexusVFX)ok=window.NexusVFX.play({eventId:'preview-'+id,duration:4500});
     else if(window.NexusRonVFX)ok=window.NexusRonVFX.play(id,{eventId:'preview-'+id});
     if(!ok){stopPreview();card.textContent='演出を開始できませんでした。ページを再読み込みしてください。';return;}
-    if(id==='ron_dragon'){
+    if(id==='ron_issen'){
       previewTimers.push(setTimeout(()=>{winner.classList.add('in');hand.classList.add('in');},520));
       previewTimers.push(setTimeout(()=>{score.classList.add('in');points.classList.add('in');},2220));
     }
