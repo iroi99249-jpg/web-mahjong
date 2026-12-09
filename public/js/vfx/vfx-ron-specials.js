@@ -387,7 +387,56 @@ function drawIssenAftermath(s, t, fade, ctx, w, h) {
   s.lastT = t;
 }
 
-function draw(s,t) {
+function drawLimitedOverlay(s,t,fade,c,w,h,p) {
+    const cx=w*.5, cy=h*.53, minWH=Math.min(w,h);
+    // Prismatic edge frame with cycling hues.
+    c.save();
+    const hue=(t*.04)%360;
+    c.strokeStyle='hsl('+hue+',95%,68%)'; c.lineWidth=3; c.shadowColor='hsl('+((hue+60)%360)+',95%,70%)'; c.shadowBlur=16;
+    c.globalAlpha=fade*.9;
+    const inset=10, r=18, x0=inset, y0=inset, x1=w-inset, y1=h-inset;
+    c.beginPath();
+    c.moveTo(x0+r,y0); c.lineTo(x1-r,y0); c.quadraticCurveTo(x1,y0,x1,y0+r); c.lineTo(x1,y1-r); c.quadraticCurveTo(x1,y1,x1-r,y1);
+    c.lineTo(x0+r,y1); c.quadraticCurveTo(x0,y1,x0,y1-r); c.lineTo(x0,y0+r); c.quadraticCurveTo(x0,y0,x0+r,y0); c.closePath(); c.stroke();
+    c.strokeStyle='hsla('+((hue+120)%360)+',95%,75%,.5)'; c.lineWidth=1.2; c.shadowBlur=0;
+    c.beginPath(); c.moveTo(x0+7,y0+7); c.lineTo(x1-7,y0+7); c.lineTo(x1-7,y1-7); c.lineTo(x0+7,y1-7); c.closePath(); c.stroke();
+    c.restore();
+    // Rainbow diamond sparkles.
+    for(let i=0;i<16;i++){const sx=((i*67)%100)/100*w, sy=((i*41)%100)/100*h, tw=Math.abs(Math.sin(t*.002+i*1.93));
+      if(tw<.25)continue; const sz=(3+(i%4)*1.6)*tw;
+      c.save(); c.translate(sx,sy); c.fillStyle='hsl('+((t*.05+i*24)%360)+',95%,72%)'; c.globalAlpha=fade*tw;
+      c.shadowColor=c.fillStyle; c.shadowBlur=10;
+      c.beginPath(); c.moveTo(0,-sz*2); c.quadraticCurveTo(sz*.5,-sz*.5,sz*2,0); c.quadraticCurveTo(sz*.5,sz*.5,0,sz*2); c.quadraticCurveTo(-sz*.5,sz*.5,-sz*2,0); c.quadraticCurveTo(-sz*.5,-sz*.5,0,-sz*2); c.fill(); c.restore();}
+    // LIMITED emblem: slams in mid-show, holds, then dissolves.
+    const inQ=Math.max(0,Math.min(1,(t-1050)/320)), outQ=t>2650?Math.max(0,1-(t-2650)/650):1;
+    if(inQ>0&&outQ>0){
+      const ease=1-Math.pow(1-inQ,3), overshoot=1+Math.sin(Math.min(1,inQ)*Math.PI)*0.06;
+      const scale=(.6+.4*ease)*overshoot, alpha=fade*inQ*outQ;
+      c.save(); c.translate(cx,cy-minWH*.3); c.scale(scale,scale); c.globalAlpha=alpha; c.textAlign='center'; c.textBaseline='middle';
+      c.font='700 '+Math.round(minWH*.045)+'px sans-serif'; c.fillStyle='rgba(255,240,200,.92)';
+      c.shadowColor='rgba(255,190,60,.9)'; c.shadowBlur=12;
+      c.fillText('期 間 限 定',0,-minWH*.052);
+      const fs=minWH*.115;
+      const grad=c.createLinearGradient(0,-fs*.6,0,fs*.6);
+      grad.addColorStop(0,'#fff7cf'); grad.addColorStop(.45,'#ffd94d'); grad.addColorStop(.55,'#ffb52e'); grad.addColorStop(1,'#fff0a6');
+      c.font='900 '+Math.round(fs)+'px sans-serif'; c.fillStyle=grad;
+      c.shadowColor='rgba(255,170,30,.95)'; c.shadowBlur=26;
+      c.fillText('L I M I T E D',0,fs*.18);
+      c.shadowBlur=0; c.strokeStyle='rgba(120,60,0,.55)'; c.lineWidth=1.4;
+      c.strokeText('L I M I T E D',0,fs*.18);
+      // Ribbon lines flanking the emblem.
+      c.strokeStyle='rgba(255,215,90,.8)'; c.lineWidth=2;
+      const rw=minWH*.34;
+      c.beginPath(); c.moveTo(-rw,fs*.62); c.lineTo(rw,fs*.62); c.stroke();
+      c.restore();
+      // Spark burst at the slam moment.
+      if(t>1050&&t<1500){const bq=1-(t-1050)/450;
+        for(let i=0;i<12;i++){const a=i/12*Math.PI*2+t*.001, d=(1-bq)*minWH*.3;
+          c.fillStyle=p[i%3]; c.globalAlpha=fade*bq; c.beginPath(); c.arc(cx+Math.cos(a)*d,cy-minWH*.3+Math.sin(a)*d*.6,2.4,0,Math.PI*2); c.fill();}
+        c.globalAlpha=1;}
+    }
+  }
+  function draw(s,t) {
     const {ctx:c,w,h,id,random:r}=s, p=palette(id), cx=w*.5, cy=h*.53;
     c.clearRect(0,0,w,h);
     const fade=Math.min(1,t/250)*Math.min(1,(DURATION-t)/650);
@@ -500,6 +549,7 @@ function draw(s,t) {
         c.fillStyle=g; c.beginPath(); c.ellipse(0,-42,5,58,0,0,Math.PI*2); c.fill();
         c.fillStyle='#ffffff'; c.shadowColor=p[2]; c.shadowBlur=16; c.beginPath(); c.arc(0,0,4.4,0,Math.PI*2); c.fill(); c.restore();}
     }
+    if (id==='ron_aurora' || id==='tsumo_galaxy') drawLimitedOverlay(s,t,fade,c,w,h,p);
     // Shared restrained particles, capped for mobile GPUs.
     const count=id==='ron_issen'?0:(s.lowPower?24:54);
     for(let i=0;i<count;i++){const a=i*2.399+t*.00015, dist=(i*37+t*.035)%(Math.min(w,h)*.48), x=cx+Math.cos(a)*dist, y=cy+Math.sin(a)*dist*.72;
