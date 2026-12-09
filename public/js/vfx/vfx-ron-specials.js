@@ -275,14 +275,125 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
   }
 }
 
+
+function issenCenter(s) {
+  const hand = s.handTarget;
+  return hand && hand.w ? [hand.x, hand.y] : [s.w * .5, s.h * .53];
+}
+function spawnSparks(s, x, y, n, power) {
+  if (!s.sparks) s.sparks = [];
+  const p = palette(s.id), r = s.random;
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2, sp = (0.6 + r() * 2.6) * (power || 1);
+    s.sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.7, life: 1, decay: 0.008 + r() * 0.016, size: 1 + r() * 2.6, c: p[Math.floor(r() * 3) % 3] });
+  }
+  if (s.sparks.length > 260) s.sparks.splice(0, s.sparks.length - 260);
+}
+function drawIssenBackdrop(s, t, fade, ctx, w, h) {
+  const [hx, hy] = issenCenter(s);
+  const clamp = v => Math.max(0, Math.min(1, v));
+  // Persistent warm aura behind the hand.
+  glow(ctx, hx, hy, Math.min(w, h) * .34, 'rgb(255,150,60)', .10 * fade);
+  if (t < 580) {
+    // Iaido charge: light converges, wind streaks sweep the whole screen.
+    const q = clamp(t / 580);
+    glow(ctx, hx, hy, Math.min(w, h) * (.30 - .16 * q), 'rgb(255,190,90)', .16 + .30 * q);
+    ctx.save();
+    ctx.globalAlpha = fade * .35 * (0.4 + 0.6 * q);
+    ctx.strokeStyle = '#ffd9a0'; ctx.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const yy = hy + ((i * 53) % 160) - 80, off = ((t * 1.4 + i * 211) % (w * 1.3)) - w * .15;
+      ctx.lineWidth = 1 + (i % 3);
+      ctx.beginPath(); ctx.moveTo(off, yy); ctx.lineTo(off + 90 + q * 130, yy); ctx.stroke();
+    }
+    ctx.restore();
+    // Thin horizontal blade-line gathers at hand height.
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    const lg = ctx.createLinearGradient(0, 0, w, 0);
+    lg.addColorStop(0, 'rgba(255,180,80,0)'); lg.addColorStop(.5, 'rgba(255,240,200,' + (0.55 * q) + ')'); lg.addColorStop(1, 'rgba(255,180,80,0)');
+    ctx.fillStyle = lg; ctx.fillRect(0, hy - 1, w, 2);
+    ctx.restore();
+  }
+  // Brief warm wash on the last three impacts.
+  if (s.handTarget) {
+    const cuts = getRonSlashPaths(s.handTarget, w, h);
+    for (let i = 3; i < cuts.length; i++) {
+      const a = clamp(1 - Math.abs(t - cuts[i].hit) / 90);
+      if (a > 0) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = a * .14 * fade; ctx.fillStyle = '#ffdf9e'; ctx.fillRect(0, 0, w, h); ctx.restore(); }
+    }
+  }
+}
+function drawIssenAftermath(s, t, fade, ctx, w, h) {
+  const [hx, hy] = issenCenter(s);
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const p = palette(s.id);
+  // Shatter flash + twin shockwaves sweeping the whole screen.
+  if (t >= 1440 && t < 1780) {
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = clamp(1 - (t - 1440) / 340) * .5 * fade;
+    ctx.fillStyle = '#fff3d0'; ctx.fillRect(0, 0, w, h); ctx.restore();
+  }
+  if (t >= 1440 && t < 2600) {
+    const q = (t - 1440) / 1160;
+    for (let ring = 0; ring < 2; ring++) {
+      const qq = q - ring * .16; if (qq <= 0 || qq >= 1) continue;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = fade * (1 - qq) * .55;
+      ctx.strokeStyle = ring ? '#ffb45c' : '#fff0c5'; ctx.lineWidth = 3.5 * (1 - qq) + .6;
+      ctx.shadowColor = '#ffcf7d'; ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.arc(hx, hy, 24 + qq * Math.max(w, h) * .72, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+  }
+  // Diagonal afterglow bands (the cross the blades left in the air).
+  if (t >= 1500 && t < 3300) {
+    const a = clamp((t - 1500) / 260) * clamp((3300 - t) / 700);
+    ctx.save(); ctx.translate(hx, hy); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = a * .16 * fade;
+    for (const ang of [-0.62, 0.62]) {
+      ctx.save(); ctx.rotate(ang);
+      const bg = ctx.createLinearGradient(-w, 0, w, 0);
+      bg.addColorStop(0, 'rgba(255,170,70,0)'); bg.addColorStop(.5, 'rgba(255,230,170,.9)'); bg.addColorStop(1, 'rgba(255,170,70,0)');
+      ctx.fillStyle = bg; ctx.fillRect(-w, -13, w * 2, 26); ctx.restore();
+    }
+    ctx.restore();
+  }
+  // Ember rain: warm sparks drifting down across the screen after the burst.
+  if (t > 1560) {
+    const n = s.lowPower ? 20 : 42;
+    for (let i = 0; i < n; i++) {
+      const seed = i * 31.7, x = ((i * 67) % 100) / 100 * w + Math.sin(t * .0011 + seed) * 22;
+      const y = ((seed * 13 + t * (0.028 + (i % 4) * 0.008)) % (h + 30)) - 15;
+      const tw = .45 + .55 * Math.abs(Math.sin(t * .003 + seed));
+      ctx.save(); ctx.globalAlpha = fade * tw * .8; ctx.fillStyle = p[i % 3];
+      ctx.shadowColor = '#ffb45c'; ctx.shadowBlur = 7;
+      ctx.beginPath(); ctx.arc(x, y, 1.1 + (i % 3) * .8, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+  }
+  // Impact sparks (physics, spawned from frame()).
+  if (s.sparks && s.sparks.length) {
+    const dt = Math.min(50, Math.max(1, t - (s.lastT || t)));
+    const next = [];
+    for (const sp of s.sparks) {
+      sp.x += sp.vx * dt * .06; sp.y += sp.vy * dt * .06; sp.vy += .0035 * dt; sp.vx *= .992; sp.life -= sp.decay * dt * .06;
+      if (sp.life <= 0) continue;
+      ctx.save(); ctx.globalAlpha = Math.max(0, sp.life) * fade; ctx.fillStyle = sp.c;
+      ctx.shadowColor = sp.c; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.size * sp.life + .3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      next.push(sp);
+    }
+    s.sparks = next;
+  }
+  s.lastT = t;
+}
+
 function draw(s,t) {
     const {ctx:c,w,h,id,random:r}=s, p=palette(id), cx=w*.5, cy=h*.53;
     c.clearRect(0,0,w,h);
-    if(id==='ron_issen')drawHandRevealMask(s,t,c,w,h);
-    c.save(); c.globalCompositeOperation='lighter';
     const fade=Math.min(1,t/250)*Math.min(1,(DURATION-t)/650);
+    if(id==='ron_issen'){drawIssenBackdrop(s,t,fade,c,w,h);drawHandRevealMask(s,t,c,w,h);}
+    c.save(); c.globalCompositeOperation='lighter';
     if (id==='ron_issen') {
       drawRonMultiSlash(s,t,fade,c,w,h);
+      drawIssenAftermath(s,t,fade,c,w,h);
     } else if (id==='ron_meteor') {
       for(let i=0;i<4;i++){const start=500+i*430, q=Math.max(0,Math.min(1,(t-start)/620)); if(q<=0||q>=1)continue;
         const x=w*(.18+i*.21)+(i%2?1:-1)*q*w*.25, y=-40+q*(h*.62);
@@ -371,10 +482,18 @@ function draw(s,t) {
     const s=active;
     if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
     const elapsed=now-s.startedAt;
-    const hitTimes=s.id==='ron_issen'&&s.handTarget ? getRonSlashPaths(s.handTarget,s.w,s.h).map(cut=>cut.hit) : [];
+    const cuts=s.id==='ron_issen'&&s.handTarget ? getRonSlashPaths(s.handTarget,s.w,s.h) : [];
+    const hitTimes=cuts.map(cut=>cut.hit);
     while(s.id==='ron_issen'&&s.nextImpact<hitTimes.length&&elapsed>=hitTimes[s.nextImpact]){
-      triggerImpactShake(s,s.nextImpact===hitTimes.length-1);
+      const last=s.nextImpact===hitTimes.length-1, cut=cuts[s.nextImpact];
+      triggerImpactShake(s,last);
+      if(cut)spawnSparks(s,cut.impact[0],cut.impact[1],last?44:14+Math.round(cut.power*10),cut.power);
       s.nextImpact++;
+    }
+    if(s.id==='ron_issen'&&!s.burstDone&&elapsed>=1440){
+      s.burstDone=true;
+      const [bx,by]=issenCenter(s);
+      spawnSparks(s,bx,by,s.lowPower?40:85,1.5);
     }
     draw(s,elapsed);s.frames++;
     if(now-s.fpsAt>=1200){const fps=s.frames*1000/(now-s.fpsAt);s.lowPower=fps<48;s.frames=0;s.fpsAt=now;}
@@ -390,7 +509,7 @@ function draw(s,t) {
     const reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const now=performance.now();
     const handEl=id==='ron_issen'?overlay.querySelector('.woHand'):null;
-    const s={...made,id,overlay,handEl,handTarget:null,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,nextImpact:0,shakeTimer:0};
+    const s={...made,id,overlay,handEl,handTarget:null,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,sparks:[],burstDone:false,lastT:0,frames:0,fpsAt:now,reduced,nextImpact:0,shakeTimer:0};
     resize(s);refreshHandTarget(s);
     const staticFrame=id==='ron_issen'?2200:1400;
     s.resize=()=>{resize(s);refreshHandTarget(s);if(reduced)draw(s,staticFrame);};
