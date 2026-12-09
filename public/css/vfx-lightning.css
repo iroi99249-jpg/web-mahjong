@@ -67,11 +67,18 @@ body.nexusSlashHit > main {
   76% { transform:scale(1.025); }
   100% { transform:scale(1); }
 }
-#winOverlay[data-fx="ron_dragon"].nexusSlashImpact #woCard {
-  animation:nexusSlashCardPunch 300ms cubic-bezier(.16,.8,.28,1);
+#winOverlay[data-fx="ron_dragon"].nexusSlashImpact {
+  animation:nexusSlashOverlayNudge 230ms cubic-bezier(.16,.8,.28,1);
+}
+@keyframes nexusSlashOverlayNudge {
+  0% { transform:translate3d(0,0,0); filter:brightness(1); }
+  28% { transform:translate3d(-2px,1px,0); filter:brightness(1.12); }
+  55% { transform:translate3d(2px,-1px,0); filter:brightness(1.04); }
+  78% { transform:translate3d(-1px,0,0); filter:brightness(1.02); }
+  100% { transform:translate3d(0,0,0); filter:none; }
 }
 @media (prefers-reduced-motion:reduce) {
-  #winOverlay[data-fx="ron_dragon"].nexusSlashImpact #woCard { animation:none; }
+  #winOverlay[data-fx="ron_dragon"].nexusSlashImpact { animation:none; }
 }
 
 /* NEXUS SLASH: score breaks through after the glass fracture. */
@@ -203,30 +210,16 @@ body.nexusSlashHit > main {
   72% { transform:scale(1.035); filter:brightness(1.12); }
   100% { transform:scale(1); filter:none; }
 }
-#winOverlay[data-fx="ron_dragon"].nexusSlashFinalHit #woCard {
+#winOverlay[data-fx="ron_dragon"].nexusSlashFinalHit {
   animation:nexusSlashFinalPunch 360ms cubic-bezier(.12,.86,.2,1) both;
 }
 #winOverlay[data-fx="ron_dragon"].nexusSlashFinalHit .woTitle {
   text-shadow:0 0 22px rgba(255,247,216,1),0 0 54px rgba(255,190,88,.98),0 3px 12px rgba(0,0,0,.92);
 }
 @media (prefers-reduced-motion:reduce) {
-  #winOverlay[data-fx="ron_dragon"].nexusSlashFinalHit #woCard { animation:none; }
+  #winOverlay[data-fx="ron_dragon"].nexusSlashFinalHit { animation:none; }
 }
 
 
 
 
-/* One hand-wide pane reacts together; individual tile elements never fly apart. */
-#winOverlay[data-fx="ron_dragon"] .woHand.nexusHandShatter {
-  transform-origin:center;
-  animation:nexusHandGlassBurst 360ms cubic-bezier(.14,.82,.22,1) both;
-}
-@keyframes nexusHandGlassBurst {
-  0% { transform:translateY(0) scale(1); filter:brightness(1); }
-  22% { transform:translateY(-4px) scale(1.045); filter:brightness(1.5) saturate(1.1); }
-  52% { transform:translateY(1px) scale(.99); filter:brightness(1.18); }
-  100% { transform:translateY(0) scale(1); filter:none; }
-}
-@media (prefers-reduced-motion:reduce) {
-  #winOverlay[data-fx="ron_dragon"] .woHand.nexusHandShatter { animation:none; }
-}
