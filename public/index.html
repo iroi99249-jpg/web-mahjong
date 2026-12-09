@@ -959,6 +959,8 @@
           <div id="setPageSound" style="display:none">
             <div class="setRow"><span>効果音（SE）</span><span class="setOpts"><button id="setSeOn" onclick="setSetting('seEnabled', true)">オン</button><button id="setSeOff" onclick="setSetting('seEnabled', false)">オフ</button></span></div>
             <div class="setRow" id="setSeVolRow"><span>SE音量</span><span class="setSlider"><input type="range" id="setSeVol" min="0" max="100" step="1" value="50" oninput="setSetting('seVolume', Number(this.value))" onchange="if (soundOn) playTurn()"><span id="setSeVolVal">50%</span></span></div>
+            <div class="setRow"><span>効果音テスト</span><span class="setOpts"><button onclick="testSfx('click')">打牌</button><button onclick="testSfx('draw')">ツモ</button><button onclick="testSfx('chi')">鳴き</button><button onclick="testSfx('win')">和了</button></span></div>
+            <p class="muted">ボタンを押すと各効果音を試聴できます。初回は音源の読み込み中に合成音で再生される場合があります。</p>
             <p class="muted">iPhoneの消音モードでも音が出ます（効果音オンのとき）。</p>
             <div class="setRow"><span>BGM</span><span class="setOpts"><button id="setBgmOn" disabled>オン</button><button id="setBgmOff" disabled>オフ</button></span></div>
             <div class="setRow"><span>BGM音量</span><span class="setSlider"><input type="range" id="setBgmVol" min="0" max="100" step="1" value="50" disabled><span id="setBgmVolVal">50%</span></span></div>
@@ -2799,6 +2801,10 @@ function playClick(){ playSfx('click'); }
 function playTurn(){ playSfx('turn'); }
 function playRiichi(){ playSfx('riichi'); }
 function playThump(){ playSfx('thump'); }
+function testSfx(name){
+  if (name === 'win') { playRemoteSfx('tileReveal', null); playSfx('thump'); return; }
+  playSfx(name);
+}
 initSfx();
 function startCountUp(target){
   const el = $('woPoints'); if (!el || !woState) return;
