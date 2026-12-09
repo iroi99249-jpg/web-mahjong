@@ -290,26 +290,31 @@ function drawRonMultiSlash(state, time, fade, ctx, width, height) {
     s.canvas.width=0;s.canvas.height=0;
     if(s.canvas.parentNode)s.canvas.remove();
   }
-  function triggerImpactShake(s){
-    if(s.impactTriggered||s.reduced)return;
-    s.impactTriggered=true;
+  function triggerImpactShake(s,finalHit){
+    if(s.reduced)return;
     const body=document.body,overlay=document.getElementById('winOverlay');
+    if(s.shakeTimer)clearTimeout(s.shakeTimer);
     if(body){body.classList.remove('nexusSlashHit');void body.offsetWidth;body.classList.add('nexusSlashHit');}
     if(overlay){overlay.classList.remove('nexusSlashImpact');void overlay.offsetWidth;overlay.classList.add('nexusSlashImpact');}
     if(s.handEl){s.handEl.classList.remove('nexusHandHit');void s.handEl.offsetWidth;s.handEl.classList.add('nexusHandHit');}
+    if(finalHit&&overlay){overlay.classList.remove('nexusSlashFinalHit');void overlay.offsetWidth;overlay.classList.add('nexusSlashFinalHit');}
     s.shakeTimer=setTimeout(()=>{
       if(body)body.classList.remove('nexusSlashHit');
-      if(overlay)overlay.classList.remove('nexusSlashImpact');
+      if(overlay)overlay.classList.remove('nexusSlashImpact','nexusSlashFinalHit');
       if(s.handEl)s.handEl.classList.remove('nexusHandHit');
       s.shakeTimer=0;
-    },300);
+    },finalHit?360:230);
   }
   function frame(now){
     if(!active)return;
     const s=active;
     if(document.hidden){s.hiddenAt=s.hiddenAt||performance.now();s.raf=0;return;}
     const elapsed=now-s.startedAt;
-    if(s.id==='ron_dragon'&&elapsed>=430)triggerImpactShake(s);
+    const hitTimes=[675,860,1045];
+    while(s.id==='ron_dragon'&&s.nextImpact<hitTimes.length&&elapsed>=hitTimes[s.nextImpact]){
+      triggerImpactShake(s,s.nextImpact===2);
+      s.nextImpact++;
+    }
     draw(s,elapsed);s.frames++;
     if(now-s.fpsAt>=1200){const fps=s.frames*1000/(now-s.fpsAt);s.lowPower=fps<48;s.frames=0;s.fpsAt=now;}
     if(elapsed>=DURATION){stop();return;}
@@ -324,9 +329,9 @@ function drawRonMultiSlash(state, time, fade, ctx, width, height) {
     const reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const now=performance.now();
     const handEl=id==='ron_dragon'?overlay.querySelector('.woHand'):null;
-    const s={...made,id,overlay,handEl,handTarget:null,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,impactTriggered:false,shakeTimer:0};
+    const s={...made,id,overlay,handEl,handTarget:null,random:rng(hash(options&&options.eventId)),startedAt:now,raf:0,lowPower:false,frames:0,fpsAt:now,reduced,nextImpact:0,shakeTimer:0};
     resize(s);refreshHandTarget(s);
-    const staticFrame=id==='ron_dragon'?600:1400;
+    const staticFrame=id==='ron_dragon'?1320:1400;
     s.resize=()=>{resize(s);refreshHandTarget(s);if(reduced)draw(s,staticFrame);};
     s.visibility=()=>{
       if(document.hidden){if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;s.hiddenAt=s.hiddenAt||performance.now();}
