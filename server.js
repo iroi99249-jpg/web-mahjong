@@ -1637,6 +1637,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/mailbox/claim-all' && req.method === 'POST') {
       if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      await readBody(req);
       const token = parseCookies(req)[SESSION_COOKIE];
       if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
       const auth = await accountDb.getAccountBySession(token);
