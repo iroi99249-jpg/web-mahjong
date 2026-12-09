@@ -523,6 +523,30 @@
     color:#e6f4ee; font-size:17px; letter-spacing:.03em;
   }
   .lockerFxHeading span { color:#55D6F5; font-size:11px; letter-spacing:.16em; font-weight:800; }
+  .lockerSortBar {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px;
+    margin:0 0 16px; padding:11px 12px;
+    border:1px solid rgba(85,214,245,.14); border-radius:13px;
+    background:rgba(9,35,26,.66);
+  }
+  .lockerSortBar label {
+    display:flex; flex-direction:column; gap:6px; min-width:0;
+    color:#a9c4ba; font-size:11px; font-weight:700;
+  }
+  .lockerSortBar select {
+    width:100%; min-width:0; min-height:40px; padding:7px 9px;
+    border:1px solid rgba(147,195,178,.28); border-radius:9px;
+    background:#0d2a20; color:#e6f5ef; font-size:12px;
+  }
+  .lockerSortBar select:focus { outline:none; border-color:#55D6F5; box-shadow:0 0 0 3px rgba(85,214,245,.12); }
+  .lockerRarityGroup { margin:14px 0 18px; }
+  .lockerRarityGroupHead {
+    display:flex; align-items:center; gap:8px; padding:8px 2px 7px;
+    border-bottom:1px solid rgba(190,225,212,.13);
+  }
+  .lockerRarityGroupHead .rarityChip { min-width:38px; padding:3px 8px; text-align:center; }
+  .lockerRarityGroupName { color:#d4e8df; font-size:13px; font-weight:700; }
+  .lockerRarityGroupCount { margin-left:auto; color:#8fa99e; font-size:11px; }
   @media (max-width:640px) {
     #panelLocker { padding-left:14px; padding-right:14px; }
     #lockerBody .setLayout { display:block; }
@@ -548,6 +572,10 @@
     .lockerFxChoice { min-height:72px; padding:10px 11px; border-radius:12px; }
     .lockerFxLabel { font-size:15px; }
     .lockerFxHeading { margin:6px 0 8px; font-size:16px; }
+    .lockerSortBar { position:relative; grid-template-columns:1fr 1fr; gap:7px; padding:9px; }
+    .lockerSortBar label { font-size:10px; }
+    .lockerSortBar select { min-height:39px; padding:7px 6px; font-size:11px; }
+    .lockerRarityGroup { margin:12px 0 16px; }
     .perkRow { min-height:70px; }
     .perkRow .pname { font-size:15px; }
     .perkRow .prow { max-width:46%; }
@@ -666,6 +694,8 @@
     background:rgba(85,214,245,.07); border:1px solid rgba(85,214,245,.16);
     color:#cce9e4; line-height:1.6;
   }
+  .gachaRarityNote { margin:12px 0 7px; color:#c2d8cf; font-size:12px; font-weight:700; }
+  .gachaRarityFoot { margin:2px 0 12px; font-size:11px; line-height:1.6; }
   .gachaRarityGuide {
     display:flex; flex-wrap:wrap; gap:7px; margin:10px 0 14px;
   }
@@ -867,6 +897,21 @@
                   <span class="lockerFxCount" id="lockerTsumoCount">— / — 所持</span>
                 </button>
               </div>
+              <div class="lockerSortBar" role="group" aria-label="演出の並び替え">
+                <label for="lockerRarityOrder">レアリティ順
+                  <select id="lockerRarityOrder" onchange="setLockerRarityOrder(this.value)">
+                    <option value="desc">高い順（SSR → N）</option>
+                    <option value="asc">低い順（N → SSR）</option>
+                  </select>
+                </label>
+                <label for="lockerWithinRarityOrder">同ランク内
+                  <select id="lockerWithinRarityOrder" onchange="setLockerWithinRarityOrder(this.value)">
+                    <option value="default">標準</option>
+                    <option value="name">名前順</option>
+                    <option value="owned">所持済み優先</option>
+                  </select>
+                </label>
+              </div>
               <section class="lockerFxPanel" id="lockerRonPanel" aria-label="ロン演出一覧">
                 <h3 class="lockerFxHeading"><span>RON</span> ロン演出</h3>
                 <div id="lockerRon"></div>
@@ -965,12 +1010,14 @@
           <p class="muted">対局で和了すると「ガチャ券」が1枚もらえます。券を使って、まだ持っていない特別演出を当てよう。</p>
           <p style="margin:8px 0">ガチャ券：<b id="gachaTickets">0</b> 枚</p>
           <p class="muted gachaOddsPanel" id="gachaOdds"></p>
-          <div class="gachaRarityGuide" aria-label="レアリティ一覧">
-            <span class="gachaRarityItem"><i class="rarityChip" data-r="N">N</i> ノーマル</span>
-            <span class="gachaRarityItem"><i class="rarityChip" data-r="R">R</i> レア</span>
-            <span class="gachaRarityItem"><i class="rarityChip" data-r="SR">SR</i> スーパーレア</span>
-            <span class="gachaRarityItem"><i class="rarityChip" data-r="SSR">SSR</i> 最高レア</span>
+          <p class="muted gachaRarityNote">当選した場合のレアリティ配分（全ランクに未所持がある場合）</p>
+          <div class="gachaRarityGuide" aria-label="当選時のレアリティ確率">
+            <span class="gachaRarityItem"><i class="rarityChip" data-r="N">N</i><b>70%</b></span>
+            <span class="gachaRarityItem"><i class="rarityChip" data-r="R">R</i><b>20%</b></span>
+            <span class="gachaRarityItem"><i class="rarityChip" data-r="SR">SR</i><b>8%</b></span>
+            <span class="gachaRarityItem"><i class="rarityChip" data-r="SSR">SSR</i><b>2%</b></span>
           </div>
+          <p class="muted gachaRarityFoot">所持済みのランクは抽選対象外になり、残りのランクに確率が再配分されます。各ランク内では未所持の演出から均等に選ばれます。</p>
           <div id="gachaResult"><div id="gachaResultName">何が出るかな？</div><div id="gachaResultSub" class="muted"></div></div>
           <button class="gachaBig" id="gachaPullBtn">ガチャを回す</button>
           <button class="gachaBig gxPull10" id="gachaPull10Btn" style="margin-top:8px">10連ガチャ（券10枚）</button>
@@ -1248,6 +1295,24 @@ let acctTitles = null; // { titles, equipped } from /api/account/me (Locker)
 let acctIsAdmin = false; // admin accounts (server-side ADMIN_PLAYER_CODES) may preview effects
 let lockerCat = 'fx';
 let lockerFxType = 'ron';
+function readLockerSortPreference(key, fallback, allowed) {
+  try {
+    const value = localStorage.getItem(key);
+    return allowed.includes(value) ? value : fallback;
+  } catch (e) { return fallback; }
+}
+let lockerRarityOrder = readLockerSortPreference('nexus.locker.rarity-order.v1', 'desc', ['desc', 'asc']);
+let lockerWithinRarityOrder = readLockerSortPreference('nexus.locker.within-rarity.v1', 'default', ['default', 'name', 'owned']);
+function setLockerRarityOrder(value) {
+  lockerRarityOrder = value === 'asc' ? 'asc' : 'desc';
+  try { localStorage.setItem('nexus.locker.rarity-order.v1', lockerRarityOrder); } catch (e) {}
+  renderPerks();
+}
+function setLockerWithinRarityOrder(value) {
+  lockerWithinRarityOrder = ['name', 'owned'].includes(value) ? value : 'default';
+  try { localStorage.setItem('nexus.locker.within-rarity.v1', lockerWithinRarityOrder); } catch (e) {}
+  renderPerks();
+}
 function showLockerFxType(type){
   lockerFxType = type === 'tsumo' ? 'tsumo' : 'ron';
   const isRon = lockerFxType === 'ron';
@@ -1448,20 +1513,57 @@ function renderPerks(){
   if (!boxes.ron || !boxes.tsumo) return;
   const catalog = acctPerks && Array.isArray(acctPerks.catalog) ? acctPerks.catalog : [];
   const owned = new Set(acctPerks && Array.isArray(acctPerks.perks) ? acctPerks.perks.map(p => p.id) : []);
+  const raritySelect = $('lockerRarityOrder');
+  const withinSelect = $('lockerWithinRarityOrder');
+  if (raritySelect) raritySelect.value = lockerRarityOrder;
+  if (withinSelect) withinSelect.value = lockerWithinRarityOrder;
+
+  const rarityOrder = lockerRarityOrder === 'asc' ? ['N', 'R', 'SR', 'SSR'] : ['SSR', 'SR', 'R', 'N'];
+  const rarityLabels = { N: 'ノーマル', R: 'レア', SR: 'スーパーレア', SSR: '最高レア' };
   for (const slot of ['ron', 'tsumo']) {
     const items = catalog.filter(p => p.type === slot);
     const ownedCount = 1 + items.filter(p => owned.has(p.id)).length; // normal effect is always available
     const countEl = $(slot === 'ron' ? 'lockerRonCount' : 'lockerTsumoCount');
     if (countEl) countEl.textContent = `${ownedCount} / ${items.length + 1} 所持`;
   }
-  if (!acctPerks || !catalog.length) { boxes.ron.innerHTML = '<p class="muted">演出がありません</p>'; boxes.tsumo.innerHTML = ''; return; }
+  if (!acctPerks || !catalog.length) {
+    boxes.ron.innerHTML = '<p class="muted">演出がありません</p>';
+    boxes.tsumo.innerHTML = '';
+    return;
+  }
+
   for (const slot of ['ron', 'tsumo']) {
     const eq = acctPerks.equipped[slot];
-    let html = perkRowHtml(slot, null, '通常演出', eq === null ? 'equipped' : 'owned');
-    for (const p of acctPerks.catalog.filter(p => p.type === slot)) {
-      html += perkRowHtml(slot, p.id, p.name, eq === p.id ? 'equipped' : (owned.has(p.id) ? 'owned' : 'locked'));
+    const items = [
+      { id: null, name: '通常演出', rarity: 'N', state: eq === null ? 'equipped' : 'owned', order: -1 },
+      ...catalog.filter(p => p.type === slot).map((p, index) => ({
+        id: p.id, name: p.name, rarity: p.rarity || 'N',
+        state: eq === p.id ? 'equipped' : (owned.has(p.id) ? 'owned' : 'locked'),
+        order: index,
+      })),
+    ];
+    let html = '';
+    for (const rarity of rarityOrder) {
+      const groupItems = items.filter(item => item.rarity === rarity);
+      if (!groupItems.length) continue;
+      if (lockerWithinRarityOrder === 'name') {
+        groupItems.sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+      } else if (lockerWithinRarityOrder === 'owned') {
+        const stateRank = state => state === 'equipped' ? 0 : state === 'owned' ? 1 : 2;
+        groupItems.sort((a, b) => stateRank(a.state) - stateRank(b.state) || a.order - b.order);
+      } else {
+        groupItems.sort((a, b) => a.order - b.order);
+      }
+      html += `<section class="lockerRarityGroup" data-rarity="${rarity}">
+        <div class="lockerRarityGroupHead">
+          <span class="rarityChip" data-r="${rarity}">${rarity}</span>
+          <span class="lockerRarityGroupName">${rarityLabels[rarity]}</span>
+          <span class="lockerRarityGroupCount">${groupItems.length}種類</span>
+        </div>
+        ${groupItems.map(item => perkRowHtml(slot, item.id, item.name, item.state)).join('')}
+      </section>`;
     }
-    boxes[slot].innerHTML = html;
+    boxes[slot].innerHTML = html || '<p class="muted">演出がありません</p>';
   }
   for (const slot of ['ron', 'tsumo']) {
     boxes[slot].querySelectorAll('button[data-equip]').forEach(btn => {
