@@ -210,20 +210,20 @@ function sha256Hex(s) {
  * NOT a perk — it is the absence of an equipped perk (NULL).
  */
 const PERK_CATALOG = [
-  { id: 'ron_lightning', type: 'ron', name: 'ライトニング' },
-  { id: 'ron_issen', type: 'ron', name: '一閃' },
-  { id: 'ron_meteor', type: 'ron', name: 'メテオ' },
-  { id: 'ron_sakura', type: 'ron', name: 'サクラ' },
-  { id: 'ron_wave', type: 'ron', name: 'ビッグウェーブ' },
-  { id: 'ron_eclipse', type: 'ron', name: 'エクリプス' },
-  { id: 'tsumo_moon', type: 'tsumo', name: 'ムーンライト' },
-  { id: 'tsumo_nexus', type: 'tsumo', name: 'ネクサス' },
-  { id: 'tsumo_rainbow', type: 'tsumo', name: 'レインボー' },
-  { id: 'tsumo_flame', type: 'tsumo', name: 'フレイム' },
-  { id: 'tsumo_star', type: 'tsumo', name: 'シューティングスター' },
-  { id: 'tsumo_snow', type: 'tsumo', name: 'スノー' },
-  { id: 'tsumo_gold', type: 'tsumo', name: 'ゴールデン' },
-  { id: 'tsumo_forest', type: 'tsumo', name: 'フォレスト' },
+  { id: 'ron_lightning', type: 'ron', name: 'ライトニング', rarity: 'SR' },
+  { id: 'ron_issen', type: 'ron', name: '一閃', rarity: 'SSR' },
+  { id: 'ron_meteor', type: 'ron', name: 'メテオ', rarity: 'SR' },
+  { id: 'ron_sakura', type: 'ron', name: 'サクラ', rarity: 'N' },
+  { id: 'ron_wave', type: 'ron', name: 'ビッグウェーブ', rarity: 'R' },
+  { id: 'ron_eclipse', type: 'ron', name: 'エクリプス', rarity: 'SSR' },
+  { id: 'tsumo_moon', type: 'tsumo', name: 'ムーンライト', rarity: 'R' },
+  { id: 'tsumo_nexus', type: 'tsumo', name: 'ネクサス', rarity: 'SR' },
+  { id: 'tsumo_rainbow', type: 'tsumo', name: 'レインボー', rarity: 'SR' },
+  { id: 'tsumo_flame', type: 'tsumo', name: 'フレイム', rarity: 'R' },
+  { id: 'tsumo_star', type: 'tsumo', name: 'シューティングスター', rarity: 'N' },
+  { id: 'tsumo_snow', type: 'tsumo', name: 'スノー', rarity: 'N' },
+  { id: 'tsumo_gold', type: 'tsumo', name: 'ゴールデン', rarity: 'R' },
+  { id: 'tsumo_forest', type: 'tsumo', name: 'フォレスト', rarity: 'N' },
 ];
 const PERKS_BY_ID = new Map(PERK_CATALOG.map(p => [p.id, p]));
 
@@ -1313,16 +1313,34 @@ function createDb(options) {
     const ts = now();
     try {
       if (hit) {
-        const prize = unowned[Math.floor(rand() * unowned.length)];
+        // Rarity-weighted pick among unowned prizes (SSR is rarest).
+        const RW = { SSR: 1, SR: 3, R: 6, N: 10 };
+        const totalW = unowned.reduce((s2, p2) => s2 + (RW[p2.rarity] || 10), 0);
+        let roll = rand() * totalW, prize = unowned[unowned.length - 1];
+        for (const p2 of unowned) { roll -= (RW[p2.rarity] || 10); if (roll < 0) { prize = p2; break; } }
         await exec('INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, prize.id, ts]);
         await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, 0, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = 0, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.tickets - 1, ts]);
-        return { ok: true, drop: prize.id, rate, pity: 0, tickets: st.tickets - 1 };
+        return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', rate, pity: 0, tickets: st.tickets - 1 };
       }
       await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_pity = excluded.gacha_pity, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.pity + 1, st.tickets - 1, ts]);
     } catch (e) {
       return { ok: false, category: 'unavailable' };
     }
     return { ok: true, drop: null, rate, pity: st.pity + 1, tickets: st.tickets - 1 };
+  }
+
+  async function pullGachaMany(accountId, count, rng) {
+    const results = [];
+    let last = null;
+    const n = Math.max(1, Math.min(10, count | 0));
+    for (let i = 0; i < n; i++) {
+      const r = await pullGacha(accountId, rng);
+      if (!r.ok) return results.length ? { ok: true, results, tickets: last.tickets, pity: last.pity } : r;
+      last = r;
+      results.push({ drop: r.drop, rarity: r.rarity || null });
+      if (r.allOwned) break;
+    }
+    return { ok: true, results, tickets: last ? last.tickets : 0, pity: last ? last.pity : 0 };
   }
 
   async function gachaState(accountId) {
@@ -1948,7 +1966,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.

@@ -1657,7 +1657,25 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
       }
       const st = await accountDb.gachaState(auth.account.id).catch(() => null);
-      return sendJSON(res, 200, { ok: true, drop: r.drop, allOwned: !!r.allOwned, rate: r.rate, pity: r.pity, tickets: r.tickets, unowned: st && st.ok ? st.unowned : null });
+      return sendJSON(res, 200, { ok: true, drop: r.drop, rarity: r.rarity || null, allOwned: !!r.allOwned, rate: r.rate, pity: r.pity, tickets: r.tickets, unowned: st && st.ok ? st.unowned : null });
+    }
+    if (url.pathname === '/api/gacha/pull10' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      touchAccountSeen(auth.account.id);
+      const r = await accountDb.pullGachaMany(auth.account.id, 10);
+      if (!r.ok) {
+        if (r.category === 'no-tickets') return sendJSON(res, 400, { error: 'ガチャ券がありません', code: 'no-tickets' });
+        return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      }
+      const st = await accountDb.gachaState(auth.account.id).catch(() => null);
+      return sendJSON(res, 200, { ok: true, results: r.results, tickets: r.tickets, pity: r.pity, rate: st && st.ok ? st.rate : null, unowned: st && st.ok ? st.unowned : null });
     }
     if (url.pathname === '/api/friends' && req.method === 'GET') {
       const token = parseCookies(req)[SESSION_COOKIE];
