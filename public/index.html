@@ -1083,6 +1083,109 @@
 .mailAdminPanel .mailAdminNote{font-size:11px;color:#91b8aa;line-height:1.5}
 @media(max-width:520px){.mailAdminPanel{padding:13px}.mailAdminPanel .adminMailGrid{grid-template-columns:1fr}.mailAdminPanel .wide{grid-column:auto}}
 </style>
+<style>
+
+/* ===== NEXUS GACHA REBUILD: RELIC GATE ===== */
+#gachaModal .modalWin{border:1px solid rgba(85,214,245,.52)!important;box-shadow:0 0 30px rgba(35,177,210,.16),0 20px 52px rgba(0,0,0,.62)!important;background:linear-gradient(155deg,rgba(7,29,27,.98),rgba(4,17,20,.98))!important}
+.gachaBtn{background:rgba(11,47,52,.72)!important;border-color:rgba(85,214,245,.58)!important;color:#c9f8ff!important}
+#gachaModal .gachaBig{color:#05252d!important;background:linear-gradient(180deg,#b9f5ff,#55d6f5 58%,#239bb7)!important;box-shadow:0 8px 24px rgba(45,183,213,.2),inset 0 1px rgba(255,255,255,.75)!important}
+#gachaModal .gachaBig.gxPull10{color:#dffaff!important;background:linear-gradient(145deg,#16465a,#102a42)!important;border:1px solid rgba(115,185,255,.5)!important;box-shadow:inset 0 1px rgba(255,255,255,.08)!important}
+#gachaModal .gachaBig:disabled{opacity:.4!important;filter:saturate(.55)}
+.gxSkip{background:rgba(8,35,43,.9)!important;border-color:rgba(85,214,245,.55)!important;color:#c9f8ff!important}
+# gachaResult{}
+#gachaResult{min-height:190px!important;padding:10px 4px 14px!important;overflow:visible!important;gap:7px!important}
+# gachaResultName{}
+#gachaResultName{width:100%;color:#e6fbff!important;text-shadow:0 0 18px rgba(85,214,245,.22)!important;font-size:20px!important}
+#gachaResultSub{min-height:20px;color:#9fc9d0!important;font-size:12px}
+.gxStage.nxGate{--nx-a:#b4d0d8;--nx-b:#edfaff;position:relative;display:block;width:min(100%,290px);height:164px;margin:0 auto;isolation:isolate;overflow:visible;filter:drop-shadow(0 12px 18px rgba(0,0,0,.28));animation:nxGateEnter .6s cubic-bezier(.2,.85,.25,1) both}
+.gxStage.nxGate[data-grade="R"]{--nx-a:#55d6f5;--nx-b:#baf7ff}
+.gxStage.nxGate[data-grade="SR"]{--nx-a:#7d9cff;--nx-b:#d8e6ff}
+.gxStage.nxGate[data-grade="SSR"]{--nx-a:#a5f8ff;--nx-b:#ffffff}
+.nxGateBackdrop{position:absolute;inset:8px 20px 6px;border-radius:50%;background:radial-gradient(ellipse,rgba(45,167,191,.22),rgba(15,74,83,.10) 42%,transparent 72%);filter:blur(4px);opacity:.8}
+.nxGateRing{position:absolute;left:50%;top:76px;width:126px;height:126px;margin:-63px 0 0 -63px;border:1px solid rgba(107,218,236,.58);border-radius:50%;box-shadow:0 0 20px rgba(85,214,245,.18),inset 0 0 18px rgba(85,214,245,.08)}
+.nxGateRing:before,.nxGateRing:after{content:"";position:absolute;inset:9px;border:1px dashed rgba(167,238,248,.43);border-radius:50%}
+.nxGateRing:after{inset:19px;border-style:solid;border-color:rgba(85,214,245,.2)}
+.nxGateRing.ring2{width:154px;height:154px;margin:-77px 0 0 -77px;border-color:rgba(85,214,245,.24);border-style:dashed}
+.nxGateRing.ring3{width:98px;height:98px;margin:-49px 0 0 -49px;border-color:rgba(214,250,255,.55)}
+.nxGateOrbit{position:absolute;left:50%;top:76px;width:182px;height:64px;margin:-32px 0 0 -91px;border:1px solid rgba(141,231,245,.4);border-radius:50%;transform:rotate(-24deg);opacity:.78}
+.nxGateOrbit:before,.nxGateOrbit:after{content:"";position:absolute;width:7px;height:7px;top:50%;margin-top:-3px;border-radius:50%;background:#c7faff;box-shadow:0 0 12px #55d6f5}
+.nxGateOrbit:before{left:12%}.nxGateOrbit:after{right:12%}
+.nxGateCore{position:absolute;left:50%;top:76px;width:62px;height:76px;margin:-44px 0 0 -31px;border:1px solid rgba(222,252,255,.95);border-radius:12px;background:linear-gradient(145deg,rgba(245,255,255,.98),rgba(118,214,229,.92) 48%,rgba(28,111,134,.98));box-shadow:0 0 13px rgba(85,214,245,.62),0 0 34px rgba(85,214,245,.35),inset 0 2px 5px rgba(255,255,255,.9),inset 0 -8px 14px rgba(0,51,69,.35);transform:perspective(300px) rotateY(-16deg) rotateX(7deg);z-index:3;display:grid;place-items:center}
+.nxGateCore:before{content:"";position:absolute;inset:5px;border:1px solid rgba(255,255,255,.5);border-radius:8px}
+.nxGateGlyph{font-family:serif;font-weight:900;font-size:30px;line-height:1;color:#073d50;text-shadow:0 1px rgba(255,255,255,.9),0 0 12px rgba(255,255,255,.8)}
+.nxGateCore:after{content:"NEXUS";position:absolute;bottom:5px;font-size:6px;font-weight:900;letter-spacing:.22em;color:rgba(3,49,64,.8)}
+.nxGateFloor{position:absolute;left:50%;top:139px;width:158px;height:20px;margin-left:-79px;border-radius:50%;background:radial-gradient(ellipse,rgba(85,214,245,.34),rgba(85,214,245,.07) 48%,transparent 73%);filter:blur(2px);transform:scaleX(.9)}
+.nxGateLabel{position:absolute;left:0;right:0;bottom:-1px;text-align:center;color:#8eddea;font-size:8px;font-weight:900;letter-spacing:.28em;text-shadow:0 0 12px rgba(85,214,245,.5)}
+.nxGateSweep{position:absolute;left:50%;top:76px;width:142px;height:142px;margin:-71px 0 0 -71px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 72%,rgba(189,250,255,.68) 82%,transparent 91%);mask:radial-gradient(circle,transparent 57%,#000 59%,#000 61%,transparent 63%);opacity:.0}
+.nxGateCharge .nxGateCore{animation:nxCoreFloat 1.25s ease-in-out infinite,nxCorePulse .72s ease-in-out infinite alternate}
+.nxGateCharge .nxGateRing{animation:nxRingSpin 5s linear infinite}
+.nxGateCharge .ring2{animation:nxRingSpin 8s linear infinite reverse}
+.nxGateCharge .ring3{animation:nxRingSpin 3s linear infinite}
+.nxGateCharge .nxGateOrbit{animation:nxOrbit 2.4s linear infinite}
+.nxGateCharge .nxGateSweep{opacity:.9;animation:nxSweep 1.3s linear infinite}
+.nxGate[data-grade="R"] .nxGateCore{box-shadow:0 0 16px rgba(85,214,245,.85),0 0 45px rgba(85,214,245,.58),inset 0 2px 5px white}
+.nxGate[data-grade="SR"] .nxGateCore{box-shadow:0 0 22px rgba(125,156,255,.9),0 0 56px rgba(125,156,255,.58),inset 0 2px 5px white}
+.nxGate[data-grade="SSR"] .nxGateCore{box-shadow:0 0 28px rgba(200,252,255,1),0 0 68px rgba(85,214,245,.88),0 0 105px rgba(125,156,255,.35),inset 0 2px 8px white}
+.nxGateGlitch{animation:nxGateGlitch .11s steps(2) 4}
+.nxGateGlitch .nxGateCore{filter:brightness(2) saturate(1.8)}
+.nxGateOpen .nxGateRing{animation:nxRingExpand .7s ease-out both}
+.nxGateOpen .ring2{animation:nxRingExpand .9s ease-out both}
+.nxGateOpen .nxGateCore{animation:nxCoreRise .7s cubic-bezier(.15,.85,.2,1) both}
+.nxGateOpen .nxGateOrbit{animation:nxOrbitBurst .75s ease-out both}
+.nxGateOpen .nxGateSweep{opacity:1;animation:nxSweep .5s linear 2}
+.nxGateFlash{position:absolute;left:50%;top:76px;width:210px;height:150px;margin:-75px 0 0 -105px;z-index:5;pointer-events:none;border-radius:50%;background:radial-gradient(ellipse,rgba(245,255,255,.95),rgba(85,214,245,.35) 32%,transparent 70%);animation:nxFlashBurst .68s ease-out both}
+.nxGateShard{position:absolute;left:50%;top:76px;width:5px;height:12px;border-radius:2px;background:linear-gradient(#fff,#55d6f5);box-shadow:0 0 8px rgba(85,214,245,.85);z-index:6;pointer-events:none;animation:nxShardFly .78s cubic-bezier(.12,.72,.22,1) forwards}
+.nxGateParticle{position:absolute;top:36px;left:50%;width:4px;height:4px;border-radius:50%;background:#d5fbff;box-shadow:0 0 10px #55d6f5;pointer-events:none;z-index:7;animation:nxParticleFly 1.15s ease-out forwards}
+@keyframes nxGateEnter{from{opacity:0;transform:translateY(12px) scale(.88);filter:blur(4px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes nxCoreFloat{0%,100%{transform:perspective(300px) translateY(0) rotateY(-16deg) rotateX(7deg)}50%{transform:perspective(300px) translateY(-7px) rotateY(16deg) rotateX(-5deg)}}
+@keyframes nxCorePulse{from{filter:brightness(.9)}to{filter:brightness(1.35)}}
+@keyframes nxRingSpin{to{transform:rotate(360deg)}}
+@keyframes nxOrbit{to{transform:rotate(336deg)}}
+@keyframes nxSweep{to{transform:rotate(360deg)}}
+@keyframes nxGateGlitch{0%{transform:translateX(-3px);filter:hue-rotate(90deg)}50%{transform:translateX(3px);filter:invert(.2)}100%{transform:translateX(0);filter:none}}
+@keyframes nxRingExpand{0%{opacity:1;transform:scale(.75)}100%{opacity:0;transform:scale(1.65)}}
+@keyframes nxCoreRise{0%{transform:perspective(300px) translateY(0) scale(1)}45%{transform:perspective(300px) translateY(-18px) scale(1.18)}100%{transform:perspective(300px) translateY(-7px) scale(1.05);filter:brightness(1.45)}}
+@keyframes nxOrbitBurst{to{opacity:0;transform:rotate(30deg) scale(1.5)}}
+@keyframes nxFlashBurst{0%{opacity:0;transform:scale(.25)}30%{opacity:1}100%{opacity:0;transform:scale(1.5)}}
+@keyframes nxShardFly{to{transform:translate(var(--nx-dx),var(--nx-dy)) rotate(var(--nx-rot)) scale(.2);opacity:0}}
+@keyframes nxParticleFly{to{transform:translate(var(--nx-dx),var(--nx-dy)) scale(.1);opacity:0}}
+.gxFrame{display:inline-flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:min(230px,90vw);padding:17px 24px!important;border-radius:18px!important;border:1px solid rgba(135,228,242,.55)!important;background:linear-gradient(145deg,rgba(13,55,64,.96),rgba(5,25,34,.98))!important;box-shadow:0 0 22px rgba(85,214,245,.2),inset 0 1px rgba(255,255,255,.1)!important;animation:nxRewardReveal .55s cubic-bezier(.16,.9,.2,1.2) both}
+.gxFrame.frame-R{border-color:rgba(85,214,245,.78)!important;box-shadow:0 0 28px rgba(85,214,245,.27),inset 0 0 20px rgba(85,214,245,.08)!important}
+.gxFrame.frame-SR{border-color:rgba(142,167,255,.85)!important;box-shadow:0 0 32px rgba(117,149,255,.32),inset 0 0 24px rgba(117,149,255,.1)!important;background:linear-gradient(145deg,rgba(30,47,91,.96),rgba(7,24,42,.98))!important}
+.gxFrame.frame-SSR{border:1px solid transparent!important;background:linear-gradient(145deg,rgba(12,54,67,.98),rgba(7,24,42,.99)) padding-box,linear-gradient(130deg,#e9ffff,#55d6f5,#8b9dff,#f1fdff,#55d6f5) border-box!important;box-shadow:0 0 18px rgba(85,214,245,.55),0 0 55px rgba(110,146,255,.2),inset 0 0 22px rgba(85,214,245,.11)!important}
+.gxFrame .gxHalo{z-index:0;width:210px;height:210px;margin:-105px 0 0 -105px;background:conic-gradient(transparent,#55d6f5,transparent,#9aaaff,transparent);opacity:.24}
+.gxResultEyebrow{color:#83dfea!important;letter-spacing:.24em!important;font-size:9px!important}
+.gxResultName{font-size:24px!important;color:#f2fdff!important;text-shadow:0 0 18px rgba(85,214,245,.34)!important}
+.gxResultType{color:#9fcbd4!important;letter-spacing:.18em}
+.gxFrame .rarityChip{margin-top:6px}
+.gxGrid{gap:7px!important}
+.gxTile{min-height:70px;border-radius:12px!important;border-color:rgba(130,198,210,.28)!important;background:linear-gradient(150deg,rgba(13,46,54,.96),rgba(5,23,31,.98))!important;color:#e8fbff!important}
+.gxTile.frame-R{border-color:rgba(85,214,245,.8)!important;box-shadow:inset 0 0 14px rgba(85,214,245,.1),0 0 10px rgba(85,214,245,.08)}
+.gxTile.frame-SR{border-color:rgba(142,167,255,.85)!important;box-shadow:inset 0 0 14px rgba(119,150,255,.12),0 0 12px rgba(119,150,255,.17)}
+.gxTile.frame-SSR{border:1px solid transparent!important;background:linear-gradient(145deg,rgba(9,46,57,.98),rgba(7,24,42,.98)) padding-box,linear-gradient(130deg,#e9ffff,#55d6f5,#8b9dff,#fff,#55d6f5) border-box!important;box-shadow:0 0 15px rgba(85,214,245,.3)}
+.gxTile.miss{opacity:.5!important;background:rgba(10,25,29,.72)!important}
+.gxTileType{color:#86c9d5!important}
+.gxTile.gxUpgradeShake{animation:gxTileShake .55s ease-in-out both,nxTileUpgradeGlow .55s ease-in-out both!important}
+.rarityChip[data-r="N"]{background:#c9d8de!important;color:#1b3038!important}
+.rarityChip[data-r="R"]{background:linear-gradient(90deg,#8beeff,#42c7eb)!important;color:#042a35!important}
+.rarityChip[data-r="SR"]{background:linear-gradient(90deg,#d9e1ff,#829dff)!important;color:#19294b!important}
+.rarityChip[data-r="SSR"]{background:linear-gradient(90deg,#eaffff,#55d6f5,#a5b7ff,#f5ffff)!important;color:#123543!important}
+@keyframes nxRewardReveal{0%{opacity:0;transform:translateY(12px) scale(.85);filter:blur(5px)}70%{opacity:1;transform:translateY(-2px) scale(1.03)}100%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes nxTileUpgradeGlow{50%{filter:brightness(2.1);box-shadow:0 0 30px rgba(85,214,245,.8)}}
+@media(max-width:420px){
+ #gachaResult{min-height:178px!important;padding:8px 2px 10px!important}
+ .gxStage.nxGate{height:154px;width:min(100%,270px)}
+ .nxGateRing{top:71px}.nxGateRing.ring2{top:71px}.nxGateRing.ring3{top:71px}.nxGateOrbit{top:71px}.nxGateCore{top:71px}.nxGateFloor{top:131px}.nxGateSweep{top:71px}
+ .nxGateFlash{top:71px}.nxGateShard{top:71px}
+ .gxTile{min-height:64px!important;padding:4px 2px!important}
+ .gxTile b{font-size:10px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .gxStage.nxGate,.nxGateCharge .nxGateCore,.nxGateCharge .nxGateRing,.nxGateCharge .ring2,.nxGateCharge .ring3,.nxGateCharge .nxGateOrbit,.nxGateCharge .nxGateSweep,.nxGateOpen .nxGateRing,.nxGateOpen .ring2,.nxGateOpen .nxGateCore,.nxGateOpen .nxGateOrbit,.nxGateOpen .nxGateSweep,.nxGateFlash,.nxGateShard,.nxGateParticle,.gxFrame{animation:none!important}
+}
+body.noanim .gxStage.nxGate,body.noanim .gxFrame,body.noanim .gxTile{animation:none!important}
+
+</style>
 </head>
 <body>
 <header><h1>麻雀</h1><span id="roomInfo"></span></header>
@@ -4083,7 +4186,117 @@ async function nextHand(){
   catch(e){ playSfx('error'); alert(e.message); }
 }
 </script>
-<script src="/js/vfx/vfx-tester.js"></script>
+<script src="/js/vfx/vfx-tester.js">
+
+/* ===== NEXUS GACHA REBUILD: RELIC GATE MOTION ===== */
+function gxStageHtml() {
+  return '<span class="gxStage nxGate" data-grade="N" aria-label="NEXUSゲート演出">' +
+    '<span class="nxGateBackdrop"></span>' +
+    '<span class="nxGateRing ring2"></span><span class="nxGateRing"></span><span class="nxGateRing ring3"></span>' +
+    '<span class="nxGateOrbit"></span>' +
+    '<span class="nxGateCore"><i class="nxGateGlyph">N</i></span>' +
+    '<span class="nxGateSweep"></span><span class="nxGateFloor"></span>' +
+    '<span class="nxGateLabel">NEXUS GATE // STANDBY</span></span>';
+}
+function gxSetGrade(stage, grade) {
+  if (!stage) return;
+  stage.dataset.grade = RARITY_ORDER.includes(grade) ? grade : 'N';
+  const labels = { N:'SIGNAL STABLE', R:'ENERGY DETECTED', SR:'CORE OVERLOAD', SSR:'LIMIT BREAK' };
+  const label = stage.querySelector('.nxGateLabel');
+  if (label) label.textContent = 'NEXUS GATE // ' + (labels[stage.dataset.grade] || 'SYNC');
+  stage.setAttribute('aria-label', (labels[stage.dataset.grade] || 'N') + ' rarity reveal');
+}
+function gxFlash(stage, grade) {
+  if (!stage) return;
+  const flash = document.createElement('span');
+  flash.className = 'nxGateFlash';
+  flash.style.opacity = grade === 'N' ? '.55' : grade === 'SSR' ? '1' : '.8';
+  stage.appendChild(flash);
+  setTimeout(() => flash.remove(), 720);
+}
+function gxBurstCapsule(stage, capsule, grade) {
+  if (!stage) return;
+  stage.classList.add('nxGateOpen');
+  const count = grade === 'SSR' ? 24 : grade === 'SR' ? 16 : grade === 'R' ? 11 : 5;
+  const spread = grade === 'SSR' ? 120 : 88;
+  for (let i = 0; i < count; i++) {
+    const shard = document.createElement('span');
+    shard.className = 'nxGateShard';
+    const angle = Math.PI * 2 * i / count + Math.random() * .25;
+    const dist = spread * (.55 + Math.random() * .55);
+    shard.style.setProperty('--nx-dx', Math.round(Math.cos(angle) * dist) + 'px');
+    shard.style.setProperty('--nx-dy', Math.round(Math.sin(angle) * dist) + 'px');
+    shard.style.setProperty('--nx-rot', Math.round(Math.random() * 540 - 270) + 'deg');
+    if (grade === 'N') shard.style.opacity = '.35';
+    stage.appendChild(shard);
+    setTimeout(() => shard.remove(), 900);
+  }
+  gxFlash(stage, grade);
+  if (grade === 'SSR') gxConfetti(stage, 22);
+  else if (grade === 'SR') gxConfetti(stage, 10);
+  if (grade !== 'N') playSfx('thump');
+}
+function gxConfetti(stage, n) {
+  if (!stage) return;
+  const total = Math.min(30, Math.max(1, Number(n) || 12));
+  for (let i = 0; i < total; i++) {
+    const particle = document.createElement('span');
+    particle.className = 'nxGateParticle';
+    const angle = Math.PI * 2 * i / total + Math.random() * .35;
+    const dist = 48 + Math.random() * 92;
+    particle.style.setProperty('--nx-dx', Math.round(Math.cos(angle) * dist) + 'px');
+    particle.style.setProperty('--nx-dy', Math.round(Math.sin(angle) * dist - 22) + 'px');
+    particle.style.animationDelay = (Math.random() * .18) + 's';
+    if (i % 4 === 0) particle.style.background = '#ffffff';
+    stage.appendChild(particle);
+    setTimeout(() => particle.remove(), 1400);
+  }
+}
+async function runGachaFx(stage, capsule, grade, fakeout) {
+  if (!stage) return;
+  const finalGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
+  const gi = RARITY_ORDER.indexOf(finalGrade);
+  onChargeStart();
+  stage.classList.add('nxGateCharge');
+  await gxWait(950);
+  const stopAt = fakeout ? Math.max(1, gi - 1) : gi;
+  for (let s = 1; s <= stopAt; s++) {
+    if (gxSeq && gxSeq.skip) break;
+    const next = RARITY_ORDER[s];
+    gxSetGrade(stage, next);
+    onRankUp(next);
+    gxFlash(stage, next);
+    await gxWait(next === 'SSR' ? 620 : 440);
+  }
+  if (finalGrade === 'SSR' && fakeout && !(gxSeq && gxSeq.skip)) {
+    const label = stage.querySelector('.nxGateLabel');
+    if (label) label.textContent = 'NEXUS GATE // SIGNAL LOST';
+    stage.classList.add('nxGateGlitch');
+    onFakeoutGlitch();
+    await gxWait(420);
+    stage.classList.remove('nxGateGlitch');
+    gxSetGrade(stage, 'SSR');
+    onSsrBreak();
+    gxFlash(stage, 'SSR');
+    await gxWait(320);
+  } else if (finalGrade === 'SSR') {
+    gxSetGrade(stage, 'SSR');
+    if (gxSeq && gxSeq.skip) {
+      onSsrBreak();
+      await new Promise(resolve => setTimeout(resolve, 260));
+    }
+  }
+  stage.classList.remove('nxGateCharge');
+  gxBurstCapsule(stage, null, finalGrade);
+  await gxWait(420);
+}
+function gxFrameHtml(grade, inner) {
+  const safeGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
+  return '<span class="gxFrame frame-' + safeGrade + '">' +
+    (safeGrade === 'SSR' ? '<span class="gxHalo"></span>' : '') + inner + '</span>';
+}
+
+</script>
 
 </body>
 </html>
