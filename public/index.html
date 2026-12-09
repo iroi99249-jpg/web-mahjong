@@ -790,6 +790,55 @@
     .helpAction { padding:10px; }
     .helpAction p, .helpStep p, .helpNote p, .helpFeatureList li { font-size:11px; }
   }
+
+  /* ---- Illustrated yaku reference: tile patterns and expandable entries ---- */
+  .yakuLegend { display:grid; gap:5px; margin:10px 0 12px; padding:10px 12px; border:1px solid rgba(85,214,245,.14); border-radius:11px; background:rgba(85,214,245,.045); color:#a9c4b8; font-size:11px; line-height:1.65; }
+  .yakuLegend b { color:#55D6F5; }
+  .yakuIntroStats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin:12px 0 17px; }
+  .yakuIntroStats span { padding:9px 5px; border:1px solid rgba(85,214,245,.15); border-radius:11px; background:rgba(85,214,245,.055); color:#abc5ba; text-align:center; font-size:10px; }
+  .yakuIntroStats b { display:block; color:#e8f8f4; font-size:20px; line-height:1.2; }
+  .yakuCategory { margin:18px 0 22px; }
+  .yakuCategoryHead { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:9px; padding:0 2px 9px; border-bottom:1px solid rgba(170,215,196,.18); }
+  .yakuCategoryHead h4 { margin:0; color:#e7f6ef; font-size:17px; }
+  .yakuCategoryHead p { margin:3px 0 0; color:#91b2a3; font-size:11px; }
+  .yakuCategoryHead > span { flex:none; color:#55D6F5; font-size:11px; font-weight:700; }
+  .yakuEntry { margin:7px 0; border:1px solid rgba(170,215,196,.14); border-radius:12px; background:rgba(255,255,255,.025); overflow:hidden; }
+  .yakuEntry[open] { border-color:rgba(85,214,245,.34); background:rgba(85,214,245,.035); }
+  .yakuEntry summary { display:flex; align-items:center; gap:9px; min-height:48px; padding:10px 12px; cursor:pointer; list-style:none; }
+  .yakuEntry summary::-webkit-details-marker { display:none; }
+  .yakuEntryTitle { flex:1; min-width:0; color:#e4f3ec; font-size:13px; font-weight:700; }
+  .yakuHan { flex:none; padding:4px 7px; border-radius:7px; color:#07272d; background:#78d9e9; font-size:10px; font-weight:800; white-space:nowrap; }
+  .yakuman .yakuHan { color:#26152b; background:linear-gradient(90deg,#ffb0b8,#ffe07a,#a7ffbe,#a8d9ff,#e0a1f5); }
+  .bonus .yakuHan { color:#362700; background:#f5d276; }
+  .yakuChevron { flex:none; color:#78bdc8; font-size:17px; transition:transform .16s; }
+  .yakuEntry[open] .yakuChevron { transform:rotate(180deg); }
+  .yakuEntryBody { padding:0 12px 13px; }
+  .yakuEntryBody > p:first-child { margin:0 0 10px; color:#bdd2c8; font-size:12px; line-height:1.7; }
+  .yakuExampleLabel { display:block; margin:5px 0 7px; color:#80c9d5; font-size:10px; font-weight:800; letter-spacing:.04em; }
+  .yakuHand { display:flex; flex-wrap:wrap; align-items:stretch; gap:7px; padding:10px; border-radius:10px; background:rgba(1,13,9,.48); border:1px solid rgba(160,204,185,.10); }
+  .yakuGroup { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px; min-width:0; }
+  .yakuGroupTiles { display:flex; gap:2px; align-items:center; }
+  .yakuTile { display:inline-flex; align-items:center; justify-content:center; width:27px; height:34px; flex:none; padding:2px 1px; border-radius:4px; border:1px solid #c9c0aa; border-bottom:3px solid #b9a986; background:linear-gradient(180deg,#fffef9,#f5edda); box-shadow:0 2px 4px rgba(0,0,0,.2); color:#23324b; font-family:"Hiragino Mincho ProN","Yu Mincho",serif; font-size:11px; font-weight:800; line-height:1; }
+  .yakuTile.man { color:#1e4eae; }
+  .yakuTile.pin { color:#c22f50; }
+  .yakuTile.sou { color:#178344; }
+  .yakuTile.wind { color:#145d43; }
+  .yakuTile.haku { color:#335d9d; border-color:#aebbd0; }
+  .yakuTile.hatsu { color:#16884b; }
+  .yakuTile.chun { color:#d0443a; }
+  .yakuGroupLabel { color:#7fa095; font-size:9px; }
+  .yakuNote { margin:9px 0 0; padding:9px 10px; border-left:2px solid rgba(85,214,245,.6); border-radius:0 7px 7px 0; background:rgba(85,214,245,.045); color:#a8c4b8; font-size:11px; line-height:1.65; }
+  .yakuCategory.situational .yakuCategoryHead > span { color:#e4c779; }
+  .yakuCategory.bonus .yakuCategoryHead > span { color:#e4c779; }
+  @media (max-width:640px) {
+    .yakuEntry summary { gap:7px; min-height:46px; padding:9px 10px; }
+    .yakuEntryTitle { font-size:12px; }
+    .yakuHan { font-size:9px; padding:4px 6px; }
+    .yakuHand { gap:6px; padding:8px 6px; }
+    .yakuGroupTiles { gap:1px; }
+    .yakuTile { width:25px; height:32px; font-size:10px; }
+    .yakuIntroStats { gap:5px; }
+  }
 </style>
 <link rel="stylesheet" href="/css/vfx-lightning.css">
 
@@ -1203,14 +1252,298 @@
       </div>
 
       <div class="helpSection">
-        <div class="helpSectionTitle"><span>04</span><h3>役と点数の基本</h3></div>
-        <p class="helpLead">和了を目指して、手牌を役のある形に整えましょう。</p>
-        <div class="helpNote"><b>対応している主な役</b><p>立直、一発、門前清自摸和、平和、断么九、一盃口、二盃口、役牌（自風・場風・三元牌）、七対子、対々和、三暗刻、三色同順、三色同刻、一気通貫、混全帯么九、純全帯么九、混老頭、小三元、三槓子、混一色、清一色、ドラ・赤ドラ・裏ドラ。</p></div>
-        <div class="helpNote helpNoteGold"><b>役満</b><p>国士無双、四暗刻、大三元、小四喜・大四喜、字一色、緑一色、清老頭、九蓮宝燈、四槓子。役満の複合とダブル役満にも対応しています。</p></div>
+        <div class="helpSectionTitle"><span>04</span><h3>役一覧・牌のそろえ方</h3></div>
+        <p class="helpLead">このゲームで判定している役を、完成した牌姿の例つきで紹介します。各項目をタップすると、必要な牌と成立条件を確認できます。</p>
+        <div class="yakuLegend"><span><b>｜</b>で区切られたまとまりは面子または雀頭</span><span>×3＝同じ牌3枚／×4＝カン</span></div>
+        <div class="yakuIntroStats">
+          <span><b>20</b> 通常役</span><span><b>7</b> 状況役</span><span><b>10</b> 役満</span>
+        </div>
+        <section class="yakuCategory ">
+    <div class="yakuCategoryHead"><div><h4>通常役</h4><p>手牌の組み合わせで成立する役</p></div><span>20項目</span></div>
+    <details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">断么九（タンヤオ）</span><span class="yakuHan">1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>2〜8の数牌だけで手牌を作ります。1・9・字牌は一枚も使いません。鳴いても成立します。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span><span class="yakuTile man">4萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">3筒</span><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">4索</span><span class="yakuTile sou">5索</span><span class="yakuTile sou">6索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">6萬</span><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">5筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">数字の2〜8だけを使うのがポイント。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">役牌（白・發・中）</span><span class="yakuHan">各1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>三元牌の「白」「發」「中」のいずれかを3枚そろえて刻子にします。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span><span class="yakuTile pin">6筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">6索</span><span class="yakuTile sou">7索</span><span class="yakuTile sou">8索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">2萬</span><span class="yakuTile man">2萬</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">白・發・中は、それぞれ刻子にすると役になります。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">役牌（場風）</span><span class="yakuHan">1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>その局の場風と同じ風牌を3枚そろえます。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span><span class="yakuTile pin">6筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">6索</span><span class="yakuTile sou">7索</span><span class="yakuTile sou">8索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">例は東場。南場なら南、など局の場風に合わせます。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">役牌（自風）</span><span class="yakuHan">1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>自分の席に割り当てられた自風と同じ風牌を3枚そろえます。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">南</span><span class="yakuTile wind">南</span><span class="yakuTile wind">南</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span><span class="yakuTile pin">6筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">6索</span><span class="yakuTile sou">7索</span><span class="yakuTile sou">8索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">例は南家。自分の風は対局中のプレイヤー表示で確認できます。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">平和（ピンフ）</span><span class="yakuHan">1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>門前で4組すべてを順子にし、雀頭を役牌ではない牌にします。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span><span class="yakuTile man">4萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">3筒</span><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">4索</span><span class="yakuTile sou">5索</span><span class="yakuTile sou">6索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">6萬</span><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">5筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">一般的な麻雀では両面待ちも条件です。このゲームでは待ち形の細かな判定と符計算を簡略化しています。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">一盃口（イーペーコー）</span><span class="yakuHan">1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>門前で、同じ種類・同じ数字の順子を2組作ります。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span><span class="yakuTile man">4萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span><span class="yakuTile man">4萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">6筒</span><span class="yakuTile pin">7筒</span><span class="yakuTile pin">8筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">3索</span><span class="yakuTile sou">4索</span><span class="yakuTile sou">5索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">9索</span><span class="yakuTile sou">9索</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">同じ順子が2組必要です。鳴くと成立しません。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">二盃口（リャンペーコー）</span><span class="yakuHan">3翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>門前で、一盃口になる同じ順子のペアを2組作ります。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span><span class="yakuTile pin">6筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span><span class="yakuTile pin">6筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">9索</span><span class="yakuTile sou">9索</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">一盃口が2組ある形。七対子とは別の形として判定されます。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">七対子（チートイツ）</span><span class="yakuHan">2翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>同じ牌2枚のペアを7組そろえます。4枚同じ牌を2組のペアとして使うことはできません。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">雀頭</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">3萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">雀頭</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">5萬</span><span class="yakuTile man">5萬</span></div><span class="yakuGroupLabel">雀頭</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span></div><span class="yakuGroupLabel">雀頭</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">4筒</span><span class="yakuTile pin">4筒</span></div><span class="yakuGroupLabel">雀頭</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">6索</span><span class="yakuTile sou">6索</span></div><span class="yakuGroupLabel">雀頭</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">鳴かずに手牌だけで7種類のペアを作ります。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">対々和（トイトイ）</span><span class="yakuHan">2翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>4組すべてを刻子または槓子でそろえ、雀頭を1組作ります。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">順子は使いません。ポンやカンをしても成立します。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">三暗刻（サンアンコー）</span><span class="yakuHan">2翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>自分だけで完成させた暗刻を3組そろえます。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">4萬</span><span class="yakuTile man">5萬</span><span class="yakuTile man">6萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">ロン牌で完成した刻子は暗刻として数えません。例のように自摸で完成させると分かりやすい役です。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">三槓子（サンカンツ）</span><span class="yakuHan">2翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>槓子を3組作ります。残りは面子1組と雀頭です。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">槓子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span></div><span class="yakuGroupLabel">槓子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span></div><span class="yakuGroupLabel">槓子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">4萬</span><span class="yakuTile man">5萬</span><span class="yakuTile man">6萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">×4のグループはカン（同じ牌4枚）です。カンの後は補充牌を引きます。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">小三元（ショウサンゲン）</span><span class="yakuHan">2翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>三元牌のうち2種類を刻子、残り1種類を雀頭にします。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile hatsu">發</span><span class="yakuTile hatsu">發</span><span class="yakuTile hatsu">發</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile chun">中</span><span class="yakuTile chun">中</span></div><span class="yakuGroupLabel">雀頭</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">7索</span><span class="yakuTile sou">8索</span><span class="yakuTile sou">9索</span></div><span class="yakuGroupLabel">面子</span></div></div>
+      <p class="yakuNote">三元牌を3種類とも刻子にすると大三元（役満）になります。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">混老頭（ホンロウトウ）</span><span class="yakuHan">2翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>1・9の数牌と字牌だけで、4組の刻子と雀頭を作ります。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">9筒</span><span class="yakuTile pin">9筒</span><span class="yakuTile pin">9筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">1索</span><span class="yakuTile sou">1索</span><span class="yakuTile sou">1索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">順子は使いません。1・9牌と字牌だけで構成します。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">混全帯么九（チャンタ）</span><span class="yakuHan">門前2翻／鳴き1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>4組すべての面子と雀頭に、1・9牌または字牌を必ず含めます。字牌も使います。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span><span class="yakuTile man">9萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">1筒</span><span class="yakuTile pin">1筒</span><span class="yakuTile pin">1筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">9索</span><span class="yakuTile sou">9索</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">順子を含み、字牌も使う形です。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">純全帯么九（ジュンチャン）</span><span class="yakuHan">門前3翻／鳴き2翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>4組すべての面子と雀頭に、数牌の1または9を必ず含めます。字牌は使いません。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span><span class="yakuTile man">9萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">1筒</span><span class="yakuTile pin">1筒</span><span class="yakuTile pin">1筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">9索</span><span class="yakuTile sou">9索</span><span class="yakuTile sou">9索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">チャンタと似ていますが、字牌を一切使わない点が違います。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">三色同順（サンショクドウジュン）</span><span class="yakuHan">門前2翻／鳴き1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>萬子・筒子・索子の3種類で、同じ数字の並びの順子を1組ずつ作ります。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">1筒</span><span class="yakuTile pin">2筒</span><span class="yakuTile pin">3筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">1索</span><span class="yakuTile sou">2索</span><span class="yakuTile sou">3索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span><span class="yakuTile man">9萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">5筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">例では3種類すべてで123の順子をそろえています。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">三色同刻（サンショクドウコウ）</span><span class="yakuHan">2翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>萬子・筒子・索子の3種類で、同じ数字の刻子を1組ずつ作ります。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">5萬</span><span class="yakuTile man">5萬</span><span class="yakuTile man">5萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">5筒</span><span class="yakuTile pin">5筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">5索</span><span class="yakuTile sou">5索</span><span class="yakuTile sou">5索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">三色同順が同じ数字の順子なのに対し、こちらは同じ数字の刻子です。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">一気通貫（イッキツウカン）</span><span class="yakuHan">門前2翻／鳴き1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>同じ種類の数牌で、123・456・789の順子をすべて作ります。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">4萬</span><span class="yakuTile man">5萬</span><span class="yakuTile man">6萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span><span class="yakuTile man">9萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">萬子・筒子・索子のどれか1種類で1〜9を通します。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">混一色（ホンイツ）</span><span class="yakuHan">門前3翻／鳴き2翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>萬子・筒子・索子のうち1種類だけを使い、字牌も組み合わせます。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">4萬</span><span class="yakuTile man">5萬</span><span class="yakuTile man">6萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span><span class="yakuTile man">9萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">1種類の数牌と字牌だけで手牌を構成します。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">清一色（チンイツ）</span><span class="yakuHan">門前6翻／鳴き5翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>萬子・筒子・索子のうち、1種類の数牌だけで手牌を作ります。字牌は使いません。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">4萬</span><span class="yakuTile man">5萬</span><span class="yakuTile man">6萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span><span class="yakuTile man">9萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span><span class="yakuTile man">4萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">5萬</span><span class="yakuTile man">5萬</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">同じ種類の数牌だけで14枚を完成させます。</p>
+    </div>
+  </details>
+  </section>
+        <section class="yakuCategory situational">
+    <div class="yakuCategoryHead"><div><h4>状況役</h4><p>リーチ・ツモ・局の進行状況で成立する役</p></div><span>7項目</span></div>
+    <details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">リーチ</span><span class="yakuHan">1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>門前でテンパイしたときにリーチを宣言し、宣言後に和了します。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">3筒</span><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">4索</span><span class="yakuTile sou">5索</span><span class="yakuTile sou">6索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">6萬</span><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">5筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">牌姿は和了時の完成例。テンパイ時にリーチボタンを押してから捨て牌を選びます。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">ダブルリーチ</span><span class="yakuHan">2翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>局の最初の自分の打牌でリーチを宣言し、その前に鳴きが入っていない場合に成立します。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">3筒</span><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">4索</span><span class="yakuTile sou">5索</span><span class="yakuTile sou">6索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">6萬</span><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">5筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">通常のリーチより成立タイミングが早い役です。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">一発</span><span class="yakuHan">1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>リーチ後、次の自分のツモ番までの間に、鳴きが入る前に和了すると成立します。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">3筒</span><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">4索</span><span class="yakuTile sou">5索</span><span class="yakuTile sou">6索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">6萬</span><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">5筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">リーチが取り消されたり、途中で他の人の鳴きが入ったりすると成立しません。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">門前清自摸和（メンゼンツモ）</span><span class="yakuHan">1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>ポン・チー・明カンをせず、門前のまま自分で有効牌を引いて和了します。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">3筒</span><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">4索</span><span class="yakuTile sou">5索</span><span class="yakuTile sou">6索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">6萬</span><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">5筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">自分で最後の1枚を引いて和了するのが条件です。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">嶺上開花（リンシャンカイホウ）</span><span class="yakuHan">1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>カンをしたあとに補充で引いた牌で、そのままツモ和了します。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">槓子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">3筒</span><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">4索</span><span class="yakuTile sou">5索</span><span class="yakuTile sou">6索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">6萬</span><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">8筒</span><span class="yakuTile pin">8筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">牌姿はカンを含む完成例。カンの補充牌で和了したことが条件です。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">海底摸月（ハイテイモーユエ）</span><span class="yakuHan">1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>その局の最後のツモ牌でツモ和了します。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">3筒</span><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">4索</span><span class="yakuTile sou">5索</span><span class="yakuTile sou">6索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">6萬</span><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">5筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">最後の牌を自分で引いて和了する役です。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">河底撈魚（ホウテイラオユイ）</span><span class="yakuHan">1翻</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>その局の最後の捨て牌でロン和了します。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">3筒</span><span class="yakuTile pin">4筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">4索</span><span class="yakuTile sou">5索</span><span class="yakuTile sou">6索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">6萬</span><span class="yakuTile man">7萬</span><span class="yakuTile man">8萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">5筒</span><span class="yakuTile pin">5筒</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">最後の捨て牌をロンする役です。</p>
+    </div>
+  </details>
+  </section>
+        <section class="yakuCategory yakuman">
+    <div class="yakuCategoryHead"><div><h4>役満</h4><p>特別な牌姿で成立する最高役</p></div><span>10項目</span></div>
+    <details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">国士無双（コクシムソウ）</span><span class="yakuHan">役満／13面待ちはダブル役満</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>全13種類の么九牌（数牌の1・9と字牌）を1枚ずつそろえ、そのうち1種類をもう1枚加えます。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">9萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">1筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">9筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">1索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">9索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">南</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">西</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">北</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile hatsu">發</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile chun">中</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">面子</span></div></div>
+      <p class="yakuNote">13種類すべてを待つ形で和了すると、このゲームではダブル役満です。鳴けません。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">九蓮宝燈（チュウレンポウトウ）</span><span class="yakuHan">役満／純正九蓮はダブル役満</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>門前で1種類の数牌だけを使い、111・2345678・999を基本形にして、同じ種類の牌を1枚追加します。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">2萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">4萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">5萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">6萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">7萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">8萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">9萬</span><span class="yakuTile man">9萬</span><span class="yakuTile man">9萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">2萬</span></div><span class="yakuGroupLabel">面子</span></div></div>
+      <p class="yakuNote">例は萬子の九蓮宝燈。基本形そのものの9面待ち（純正九蓮宝燈）は、このゲームではダブル役満です。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">字一色（ツーイーソー）</span><span class="yakuHan">役満</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>手牌のすべてを字牌（東・南・西・北・白・發・中）だけでそろえます。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">南</span><span class="yakuTile wind">南</span><span class="yakuTile wind">南</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">西</span><span class="yakuTile wind">西</span><span class="yakuTile wind">西</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">北</span><span class="yakuTile wind">北</span><span class="yakuTile wind">北</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">字牌以外の萬子・筒子・索子は1枚も使いません。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">緑一色（リューイーソー）</span><span class="yakuHan">役満</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>緑色の牌だけで手牌をそろえます。使えるのは二索・三索・四索・六索・八索・發です。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">2索</span><span class="yakuTile sou">2索</span><span class="yakuTile sou">2索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">4索</span><span class="yakuTile sou">4索</span><span class="yakuTile sou">4索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile hatsu">發</span><span class="yakuTile hatsu">發</span><span class="yakuTile hatsu">發</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">6索</span><span class="yakuTile sou">6索</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">この6種類以外の牌を混ぜないようにします。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">大三元（ダイサンゲン）</span><span class="yakuHan">役満</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>三元牌の白・發・中をすべて刻子にします。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile hatsu">發</span><span class="yakuTile hatsu">發</span><span class="yakuTile hatsu">發</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile chun">中</span><span class="yakuTile chun">中</span><span class="yakuTile chun">中</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">三元牌3種類すべての刻子が必要です。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">大四喜（ダイスーシー）</span><span class="yakuHan">ダブル役満</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>東・南・西・北の4種類すべてを刻子または槓子にします。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">南</span><span class="yakuTile wind">南</span><span class="yakuTile wind">南</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">西</span><span class="yakuTile wind">西</span><span class="yakuTile wind">西</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">北</span><span class="yakuTile wind">北</span><span class="yakuTile wind">北</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">このゲームではダブル役満として扱います。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">小四喜（ショウスーシー）</span><span class="yakuHan">役満</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>風牌4種類のうち3種類を刻子、残り1種類を雀頭にします。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">南</span><span class="yakuTile wind">南</span><span class="yakuTile wind">南</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">西</span><span class="yakuTile wind">西</span><span class="yakuTile wind">西</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">北</span><span class="yakuTile wind">北</span></div><span class="yakuGroupLabel">雀頭</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">2萬</span><span class="yakuTile man">3萬</span></div><span class="yakuGroupLabel">面子</span></div></div>
+      <p class="yakuNote">東・南・西・北をすべて使い、3種類を刻子、1種類をペアにします。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">四暗刻（スーアンコー）</span><span class="yakuHan">役満／単騎待ちはダブル役満</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>4組すべてを暗刻にして和了します。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">ロンで刻子を完成させた組は暗刻になりません。雀頭で待つ四暗刻単騎は、このゲームではダブル役満です。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">四槓子（スーカンツ）</span><span class="yakuHan">役満</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>4組すべてを槓子にして、雀頭を1組作ります。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">槓子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span><span class="yakuTile pin">2筒</span></div><span class="yakuGroupLabel">槓子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span><span class="yakuTile sou">3索</span></div><span class="yakuGroupLabel">槓子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span><span class="yakuTile wind">東</span></div><span class="yakuGroupLabel">槓子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile haku">白</span><span class="yakuTile haku">白</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">カンは同じ牌4枚を使います。補充牌を含むため、実際に手元にある牌の枚数は通常の14枚より多くなります。</p>
+    </div>
+  </details><details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">清老頭（チンロウトウ）</span><span class="yakuHan">役満</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>数牌の1と9だけで、4組すべてを刻子または槓子にし、雀頭を作ります。字牌は使いません。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span><span class="yakuTile man">1萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile man">9萬</span><span class="yakuTile man">9萬</span><span class="yakuTile man">9萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile pin">1筒</span><span class="yakuTile pin">1筒</span><span class="yakuTile pin">1筒</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">9索</span><span class="yakuTile sou">9索</span><span class="yakuTile sou">9索</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile sou">1索</span><span class="yakuTile sou">1索</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">1・9以外の数牌や字牌が1枚でも入ると成立しません。</p>
+    </div>
+  </details>
+  </section>
+        <section class="yakuCategory bonus">
+    <div class="yakuCategoryHead"><div><h4>ボーナス牌</h4><p>役ではないが、和了点に加算される牌</p></div><span>1項目</span></div>
+    <details class="yakuEntry">
+    <summary><span class="yakuEntryTitle">ドラ・赤ドラ・裏ドラ</span><span class="yakuHan">1枚につき1翻加算</span><span class="yakuChevron">⌄</span></summary>
+    <div class="yakuEntryBody"><p>ドラ表示牌の次の牌を持っていると、その枚数分だけ翻が増えます。赤5もドラとして数えます。</p>
+      <span class="yakuExampleLabel">完成形の牌姿（例）</span>
+      <div class="yakuHand"><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile honor">ドラ表示牌：4萬</span><span class="yakuTile honor">→</span><span class="yakuTile honor">ドラ：5萬</span></div><span class="yakuGroupLabel">面子</span></div><div class="yakuGroup"><div class="yakuGroupTiles"><span class="yakuTile honor">手牌例：5萬</span><span class="yakuTile man">5萬</span></div><span class="yakuGroupLabel">雀頭</span></div></div>
+      <p class="yakuNote">ドラだけでは和了できません。必ずリーチやタンヤオなど、別の役が1つ以上必要です。裏ドラはリーチして和了した場合に確認します。</p>
+    </div>
+  </details>
+  </section>
+        <div class="helpNote helpNoteGold"><b>このゲームの簡略ルール</b><p>符は原則30符、七対子は25符で計算します。ピンフの待ち形など一部の細かな判定は簡略化されています。連風牌の刻子も、現在の実装では1翻として扱います。</p></div>
       </div>
 
-      <div class="helpSection">
-        <div class="helpSectionTitle"><span>05</span><h3>演出・称号・ガチャ</h3></div>
+      <div class="helpSectionTitle"><span>05</span><h3>演出・称号・ガチャ</h3></div>
         <div class="helpActionGrid">
           <article class="helpAction"><span class="helpActionIcon">演</span><strong>ロッカー</strong><p>ロン演出・ツモ演出・称号を確認して装備できます。</p></article>
           <article class="helpAction"><span class="helpActionIcon">券</span><strong>ガチャ</strong><p>対局で和了するとガチャ券を1枚獲得。特別演出を集められます。</p></article>
