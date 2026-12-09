@@ -2912,13 +2912,13 @@ async function pullGacha(){
     const grade = d.drop ? (d.rarity || perkRarity(d.drop)) : 'N';
     if (!noanim) {
       nameEl.innerHTML = gxStageHtml();
-      const stage = nameEl.querySelector('.gxStage'), capsule = nameEl.querySelector('.gxCapsule');
+      const stage = nameEl.querySelector('.gxStage');
       gxSeq = { skip: false };
       const skipBtn = $('gachaSkipBtn'); if (skipBtn) skipBtn.style.display = '';
       if (gachaNameSpinTimer) clearInterval(gachaNameSpinTimer);
       gachaNameSpinTimer = setInterval(() => { subEl.textContent = names_shuffle(); }, 70);
       function names_shuffle() { const ns = Object.values(PERK_NAMES); return ns[Math.floor(Math.random() * ns.length)]; }
-      await runGachaFx(stage, capsule, grade, grade === 'SSR' && Math.random() < GACHA_FX_CFG.fakeoutChance);
+      await runGachaFx(stage, grade, grade === 'SSR' && Math.random() < GACHA_FX_CFG.fakeoutChance);
       if (gachaNameSpinTimer) clearInterval(gachaNameSpinTimer);
       gachaNameSpinTimer = null;
       gxSeq = null;
@@ -2972,10 +2972,10 @@ async function pullGacha10(){
     const grade = grades.length ? grades.reduce((a, b) => RARITY_ORDER.indexOf(b) > RARITY_ORDER.indexOf(a) ? b : a) : 'N';
     if (!noanim) {
       nameEl.innerHTML = gxStageHtml();
-      const stage = nameEl.querySelector('.gxStage'), capsule = nameEl.querySelector('.gxCapsule');
+      const stage = nameEl.querySelector('.gxStage');
       gxSeq = { skip: false };
       const skipBtn = $('gachaSkipBtn'); if (skipBtn) skipBtn.style.display = '';
-      await runGachaFx(stage, capsule, grade, grade === 'SSR' && Math.random() < GACHA_FX_CFG.fakeoutChance);
+      await runGachaFx(stage, grade, grade === 'SSR' && Math.random() < GACHA_FX_CFG.fakeoutChance);
       gxSeq = null;
       if (skipBtn) skipBtn.style.display = 'none';
     } else {
@@ -4254,7 +4254,7 @@ function gxConfetti(stage, n) {
     setTimeout(() => particle.remove(), 1400);
   }
 }
-async function runGachaFx(stage, capsule, grade, fakeout) {
+async function runGachaFx(stage, grade, fakeout) {
   if (!stage) return;
   const finalGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
   const gi = RARITY_ORDER.indexOf(finalGrade);
