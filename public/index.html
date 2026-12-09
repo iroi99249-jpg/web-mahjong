@@ -1577,7 +1577,7 @@ function showWinOverlay(g){
   const yakuStart = slashImpact ? 1080 : 850;
   (r.han || []).forEach((h, i) => timers.push(setTimeout(() => { const e = $('yk' + i); if (e) e.classList.add('in'); }, yakuStart + i * 150)));
   const yakuEnd = yakuStart + (r.han || []).length * 150 + 100;
-  const scoreRevealAt = slashImpact ? Math.max(1840, yakuEnd + 180) : yakuEnd;
+  const scoreRevealAt = slashImpact ? Math.max(2160, yakuEnd + 180) : yakuEnd;
   timers.push(setTimeout(() => {
     const a = $('woStage3'); if (a) a.classList.add('in');
     const b = $('woPoints'); if (b) b.classList.add('in');
