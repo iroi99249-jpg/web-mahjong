@@ -110,6 +110,7 @@ const SCHEMA = [
      username TEXT UNIQUE,
      password_hash TEXT,
      is_guest INTEGER NOT NULL DEFAULT 1,
+     is_admin INTEGER NOT NULL DEFAULT 0,
      created_at INTEGER NOT NULL
    )`,
   `CREATE TABLE IF NOT EXISTS sessions (
@@ -171,6 +172,13 @@ const SCHEMA = [
      gacha_pity INTEGER NOT NULL DEFAULT 0,
      gacha_tickets INTEGER NOT NULL DEFAULT 0,
      updated_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS account_title_overrides (
+     account_id TEXT NOT NULL,
+     title_id TEXT NOT NULL,
+     mode TEXT NOT NULL,
+     updated_at INTEGER NOT NULL,
+     PRIMARY KEY (account_id, title_id)
    )`,
   `CREATE TABLE IF NOT EXISTS friends (
      account_id TEXT NOT NULL,
@@ -754,7 +762,7 @@ function createDb(options) {
       };
       const res = await runTransaction(steps, verify);
       if (res.outcome === 'committed') {
-        const account = { id: accountId, playerCode, name, isGuest: true, username: null, equipped: { ron: null, tsumo: null }, title: null };
+        const account = { id: accountId, playerCode, name, isGuest: true, username: null, equipped: { ron: null, tsumo: null }, title: null, isAdmin: false };
         cachePut(tokenHash, account, expiresAt);
         // nameDefaulted tells the caller the requested display name was
         // rejected by validation and the default name was used instead,
@@ -800,7 +808,7 @@ function createDb(options) {
     if (!config.enabled) return { ok: false, reason: 'disabled' };
     let r;
     try {
-      r = await exec('SELECT a.id, a.player_code, a.name, a.is_guest, a.username, s.expires_at, st.equipped_ron, st.equipped_tsumo, st.equipped_title FROM sessions s JOIN accounts a ON a.id = s.account_id LEFT JOIN account_settings st ON st.account_id = a.id WHERE s.token_hash = ?', [tokenHash]);
+      r = await exec('SELECT a.id, a.player_code, a.name, a.is_guest, a.username, s.expires_at, st.equipped_ron, st.equipped_tsumo, st.equipped_title, a.is_admin FROM sessions s JOIN accounts a ON a.id = s.account_id LEFT JOIN account_settings st ON st.account_id = a.id WHERE s.token_hash = ?', [tokenHash]);
     } catch (e) {
       return { ok: false, reason: 'unavailable', category: e && e.category ? e.category : 'error' };
     }
@@ -813,7 +821,7 @@ function createDb(options) {
       return { ok: false, reason: 'expired' };
     }
     // A missing account_settings row means both slots are default (A5).
-    const account = { id: row[0], playerCode: row[1], name: row[2], isGuest: !!row[3], username: row[4] || null, equipped: sanitizeEquipped(row[6], row[7]), title: sanitizeTitle(row[8]) };
+    const account = { id: row[0], playerCode: row[1], name: row[2], isGuest: !!row[3], username: row[4] || null, equipped: sanitizeEquipped(row[6], row[7]), title: sanitizeTitle(row[8]), isAdmin: !!row[9] };
     cachePut(tokenHash, account, expiresAt);
     return { ok: true, account };
   }
@@ -989,9 +997,23 @@ function createDb(options) {
   async function titleCtx(accountId, isAdmin) {
     const ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
     const s = await exec('SELECT equipped_title, stat_ron, stat_tsumo, stat_yakuman, stat_riichi, stat_ippatsu FROM account_settings WHERE account_id = ?', [accountId]);
+    const ov = await exec('SELECT title_id, mode FROM account_title_overrides WHERE account_id = ?', [accountId]);
     const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
+    const overrides = new Map();
+    for (const row of ov.rows) if (TITLES_BY_ID.has(row[0]) && (row[1] === 'grant' || row[1] === 'revoke')) overrides.set(row[0], row[1]);
     const row = s.rows.length ? s.rows[0] : null;
-    return { ctx: { owned, admin: !!isAdmin, stats: statsFromRow(row ? row.slice(1) : null) }, equipped: row ? sanitizeTitle(row[0]) : null };
+    return { ctx: { owned, admin: !!isAdmin, stats: statsFromRow(row ? row.slice(1) : null), overrides }, equipped: row ? sanitizeTitle(row[0]) : null };
+  }
+
+  // Effective unlock state: an admin override (grant / revoke) wins
+  // over the derived state; without an override the derived state
+  // (free / stats / owned perks / admin) decides, exactly as before.
+  function titleUnlockedEffective(title, ctx) {
+    if (!title) return false;
+    const ov = ctx && ctx.overrides ? ctx.overrides.get(title.id) : undefined;
+    if (ov === 'grant') return true;
+    if (ov === 'revoke') return false;
+    return titleUnlocked(title, ctx);
   }
 
   async function listTitles(accountId, opts) {
@@ -1005,12 +1027,13 @@ function createDb(options) {
     const { ctx, equipped } = got;
     const titles = TITLE_CATALOG.map(t => ({
       id: t.id, name: t.name, desc: titleDesc(t), group: t.group || 'その他',
-      unlocked: titleUnlocked(t, ctx),
+      unlocked: titleUnlockedEffective(t, ctx),
+      override: ctx.overrides.get(t.id) || null,
       progress: t.stat ? (ctx.stats[t.stat] || 0) : null,
       goal: t.stat ? t.n : null,
     }));
     // An equipped title whose unlock was somehow lost reads as none.
-    return { ok: true, titles, equipped: equipped && titleUnlocked(titleById(equipped), ctx) ? equipped : null, stats: ctx.stats };
+    return { ok: true, titles, equipped: equipped && titleUnlockedEffective(titleById(equipped), ctx) ? equipped : null, stats: ctx.stats };
   }
 
   /*
@@ -1051,7 +1074,7 @@ function createDb(options) {
       } catch (e) {
         return { ok: false, category: 'unavailable' };
       }
-      if (!titleUnlocked(title, got.ctx)) return { ok: false, category: 'locked' };
+      if (!titleUnlockedEffective(title, got.ctx)) return { ok: false, category: 'locked' };
       value = title.id;
     }
     const ts = now();
@@ -1272,6 +1295,7 @@ function createDb(options) {
     if (renameRonIssen.outcome !== 'committed') throw new DbError('sql');
 
     for (const ddl of [
+      'ALTER TABLE accounts ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN equipped_title TEXT',
       'ALTER TABLE account_settings ADD COLUMN stat_ron INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN stat_tsumo INTEGER NOT NULL DEFAULT 0',
@@ -1392,12 +1416,17 @@ function createDb(options) {
   // ------------------------------------------------------------------
   // Admin operations (for the management-tool API in server.js). Same
   // rules as every other operation in this layer: bound parameters
-  // only, coarse error categories, NO schema changes. Codes exist in
-  // the DB only as SHA-256 hashes (see redeemCode), so a plaintext
-  // code can never be recovered by listing; it is returned exactly
-  // once, at issuance. The accounts schema has no suspend/ban flag,
-  // so the only account-level sanction available here is revoking the
-  // account's sessions (forced logout).
+  // only, coarse error categories. Codes exist in the DB only as
+  // SHA-256 hashes (see redeemCode), so a plaintext code can never be
+  // recovered by listing; it is returned exactly once, at issuance.
+  // The accounts schema has no suspend/ban flag, so the only
+  // account-level sanction available here is revoking the account's
+  // sessions (forced logout). Later additions: guest->formal flag
+  // promotion (flag only — this codebase has no credential
+  // registration flow, so no username/password is ever set here), a
+  // DB-side admin flag (accounts.is_admin, OR-ed with the server's
+  // ADMIN_PLAYER_CODES env list), perk revocation, and title
+  // grant/revoke via account_title_overrides.
   function generateBonusCode() {
     let out = '';
     for (let i = 0; i < 16; i++) out += PLAYER_CODE_ALPHABET[crypto.randomInt(PLAYER_CODE_ALPHABET.length)];
@@ -1479,8 +1508,8 @@ function createDb(options) {
     const q = typeof query === 'string' ? query.trim() : '';
     const pattern = '%' + q.replace(/[\\%_]/g, ch => '\\' + ch) + '%';
     try {
-      const r = await exec("SELECT a.id, a.player_code, a.name, a.is_guest, a.username, a.created_at FROM accounts a WHERE (? = '' OR a.player_code LIKE ? ESCAPE '\\' OR a.name LIKE ? ESCAPE '\\') ORDER BY a.created_at DESC LIMIT ? OFFSET ?", [q, pattern, pattern, limit + 1, offset]);
-      const rows = r.rows.map(row => ({ id: row[0], player_code: row[1], name: row[2], is_guest: !!row[3], username: row[4], created_at: row[5] }));
+      const r = await exec("SELECT a.id, a.player_code, a.name, a.is_guest, a.username, a.created_at, a.is_admin FROM accounts a WHERE (? = '' OR a.player_code LIKE ? ESCAPE '\\' OR a.name LIKE ? ESCAPE '\\') ORDER BY a.created_at DESC LIMIT ? OFFSET ?", [q, pattern, pattern, limit + 1, offset]);
+      const rows = r.rows.map(row => ({ id: row[0], player_code: row[1], name: row[2], is_guest: !!row[3], username: row[4], created_at: row[5], is_admin: !!row[6] }));
       return { ok: true, players: rows.slice(0, limit), hasMore: rows.length > limit };
     } catch (e) {
       return { ok: false, category: 'unavailable' };
@@ -1490,7 +1519,7 @@ function createDb(options) {
   async function adminGetAccount(accountId) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
     try {
-      const a = await exec('SELECT id, player_code, name, is_guest, username, created_at FROM accounts WHERE id = ?', [accountId]);
+      const a = await exec('SELECT id, player_code, name, is_guest, username, created_at, is_admin FROM accounts WHERE id = ?', [accountId]);
       if (!a.rows.length) return { ok: false, category: 'not-found' };
       const row = a.rows[0];
       const st = await exec('SELECT games, hands, agari, ron_count, tsumo_count, first_count FROM stats WHERE account_id = ?', [accountId]);
@@ -1499,14 +1528,22 @@ function createDb(options) {
       const perksRes = await listPerks(accountId);
       const srow = st.rows[0] || [0, 0, 0, 0, 0, 0];
       const setrow = set.rows[0] || [null, null, null, 0];
+      // Title state for the management tool: full catalog with this
+      // account's effective unlock state (derived + admin overrides).
+      // The admin flag fed in here is the DB flag only; the server
+      // OR-s the env list into the top-level is_admin field.
+      const titlesRes = await listTitles(accountId, { admin: !!row[6] }).catch(() => ({ ok: false }));
       return {
         ok: true,
         player: {
           id: row[0], player_code: row[1], name: row[2], is_guest: !!row[3], username: row[4], created_at: row[5],
+          is_admin: !!row[6],
+          has_credentials: !!row[4],
           stats: { games: srow[0], hands: srow[1], agari: srow[2], ron_count: srow[3], tsumo_count: srow[4], first_count: srow[5] },
           equipped: { ron: setrow[0], tsumo: setrow[1], title: setrow[2] },
           gacha_tickets: setrow[3] || 0,
           perks: perksRes.ok ? perksRes.perks : [],
+          titles: titlesRes.ok ? titlesRes.titles : [],
           active_sessions: sess.rows[0] ? sess.rows[0][0] : 0,
         },
       };
@@ -1545,10 +1582,196 @@ function createDb(options) {
     }
   }
 
+  // Shared row read for the admin mutations below (null when absent).
+  async function adminReadAccount(accountId) {
+    const a = await exec('SELECT id, player_code, name, is_guest, username, created_at, is_admin FROM accounts WHERE id = ?', [accountId]);
+    if (!a.rows.length) return null;
+    const row = a.rows[0];
+    return { id: row[0], playerCode: row[1], name: row[2], isGuest: !!row[3], username: row[4], createdAt: row[5], isAdmin: !!row[6] };
+  }
+
+  // Single-column account_settings write (the same upsert pattern as
+  // equipPerk / equipTitle). `col` is only ever a fixed literal from
+  // this file ('equipped_ron' | 'equipped_tsumo' | 'equipped_title'),
+  // never user input.
+  async function adminSetSettingColumn(accountId, col, value) {
+    await exec(`INSERT INTO account_settings (account_id, ${col}, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET ${col} = excluded.${col}, updated_at = excluded.updated_at`, [accountId, value, now()]);
+  }
+
+  /*
+   * Guest -> formal promotion (flag only). This codebase has NO
+   * credential registration flow: nothing anywhere sets username /
+   * password_hash, so "formal" here means exactly the is_guest flag
+   * the client already renders as 正式. The admin never sets
+   * credentials on a player's behalf; the promotion touches only the
+   * flag and the session-cache copies of it.
+   */
+  async function adminPromoteToFormal(accountId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    try {
+      const acc = await adminReadAccount(accountId);
+      if (!acc) return { ok: false, category: 'not-found' };
+      if (!acc.isGuest) return { ok: true, changed: false, alreadyFormal: true };
+      const r = await exec('UPDATE accounts SET is_guest = 0 WHERE id = ? AND is_guest = 1', [accountId]);
+      if (r.affected !== 1) return { ok: false, category: 'unavailable' };
+      for (const e of sessionCache.values()) if (e.account.id === accountId) e.account.isGuest = false;
+      return { ok: true, changed: true };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  /*
+   * Set / clear the DB-side admin flag (accounts.is_admin). The
+   * server OR-s this with its ADMIN_PLAYER_CODES env list, so
+   * demoting here never strips an env-listed admin, and this flag
+   * plays no role in the admin API's own key authentication.
+   * Demotion also clears an equipped 'admin' title, whose unlock the
+   * flag provided (when the flag actually changed).
+   */
+  async function adminSetAdmin(accountId, flag) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const target = flag ? 1 : 0;
+    try {
+      const acc = await adminReadAccount(accountId);
+      if (!acc) return { ok: false, category: 'not-found' };
+      const changed = acc.isAdmin !== !!target;
+      let titleCleared = false;
+      if (changed) {
+        const r = await exec('UPDATE accounts SET is_admin = ? WHERE id = ?', [target, accountId]);
+        if (r.affected !== 1) return { ok: false, category: 'unavailable' };
+        for (const e of sessionCache.values()) if (e.account.id === accountId) e.account.isAdmin = !!target;
+        if (!target) {
+          const s = await exec('SELECT equipped_title FROM account_settings WHERE account_id = ?', [accountId]);
+          if (s.rows.length && s.rows[0][0] === 'admin') {
+            await adminSetSettingColumn(accountId, 'equipped_title', null);
+            for (const e of sessionCache.values()) if (e.account.id === accountId) e.account.title = null;
+            titleCleared = true;
+          }
+        }
+      }
+      return { ok: true, changed, is_admin: !!target, titleCleared };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  /*
+   * Revoke an owned perk (the counterpart of adminGrantPerk). The
+   * ownership row is deleted; if the perk was equipped, its slot is
+   * cleared, and if the equipped title was unlocked by this perk
+   * (directly or via a collection milestone) and that unlock is now
+   * gone, the title is unequipped too. Stat / free / admin titles
+   * cannot be affected by a perk revocation and are left alone.
+   * Categories: 'invalid-perk' | 'not-found' | 'not-owned' |
+   * 'disabled' | 'unavailable'.
+   */
+  async function adminRevokePerk(accountId, perkId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const perk = PERKS_BY_ID.get(perkId);
+    if (!perk) return { ok: false, category: 'invalid-perk' };
+    try {
+      const acc = await adminReadAccount(accountId);
+      if (!acc) return { ok: false, category: 'not-found' };
+      const del = await exec('DELETE FROM account_perks WHERE account_id = ? AND perk_id = ?', [accountId, perk.id]);
+      if (del.affected !== 1) return { ok: false, category: 'not-owned' };
+      const s = await exec('SELECT equipped_ron, equipped_tsumo, equipped_title FROM account_settings WHERE account_id = ?', [accountId]);
+      const srow = s.rows[0] || [null, null, null];
+      const unequipped = [];
+      if ((perk.type === 'ron' ? srow[0] : srow[1]) === perk.id) {
+        await adminSetSettingColumn(accountId, perk.type === 'ron' ? 'equipped_ron' : 'equipped_tsumo', null);
+        unequipped.push(perk.type);
+      }
+      let titleCleared = false;
+      const equippedTitle = sanitizeTitle(srow[2]);
+      if (equippedTitle) {
+        const t = titleById(equippedTitle);
+        if (t && t.perk && t.perk !== 'admin') {
+          const got = await titleCtx(accountId, acc.isAdmin);
+          if (!titleUnlockedEffective(t, got.ctx)) {
+            await adminSetSettingColumn(accountId, 'equipped_title', null);
+            titleCleared = true;
+          }
+        }
+      }
+      // Sync the session cache with the final stored state.
+      const after = await exec('SELECT equipped_ron, equipped_tsumo, equipped_title FROM account_settings WHERE account_id = ?', [accountId]);
+      const arow = after.rows[0] || [null, null, null];
+      const eq = sanitizeEquipped(arow[0], arow[1]);
+      for (const e of sessionCache.values()) if (e.account.id === accountId) { e.account.equipped = eq; e.account.title = sanitizeTitle(arow[2]); }
+      return { ok: true, revoked: true, unequipped, titleCleared };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  // The title catalog for the management tool, with each title's
+  // unlock kind made explicit (free / achievement / perk / admin).
+  function adminTitleCatalog() {
+    return TITLE_CATALOG.map(t => ({
+      id: t.id, name: t.name, desc: titleDesc(t), group: t.group || 'その他',
+      kind: t.perk === 'admin' ? 'admin' : t.stat ? 'achievement' : t.perk ? 'perk' : 'free',
+      stat: t.stat || null, goal: t.stat ? t.n : null, perk: t.perk || null,
+    }));
+  }
+
+  /*
+   * Grant a title by override. Titles have no ownership table —
+   * unlocks are derived (free / lifetime stats / owned perks /
+   * admin) — so an admin grant is stored as an override row that
+   * wins over the derived state in titleUnlockedEffective. Stats
+   * themselves are never rewritten, so achievement counting stays
+   * exactly as it was. Categories: 'invalid-title' | 'not-found' |
+   * 'disabled' | 'unavailable'.
+   */
+  async function adminGrantTitle(accountId, titleId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const title = titleById(titleId);
+    if (!title) return { ok: false, category: 'invalid-title' };
+    try {
+      const acc = await adminReadAccount(accountId);
+      if (!acc) return { ok: false, category: 'not-found' };
+      const cur = await exec('SELECT mode FROM account_title_overrides WHERE account_id = ? AND title_id = ?', [accountId, title.id]);
+      const prev = cur.rows.length ? cur.rows[0][0] : null;
+      await exec("INSERT INTO account_title_overrides (account_id, title_id, mode, updated_at) VALUES (?, ?, 'grant', ?) ON CONFLICT(account_id, title_id) DO UPDATE SET mode = 'grant', updated_at = excluded.updated_at", [accountId, title.id, now()]);
+      return { ok: true, granted: prev !== 'grant', previousOverride: prev };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  /*
+   * Revoke a title by override: the title becomes locked regardless
+   * of its derived unlock state, until a later grant removes the
+   * block. An equipped revoked title is unequipped (stored value and
+   * session cache). Categories as in adminGrantTitle.
+   */
+  async function adminRevokeTitle(accountId, titleId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const title = titleById(titleId);
+    if (!title) return { ok: false, category: 'invalid-title' };
+    try {
+      const acc = await adminReadAccount(accountId);
+      if (!acc) return { ok: false, category: 'not-found' };
+      const got = await titleCtx(accountId, acc.isAdmin);
+      const wasUnlocked = titleUnlockedEffective(title, got.ctx);
+      await exec("INSERT INTO account_title_overrides (account_id, title_id, mode, updated_at) VALUES (?, ?, 'revoke', ?) ON CONFLICT(account_id, title_id) DO UPDATE SET mode = 'revoke', updated_at = excluded.updated_at", [accountId, title.id, now()]);
+      let equippedCleared = false;
+      if (got.equipped === title.id) {
+        await adminSetSettingColumn(accountId, 'equipped_title', null);
+        for (const e of sessionCache.values()) if (e.account.id === accountId) e.account.title = null;
+        equippedCleared = true;
+      }
+      return { ok: true, revoked: true, wasUnlocked, equippedCleared };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminGrantPerk };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -1584,6 +1807,12 @@ module.exports = {
   adminGetAccount: (accountId) => defaultDb.adminGetAccount(accountId),
   adminRevokeSessions: (accountId) => defaultDb.adminRevokeSessions(accountId),
   adminGrantPerk: (accountId, perkId) => defaultDb.adminGrantPerk(accountId, perkId),
+  adminPromoteToFormal: (accountId) => defaultDb.adminPromoteToFormal(accountId),
+  adminSetAdmin: (accountId, flag) => defaultDb.adminSetAdmin(accountId, flag),
+  adminRevokePerk: (accountId, perkId) => defaultDb.adminRevokePerk(accountId, perkId),
+  adminTitleCatalog: () => defaultDb.adminTitleCatalog(),
+  adminGrantTitle: (accountId, titleId) => defaultDb.adminGrantTitle(accountId, titleId),
+  adminRevokeTitle: (accountId, titleId) => defaultDb.adminRevokeTitle(accountId, titleId),
   findAccountByPlayerCode: (code) => defaultDb.findAccountByPlayerCode(code),
   sendFriendRequest: (fromId, code) => defaultDb.sendFriendRequest(fromId, code),
   respondFriendRequest: (accountId, fromId, accept) => defaultDb.respondFriendRequest(accountId, fromId, accept),

@@ -28,6 +28,16 @@ const TIMEOUT_SWEEP_MS = 1000; // periodic server-side sweep interval
 // account screen, including effects they have not unlocked. Comma-separated
 // player codes in ADMIN_PLAYER_CODES; empty/unset means nobody is an admin.
 const ADMIN_PLAYER_CODES = new Set(String(process.env.ADMIN_PLAYER_CODES || '').split(',').map(s => s.trim()).filter(Boolean));
+// Admin determination is an OR of two sources: the env list above and
+// the DB-side flag (accounts.is_admin, managed through the admin API).
+// Either one alone is enough; the env list keeps working exactly as
+// before for accounts that have no DB flag.
+function isAdminAccount(account) {
+  return !!account && (ADMIN_PLAYER_CODES.has(account.playerCode) || !!account.isAdmin);
+}
+function isAdminPlayerRow(playerCode, dbFlag) {
+  return ADMIN_PLAYER_CODES.has(playerCode) || !!dbFlag;
+}
 
 // ---------------------------------------------------------------- tiles
 // Tile type: 0-8 manzu(1-9), 9-17 pinzu(1-9), 18-26 souzu(1-9),
@@ -1427,11 +1437,11 @@ const server = http.createServer(async (req, res) => {
         // catalog — all information belonging to the caller.
         const perksRes = await accountDb.listPerks(r.account.id);
         if (!perksRes.ok) return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
-        const titlesRes = await accountDb.listTitles(r.account.id, { admin: ADMIN_PLAYER_CODES.has(r.account.playerCode) }).catch(() => ({ ok: false }));
+        const titlesRes = await accountDb.listTitles(r.account.id, { admin: isAdminAccount(r.account) }).catch(() => ({ ok: false }));
         const gachaRes = accountDb.gachaState ? await accountDb.gachaState(r.account.id).catch(() => ({ ok: false })) : { ok: false };
         return sendJSON(res, 200, {
           player_code: r.account.playerCode, name: r.account.name, is_guest: r.account.isGuest, username: r.account.username,
-          is_admin: ADMIN_PLAYER_CODES.has(r.account.playerCode),
+          is_admin: isAdminAccount(r.account),
           perks: perksRes.perks.map(id => PERKS_BY_ID.get(id)).filter(Boolean),
           equipped: r.account.equipped || { ron: null, tsumo: null },
           catalog: accountDb.PERK_CATALOG || [],
@@ -1531,7 +1541,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       const titleId = b.titleId === undefined ? null : b.titleId;
       if (titleId !== null && typeof titleId !== 'string') return sendJSON(res, 400, { error: '称号の指定が不正です', code: 'invalid-title' });
-      const r = await accountDb.equipTitle(auth.account.id, titleId, { admin: ADMIN_PLAYER_CODES.has(auth.account.playerCode) });
+      const r = await accountDb.equipTitle(auth.account.id, titleId, { admin: isAdminAccount(auth.account) });
       if (!r.ok) {
         if (r.category === 'invalid-title') return sendJSON(res, 400, { error: '称号の指定が不正です', code: 'invalid-title' });
         if (r.category === 'locked') return sendJSON(res, 403, { error: 'まだ解放されていない称号です', code: 'title-locked' });
@@ -1693,6 +1703,7 @@ const server = http.createServer(async (req, res) => {
       const adminFail = (r) => {
         if (r.category === 'not-found') return sendJSON(res, 404, { error: '見つかりません', code: 'not-found' });
         if (r.category === 'already-used') return sendJSON(res, 409, { error: '使用済みのコードは無効化できません', code: 'already-used' });
+        if (r.category === 'not-owned') return sendJSON(res, 409, { error: 'その演出を所有していません', code: 'not-owned' });
         if (r.category && r.category.startsWith('invalid')) return sendJSON(res, 400, { error: 'リクエストが不正です', code: r.category });
         return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
       };
@@ -1738,18 +1749,34 @@ const server = http.createServer(async (req, res) => {
         if (!r.ok) return adminFail(r);
         return sendJSON(res, 200, {
           ok: true,
-          players: r.players.map(p => ({ ...p, is_admin: ADMIN_PLAYER_CODES.has(p.player_code) })),
+          players: r.players.map(p => ({
+            ...p,
+            is_admin: isAdminPlayerRow(p.player_code, p.is_admin),
+            is_admin_db: !!p.is_admin,
+            is_admin_env: ADMIN_PLAYER_CODES.has(p.player_code),
+          })),
           hasMore: r.hasMore,
         });
       }
-      const playerMatch = url.pathname.match(/^\/api\/admin\/players\/([A-Za-z0-9_-]+)(\/(revoke-sessions|grant-perk|grant-ticket))?$/);
+      if (url.pathname === '/api/admin/titles' && req.method === 'GET') {
+        return sendJSON(res, 200, { ok: true, titles: accountDb.adminTitleCatalog() });
+      }
+      const playerMatch = url.pathname.match(/^\/api\/admin\/players\/([A-Za-z0-9_-]+)(\/(revoke-sessions|grant-perk|revoke-perk|grant-ticket|promote|promote-admin|demote-admin|grant-title|revoke-title))?$/);
       if (playerMatch) {
         const accountId = playerMatch[1];
         const action = playerMatch[3] || null;
         if (!action && req.method === 'GET') {
           const r = await accountDb.adminGetAccount(accountId);
           if (!r.ok) return adminFail(r);
-          return sendJSON(res, 200, { ok: true, player: { ...r.player, is_admin: ADMIN_PLAYER_CODES.has(r.player.player_code) } });
+          return sendJSON(res, 200, {
+            ok: true,
+            player: {
+              ...r.player,
+              is_admin: isAdminPlayerRow(r.player.player_code, r.player.is_admin),
+              is_admin_db: !!r.player.is_admin,
+              is_admin_env: ADMIN_PLAYER_CODES.has(r.player.player_code),
+            },
+          });
         }
         if (action === 'revoke-sessions' && req.method === 'POST') {
           const r = await accountDb.adminRevokeSessions(accountId);
@@ -1761,6 +1788,47 @@ const server = http.createServer(async (req, res) => {
           const r = await accountDb.adminGrantPerk(accountId, typeof b.perk_id === 'string' ? b.perk_id : '');
           if (!r.ok) return adminFail(r);
           return sendJSON(res, 200, { ok: true, granted: r.granted, alreadyOwned: !!r.alreadyOwned });
+        }
+        if (action === 'revoke-perk' && req.method === 'POST') {
+          const b = await readBody(req);
+          const r = await accountDb.adminRevokePerk(accountId, typeof b.perk_id === 'string' ? b.perk_id : '');
+          if (!r.ok) return adminFail(r);
+          return sendJSON(res, 200, { ok: true, revoked: true, unequipped: r.unequipped, titleCleared: !!r.titleCleared });
+        }
+        if (action === 'promote' && req.method === 'POST') {
+          // Guest -> formal: flips the is_guest flag only. No
+          // credentials exist in this system for an admin to set,
+          // and none are touched.
+          const r = await accountDb.adminPromoteToFormal(accountId);
+          if (!r.ok) return adminFail(r);
+          return sendJSON(res, 200, { ok: true, changed: !!r.changed, alreadyFormal: !!r.alreadyFormal });
+        }
+        if (action === 'promote-admin' && req.method === 'POST') {
+          const r = await accountDb.adminSetAdmin(accountId, true);
+          if (!r.ok) return adminFail(r);
+          return sendJSON(res, 200, { ok: true, changed: !!r.changed, is_admin: true });
+        }
+        if (action === 'demote-admin' && req.method === 'POST') {
+          // Clears only the DB flag; an env-listed admin stays admin
+          // via ADMIN_PLAYER_CODES, and the admin API's own key auth
+          // is unaffected either way.
+          const r = await accountDb.adminSetAdmin(accountId, false);
+          if (!r.ok) return adminFail(r);
+          const detail = await accountDb.adminGetAccount(accountId);
+          const stillAdmin = detail.ok ? isAdminPlayerRow(detail.player.player_code, detail.player.is_admin) : false;
+          return sendJSON(res, 200, { ok: true, changed: !!r.changed, is_admin: stillAdmin, titleCleared: !!r.titleCleared });
+        }
+        if (action === 'grant-title' && req.method === 'POST') {
+          const b = await readBody(req);
+          const r = await accountDb.adminGrantTitle(accountId, typeof b.title_id === 'string' ? b.title_id : '');
+          if (!r.ok) return adminFail(r);
+          return sendJSON(res, 200, { ok: true, granted: !!r.granted, previousOverride: r.previousOverride || null });
+        }
+        if (action === 'revoke-title' && req.method === 'POST') {
+          const b = await readBody(req);
+          const r = await accountDb.adminRevokeTitle(accountId, typeof b.title_id === 'string' ? b.title_id : '');
+          if (!r.ok) return adminFail(r);
+          return sendJSON(res, 200, { ok: true, revoked: true, wasUnlocked: !!r.wasUnlocked, equippedCleared: !!r.equippedCleared });
         }
         if (action === 'grant-ticket' && req.method === 'POST') {
           const chk = await accountDb.adminGetAccount(accountId);
