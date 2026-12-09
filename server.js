@@ -2035,13 +2035,34 @@ const server = http.createServer(async (req, res) => {
         const b = await readBody(req);
         const r = await accountDb.adminSendMail(b);
         if (!r.ok) {
-          if (r.category === 'not-found') return sendJSON(res, 404, { error: '対象プレイヤーが見つかりません', code: 'not-found' });
+          if (r.category === 'not-found') return sendJSON(res, 404, { error: '対象プレイヤーが見つかりません', code: 'not-found', player_code: r.playerCode || undefined });
           if (r.category === 'no-recipients') return sendJSON(res, 409, { error: '配布対象のプレイヤーがいません', code: 'no-recipients' });
-          if (r.category === 'invalid-player-code') return sendJSON(res, 400, { error: 'プレイヤーコードが不正です', code: 'invalid-player-code' });
+          if (r.category === 'invalid-player-code') return sendJSON(res, 400, { error: 'プレイヤーコードが不正です', code: 'invalid-player-code', player_code: r.playerCode || undefined });
           if (r.category && r.category.startsWith('invalid')) return sendJSON(res, 400, { error: 'メール内容または報酬の指定が不正です', code: r.category });
           return sendJSON(res, 503, { error: 'メールを配布できませんでした', code: 'account-unavailable' });
         }
-        return sendJSON(res, 200, { ok: true, mail_id: r.id, recipients: r.recipients, created_at: r.createdAt });
+        return sendJSON(res, 200, { ok: true, mail_id: r.id, recipients: r.recipients, created_at: r.createdAt, duplicate: !!r.duplicate });
+      }
+      if (url.pathname === '/api/admin/mail' && req.method === 'GET') {
+        const { limit, offset } = adminPage();
+        const r = await accountDb.adminListMail(limit, offset);
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, { ok: true, mails: r.mails, total: r.total, limit, offset });
+      }
+      if (url.pathname === '/api/admin/mail/recipients-count' && req.method === 'GET') {
+        const codesParam = url.searchParams.get('player_codes');
+        const r = await accountDb.adminMailRecipientsCount({
+          target: url.searchParams.get('target') || '',
+          player_code: url.searchParams.get('player_code') || undefined,
+          player_codes: codesParam ? codesParam.split(',') : undefined,
+        });
+        if (!r.ok) {
+          if (r.category === 'not-found') return sendJSON(res, 404, { error: '対象プレイヤーが見つかりません', code: 'not-found', player_code: r.playerCode || undefined });
+          if (r.category === 'invalid-player-code') return sendJSON(res, 400, { error: 'プレイヤーコードが不正です', code: 'invalid-player-code', player_code: r.playerCode || undefined });
+          if (r.category && r.category.startsWith('invalid')) return sendJSON(res, 400, { error: '配布対象の指定が不正です', code: r.category });
+          return sendJSON(res, 503, { error: '対象人数を確認できませんでした', code: 'account-unavailable' });
+        }
+        return sendJSON(res, 200, { ok: true, target: r.target, recipients: r.recipients, player_codes: r.player_codes || undefined });
       }
       if (url.pathname === '/api/admin/perks' && req.method === 'GET') {
         return sendJSON(res, 200, { ok: true, perks: accountDb.PERK_CATALOG || [] });

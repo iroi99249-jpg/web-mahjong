@@ -194,7 +194,8 @@ const SCHEMA = [
    )`,
   `CREATE TABLE IF NOT EXISTS mail_messages (
      id TEXT PRIMARY KEY, mail_type TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
-     rewards_json TEXT NOT NULL DEFAULT '[]', expires_at INTEGER, created_at INTEGER NOT NULL
+     rewards_json TEXT NOT NULL DEFAULT '[]', expires_at INTEGER, created_at INTEGER NOT NULL,
+     idempotency_key TEXT
    )`,
   `CREATE TABLE IF NOT EXISTS mail_recipients (
      mail_id TEXT NOT NULL, account_id TEXT NOT NULL, read_at INTEGER, claimed_at INTEGER,
@@ -1523,6 +1524,47 @@ function createDb(options) {
     }
   }
 
+  // Validates one player code (format only; existence is checked by
+  // resolveMailTarget). Returns the normalized code or null.
+  function normalizePlayerCode(raw) {
+    const code = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+    if (code.length !== 8 || [...code].some(ch => !PLAYER_CODE_ALPHABET.includes(ch))) return null;
+    return code;
+  }
+
+  // Shared target resolution for adminSendMail and the pre-send
+  // recipient count: validates the target selector and, for code
+  // targets, that every code exists. Any single bad code rejects the
+  // whole request and names the offending code.
+  async function resolveMailTarget(b) {
+    if (b.target === 'all') return { ok: true, target: 'all', codes: [] };
+    let rawCodes;
+    if (b.target === 'player_code') rawCodes = [b.player_code];
+    else if (b.target === 'player_codes') rawCodes = b.player_codes;
+    else return { ok: false, category: 'invalid-target' };
+    if (!Array.isArray(rawCodes) || rawCodes.length < 1 || rawCodes.length > 100) return { ok: false, category: 'invalid-player-codes' };
+    const codes = [];
+    for (const raw of rawCodes) {
+      const code = normalizePlayerCode(raw);
+      if (!code) return { ok: false, category: 'invalid-player-code', playerCode: typeof raw === 'string' ? raw.trim().toUpperCase() : '' };
+      if (!codes.includes(code)) codes.push(code);
+    }
+    try {
+      for (const code of codes) {
+        const found = await exec('SELECT id FROM accounts WHERE player_code = ?', [code]);
+        if (!found.rows.length) return { ok: false, category: 'not-found', playerCode: code };
+      }
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    return { ok: true, target: 'player_codes', codes };
+  }
+
+  async function findMailByIdempotencyKey(key) {
+    const r = await exec('SELECT id, created_at FROM mail_messages WHERE idempotency_key = ?', [key]);
+    if (!r.rows.length) return null;
+    const cnt = await exec('SELECT COUNT(*) FROM mail_recipients WHERE mail_id = ?', [r.rows[0][0]]);
+    return { id: r.rows[0][0], createdAt: Number(r.rows[0][1]), recipients: Number(cnt.rows[0]?.[0] || 0) };
+  }
+
   async function adminSendMail(input) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
     const b = input && typeof input === 'object' ? input : {};
@@ -1538,23 +1580,33 @@ function createDb(options) {
       expiresAt = Number(b.expires_at);
       if (!Number.isSafeInteger(expiresAt) || expiresAt <= now() || expiresAt > now() + 366 * 24 * 60 * 60 * 1000) return { ok: false, category: 'invalid-expiry' };
     }
-    const target = b.target === 'player_code' ? 'player_code' : b.target === 'all' ? 'all' : '';
-    if (!target) return { ok: false, category: 'invalid-target' };
-    let playerCode = null;
-    if (target === 'player_code') {
-      playerCode = typeof b.player_code === 'string' ? b.player_code.trim().toUpperCase() : '';
-      if (playerCode.length !== 8 || [...playerCode].some(ch => !PLAYER_CODE_ALPHABET.includes(ch))) return { ok: false, category: 'invalid-player-code' };
+    // Idempotency: an optional caller-supplied key makes retries safe.
+    // A key that already produced a mail returns that mail's result
+    // instead of distributing a second copy. Keyless sends behave
+    // exactly as before.
+    let idempotencyKey = null;
+    if (b.idempotency_key !== undefined && b.idempotency_key !== null && b.idempotency_key !== '') {
+      if (typeof b.idempotency_key !== 'string') return { ok: false, category: 'invalid-idempotency-key' };
+      idempotencyKey = b.idempotency_key.trim();
+      if (!idempotencyKey || idempotencyKey.length > 128) return { ok: false, category: 'invalid-idempotency-key' };
       try {
-        const found = await exec('SELECT id FROM accounts WHERE player_code = ?', [playerCode]);
-        if (!found.rows.length) return { ok: false, category: 'not-found' };
+        const existing = await findMailByIdempotencyKey(idempotencyKey);
+        if (existing) return { ok: true, duplicate: true, id: existing.id, recipients: existing.recipients, createdAt: existing.createdAt };
       } catch (e) { return { ok: false, category: 'unavailable' }; }
     }
+    const resolved = await resolveMailTarget(b);
+    if (!resolved.ok) return resolved;
     const id = crypto.randomUUID(), ts = now();
-    const recipientStep = target === 'all'
-      ? { sql: 'INSERT INTO mail_recipients (mail_id, account_id, read_at, claimed_at) SELECT ?, id, NULL, NULL FROM accounts', args: [id] }
-      : { sql: 'INSERT INTO mail_recipients (mail_id, account_id, read_at, claimed_at) SELECT ?, id, NULL, NULL FROM accounts WHERE player_code = ?', args: [id, playerCode] };
+    let recipientStep;
+    if (resolved.target === 'all') {
+      recipientStep = { sql: 'INSERT INTO mail_recipients (mail_id, account_id, read_at, claimed_at) SELECT ?, id, NULL, NULL FROM accounts', args: [id] };
+    } else if (resolved.codes.length === 1) {
+      recipientStep = { sql: 'INSERT INTO mail_recipients (mail_id, account_id, read_at, claimed_at) SELECT ?, id, NULL, NULL FROM accounts WHERE player_code = ?', args: [id, resolved.codes[0]] };
+    } else {
+      recipientStep = { sql: 'INSERT INTO mail_recipients (mail_id, account_id, read_at, claimed_at) SELECT ?, id, NULL, NULL FROM accounts WHERE player_code IN (' + resolved.codes.map(() => '?').join(', ') + ')', args: [id, ...resolved.codes] };
+    }
     const steps = [
-      { sql: 'INSERT INTO mail_messages (id, mail_type, title, body, rewards_json, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', args: [id, mailType, title, body, JSON.stringify(rewards), expiresAt, ts] },
+      { sql: 'INSERT INTO mail_messages (id, mail_type, title, body, rewards_json, expires_at, created_at, idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', args: [id, mailType, title, body, JSON.stringify(rewards), expiresAt, ts, idempotencyKey] },
       recipientStep,
       { sql: 'SELECT COUNT(*) FROM mail_recipients WHERE mail_id = ?', args: [id] },
     ];
@@ -1563,10 +1615,54 @@ function createDb(options) {
         ? { action: 'commit', classification: 'mail-send', detail: { recipients: Number(results[2].rows[0][0]) } }
         : { action: 'rollback', outcome: 'failed', why: 'mail-no-recipients' });
     if (tx.outcome !== 'committed') {
+      // A concurrent send with the same idempotency key may have won
+      // the unique index; report that mail instead of an error.
+      if (idempotencyKey) {
+        try {
+          const existing = await findMailByIdempotencyKey(idempotencyKey);
+          if (existing) return { ok: true, duplicate: true, id: existing.id, recipients: existing.recipients, createdAt: existing.createdAt };
+        } catch (e) { /* fall through to the generic failure */ }
+      }
       if (tx.outcome === 'failed' && tx.why === 'mail-no-recipients') return { ok: false, category: 'no-recipients' };
       return { ok: false, category: 'unavailable' };
     }
     return { ok: true, id, recipients: Number(tx.detail?.recipients || 0), createdAt: ts };
+  }
+
+  // Distribution history for the management tool: newest first, with
+  // per-mail recipient and claim counts and the validated reward list.
+  async function adminListMail(limit, offset) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const lim = Math.max(1, Math.min(200, Math.floor(Number(limit)) || 50));
+    const off = Math.max(0, Math.floor(Number(offset)) || 0);
+    try {
+      const rows = await exec('SELECT m.id, m.mail_type, m.title, m.expires_at, m.created_at, m.rewards_json, (SELECT COUNT(*) FROM mail_recipients r WHERE r.mail_id = m.id), (SELECT COUNT(*) FROM mail_recipients r WHERE r.mail_id = m.id AND r.claimed_at IS NOT NULL) FROM mail_messages m ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?', [lim, off]);
+      const total = await exec('SELECT COUNT(*) FROM mail_messages');
+      const mails = rows.rows.map(row => {
+        let rewards = [];
+        try { rewards = normalizeMailRewards(JSON.parse(row[5] || '[]')) || []; } catch (e) { rewards = []; }
+        return { id: row[0], type: row[1], title: row[2],
+          expiresAt: row[3] == null ? null : Number(row[3]), createdAt: Number(row[4]),
+          rewards, recipients: Number(row[6] || 0), claimedCount: Number(row[7] || 0) };
+      });
+      return { ok: true, mails, total: Number(total.rows[0]?.[0] || 0) };
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+  }
+
+  // Pre-send check: how many accounts a send with this target would
+  // reach, with the same code validation as the send itself.
+  async function adminMailRecipientsCount(input) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const b = input && typeof input === 'object' ? input : {};
+    const resolved = await resolveMailTarget(b);
+    if (!resolved.ok) return resolved;
+    try {
+      if (resolved.target === 'all') {
+        const r = await exec('SELECT COUNT(*) FROM accounts');
+        return { ok: true, target: 'all', recipients: Number(r.rows[0]?.[0] || 0) };
+      }
+      return { ok: true, target: 'player_codes', recipients: resolved.codes.length, player_codes: resolved.codes };
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
   }
 
   async function friendState(a, b) {
@@ -1692,9 +1788,15 @@ function createDb(options) {
       'ALTER TABLE account_settings ADD COLUMN stat_ippatsu INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN gacha_pity INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN gacha_tickets INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE mail_messages ADD COLUMN idempotency_key TEXT',
     ]) {
       try { await exec(ddl); } catch (e) { /* already migrated */ }
     }
+    // Unique index backing admin-mail idempotency keys. Created after
+    // the ALTER above so databases whose mail_messages predates the
+    // column migrate cleanly. NULL keys never collide (SQLite treats
+    // NULLs as distinct), so keyless sends stay unaffected.
+    try { await exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_mail_messages_idempotency ON mail_messages (idempotency_key)'); } catch (e) { /* already present */ }
   }
 
   async function bootRecord() {
@@ -2231,7 +2333,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -2288,6 +2390,8 @@ module.exports = {
   claimMailbox: (accountId, mailId) => defaultDb.claimMailbox(accountId, mailId),
   claimMailboxAll: (accountId, limit) => defaultDb.claimMailboxAll(accountId, limit),
   adminSendMail: (input) => defaultDb.adminSendMail(input),
+  adminListMail: (limit, offset) => defaultDb.adminListMail(limit, offset),
+  adminMailRecipientsCount: (input) => defaultDb.adminMailRecipientsCount(input),
   sendFriendRequest: (fromId, code) => defaultDb.sendFriendRequest(fromId, code),
   respondFriendRequest: (accountId, fromId, accept) => defaultDb.respondFriendRequest(accountId, fromId, accept),
   removeFriend: (accountId, friendId) => defaultDb.removeFriend(accountId, friendId),
