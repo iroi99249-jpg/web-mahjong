@@ -75,48 +75,106 @@ function drawHandRevealMask(state,time,ctx,width,height) {
   const hand=state.handTarget;
   if(!hand||!hand.w||!hand.h)return;
   const left=hand.left-2,right=hand.right+2,top=hand.top-2,bottom=hand.bottom+2;
+  const paneW=right-left,paneH=bottom-top;
   const clamp=v=>Math.max(0,Math.min(1,v));
-  // Keep the complete hand concealed. Only the exact path of each completed/in-progress cut is revealed.
-  const revealAll=clamp((time-1145)/260);
-  const coverAlpha=.985*(1-revealAll);
-  if(coverAlpha<=0)return;
-  ctx.save();
-  ctx.globalCompositeOperation="source-over";
-  ctx.globalAlpha=coverAlpha;
-  ctx.fillStyle="rgba(2,10,9,1)";
-  ctx.fillRect(left,top,right-left,bottom-top);
+  const burstAt=1145,burstDuration=620;
 
-  // Feather the veil's edge into the dark overlay so it does not read as a hard card.
-  ctx.globalAlpha=coverAlpha*.32;
-  ctx.fillStyle="rgba(2,10,9,1)";
-  ctx.fillRect(left-3,top-2,3,bottom-top+4);
-  ctx.fillRect(right,top-2,3,bottom-top+4);
-  ctx.restore();
+  // Before the final break, a dark translucent glass veil keeps uncut tiles unreadable.
+  if(time<burstAt){
+    ctx.save();
+    ctx.globalCompositeOperation="source-over";
+    ctx.beginPath();
+    const radius=Math.min(5,paneH*.12);
+    ctx.moveTo(left+radius,top);
+    ctx.lineTo(right-radius,top);ctx.quadraticCurveTo(right,top,right,top+radius);
+    ctx.lineTo(right,bottom-radius);ctx.quadraticCurveTo(right,bottom,right-radius,bottom);
+    ctx.lineTo(left+radius,bottom);ctx.quadraticCurveTo(left,bottom,left,bottom-radius);
+    ctx.lineTo(left,top+radius);ctx.quadraticCurveTo(left,top,left+radius,top);
+    ctx.closePath();ctx.clip();
 
-  // Erase a narrow opening from the veil as each blade crosses the hand.
-  const cx=(hand.left+hand.right)*.5,cy=(hand.top+hand.bottom)*.5;
-  const boxH=hand.h;
-  const cuts=[
-    {start:[-24,height*.91],end:[width+24,height*.12],at:560,duration:105},
-    {start:[width+38,cy-boxH*.12],end:[-38,cy+boxH*.12],at:755,duration:95},
-    {start:[cx+width*.035,height+34],end:[cx-width*.035,-34],at:950,duration:90}
-  ];
-  ctx.save();
-  ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
-  ctx.globalCompositeOperation="destination-out";
-  for(const cut of cuts){
-    const progress=clamp((time-cut.at)/cut.duration);
-    if(progress<=0)continue;
-    const x=cut.start[0]+(cut.end[0]-cut.start[0])*progress;
-    const y=cut.start[1]+(cut.end[1]-cut.start[1])*progress;
-    const hitAge=time-(cut.at+cut.duration);
-    const widthReveal=hitAge<0?7:Math.min(15,7+Math.max(0,hitAge)*.045);
-    ctx.globalAlpha=1;
-    ctx.strokeStyle="rgba(0,0,0,1)";
-    ctx.lineWidth=widthReveal;ctx.lineCap="round";
-    ctx.beginPath();ctx.moveTo(cut.start[0],cut.start[1]);ctx.lineTo(x,y);ctx.stroke();
+    const glass=ctx.createLinearGradient(left,top,right,bottom);
+    glass.addColorStop(0,"rgba(7,18,28,.88)");
+    glass.addColorStop(.48,"rgba(3,12,20,.84)");
+    glass.addColorStop(1,"rgba(8,20,28,.88)");
+    ctx.globalAlpha=1;ctx.fillStyle=glass;ctx.fillRect(left,top,paneW,paneH);
+
+    // Soft sheen keeps the veil reading as glass without drawing a visible rectangular frame.
+    const sheen=ctx.createLinearGradient(left,top,left,bottom);
+    sheen.addColorStop(0,"rgba(225,242,248,.10)");
+    sheen.addColorStop(.18,"rgba(225,242,248,.025)");
+    sheen.addColorStop(.82,"rgba(225,242,248,0)");
+    sheen.addColorStop(1,"rgba(225,242,248,.065)");
+    ctx.fillStyle=sheen;ctx.fillRect(left,top,paneW,paneH);
+    ctx.restore();
+
+    // Only the narrow cutting track is erased. Previously cut tracks remain visible;
+    // the rest of the hand stays behind the glass until the final shatter.
+    const centerX=(hand.left+hand.right)*.5;
+    const centerY=(hand.top+hand.bottom)*.5;
+    const cuts=[
+      {start:[-24,height*.91],end:[width+24,height*.12],at:560,duration:105},
+      {start:[width+38,centerY-hand.h*.12],end:[-38,centerY+hand.h*.12],at:755,duration:95},
+      {start:[centerX+width*.035,height+34],end:[centerX-width*.035,-34],at:950,duration:90}
+    ];
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(left+radius,top);ctx.lineTo(right-radius,top);
+    ctx.quadraticCurveTo(right,top,right,top+radius);
+    ctx.lineTo(right,bottom-radius);ctx.quadraticCurveTo(right,bottom,right-radius,bottom);
+    ctx.lineTo(left+radius,bottom);ctx.quadraticCurveTo(left,bottom,left,bottom-radius);
+    ctx.lineTo(left,top+radius);ctx.quadraticCurveTo(left,top,left+radius,top);
+    ctx.closePath();ctx.clip();
+    ctx.globalCompositeOperation="destination-out";
+    ctx.globalAlpha=1;ctx.strokeStyle="rgba(0,0,0,1)";
+    ctx.lineCap="round";ctx.lineJoin="round";
+    for(const cut of cuts){
+      const progress=clamp((time-cut.at)/cut.duration);
+      if(progress<=0)continue;
+      const x=cut.start[0]+(cut.end[0]-cut.start[0])*progress;
+      const y=cut.start[1]+(cut.end[1]-cut.start[1])*progress;
+      const hitAge=time-(cut.at+cut.duration);
+      const revealWidth=hitAge<0?3.5:Math.min(6.5,3.5+hitAge*.008);
+      ctx.lineWidth=revealWidth;
+      ctx.beginPath();ctx.moveTo(cut.start[0],cut.start[1]);ctx.lineTo(x,y);ctx.stroke();
+    }
+    ctx.restore();
+    return;
   }
-  ctx.restore();
+
+  // Final hit: the entire veil separates into eight matching glass facets.
+  // Their shared edges start closed; they then drift apart and fade to reveal all tiles.
+  const q=clamp((time-burstAt)/burstDuration);
+  const perimeter=[
+    [left,top],[left+paneW*.24,top],[left+paneW*.51,top],[left+paneW*.77,top],[right,top],
+    [right,top+paneH*.5],[right,bottom],[left+paneW*.73,bottom],[left+paneW*.48,bottom],
+    [left+paneW*.23,bottom],[left,bottom],[left,top+paneH*.5]
+  ];
+  const center=[left+paneW*.5,top+paneH*.5];
+  for(let i=0;i<perimeter.length;i++){
+    const p1=perimeter[i],p2=perimeter[(i+1)%perimeter.length];
+    const mx=(center[0]+p1[0]+p2[0])/3;
+    const my=(center[1]+p1[1]+p2[1])/3;
+    const vx=mx-center[0],vy=my-center[1];
+    const length=Math.hypot(vx,vy)||1;
+    const push=q*(24+(i%3)*9);
+    const tx=(vx/length)*push,ty=(vy/length)*push-q*3;
+    const rotation=(i%2?1:-1)*q*(.08+(i%4)*.035);
+    const opacity=.88*(1-clamp((q-.62)/.38));
+
+    ctx.save();
+    ctx.translate(mx+tx,my+ty);ctx.rotate(rotation);
+    ctx.globalCompositeOperation="source-over";
+    ctx.globalAlpha=opacity;
+    ctx.fillStyle=i%2?"rgba(7,18,28,.9)":"rgba(4,13,21,.91)";
+    ctx.strokeStyle="rgba(241,246,241,.92)";ctx.lineWidth=1;
+    ctx.shadowColor="rgba(255,226,167,.65)";ctx.shadowBlur=5;
+    ctx.beginPath();
+    ctx.moveTo(center[0]-mx,center[1]-my);
+    ctx.lineTo(p1[0]-mx,p1[1]-my);
+    ctx.lineTo(p2[0]-mx,p2[1]-my);
+    ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function drawRonMultiSlash(state,time,fade,ctx,width,height) {
@@ -224,33 +282,7 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
   }
   ctx.restore();
 
-  // After the third cut, one hand-sized glass sheet fractures into eight irregular facets.
-  const burstAge=time-1145;
-  if(burstAge>0&&burstAge<620){
-    const q=clamp(burstAge/620),fadeOut=1-q;
-    const boundary=[
-      [left,top],[left+boxW*.28,top+boxH*.06],[left+boxW*.64,top-boxH*.03],[right,top],
-      [right+boxW*.02,top+boxH*.55],[right,bottom],[left+boxW*.7,bottom+boxH*.02],
-      [left+boxW*.32,bottom+boxH*.06],[left,bottom]
-    ];
-    const center=[cx+boxW*.015,cy-boxH*.02];
-    for(let i=0;i<boundary.length;i++){
-      const p1=boundary[i],p2=boundary[(i+1)%boundary.length];
-      const mx=(center[0]+p1[0]+p2[0])/3,my=(center[1]+p1[1]+p2[1])/3;
-      const dx=mx-center[0],dy=my-center[1],length=Math.hypot(dx,dy)||1;
-      const push=q*(28+(i%3)*10);
-      const tx=dx/length*push,ty=dy/length*push-q*3;
-      ctx.save();ctx.translate(mx+tx,my+ty);
-      ctx.rotate((i%2?1:-1)*q*(.22+(i%4)*.07));
-      ctx.globalAlpha=fade*fadeOut*.62;
-      ctx.fillStyle=i%2?"rgba(238,247,250,.22)":"rgba(255,234,193,.18)";
-      ctx.strokeStyle="rgba(255,250,232,.92)";ctx.lineWidth=.9;
-      ctx.shadowColor="#fff0c8";ctx.shadowBlur=4;
-      ctx.beginPath();ctx.moveTo(center[0]-mx,center[1]-my);
-      ctx.lineTo(p1[0]-mx,p1[1]-my);ctx.lineTo(p2[0]-mx,p2[1]-my);
-      ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
-    }
-  }
+
 }
 
 function draw(s,t) {
