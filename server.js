@@ -1599,6 +1599,63 @@ const server = http.createServer(async (req, res) => {
       if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
       return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
     }
+    // ---- Persistent mailbox (cookie-authenticated; no client-supplied account IDs) ----
+    if (url.pathname === '/api/mailbox' && req.method === 'GET') {
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'メールボックスは一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 20));
+      const offset = Math.min(10000, Math.max(0, parseInt(url.searchParams.get('offset'), 10) || 0));
+      const r = await accountDb.listMailbox(auth.account.id, limit, offset);
+      if (!r.ok) return sendJSON(res, 503, { error: 'メールを取得できませんでした', code: 'account-unavailable' });
+      return sendJSON(res, 200, {
+        ok: true, items: r.items, hasMore: r.hasMore, total: r.total,
+        unreadCount: r.unreadCount, unclaimedCount: r.unclaimedCount,
+      });
+    }
+    if (url.pathname === '/api/mailbox/read' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'メールボックスは一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const b = await readBody(req);
+      const r = await accountDb.markMailboxRead(auth.account.id, typeof b.id === 'string' ? b.id : '');
+      if (!r.ok) {
+        if (r.category === 'not-found') return sendJSON(res, 404, { error: 'メールが見つかりません', code: 'not-found' });
+        if (r.category === 'invalid-id') return sendJSON(res, 400, { error: 'メールIDが不正です', code: 'invalid-id' });
+        return sendJSON(res, 503, { error: 'メールを更新できませんでした', code: 'account-unavailable' });
+      }
+      return sendJSON(res, 200, { ok: true, changed: !!r.changed });
+    }
+    if (url.pathname === '/api/mailbox/claim' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'メールボックスは一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const b = await readBody(req);
+      const r = await accountDb.claimMailbox(auth.account.id, typeof b.id === 'string' ? b.id : '');
+      if (!r.ok) {
+        if (r.category === 'not-found') return sendJSON(res, 404, { error: 'メールが見つかりません', code: 'not-found' });
+        if (r.category === 'expired') return sendJSON(res, 410, { error: '受取期限が過ぎています', code: 'expired' });
+        if (r.category === 'already-claimed') return sendJSON(res, 409, { error: 'この報酬は既に受け取っています', code: 'already-claimed' });
+        if (r.category === 'invalid-id') return sendJSON(res, 400, { error: 'メールIDが不正です', code: 'invalid-id' });
+        return sendJSON(res, 503, { error: '報酬を受け取れませんでした', code: 'account-unavailable' });
+      }
+      return sendJSON(res, 200, { ok: true, alreadyClaimed: !!r.alreadyClaimed, rewards: r.rewards || [] });
+    }
+
     // PHASE 3-2: the caller's own match statistics and history. The
     // account id always comes from the session cookie; there is
     // deliberately no parameter that could name another account.
@@ -1959,6 +2016,18 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/api/admin/status' && req.method === 'GET') {
         const st = accountDb.status();
         return sendJSON(res, 200, { ok: true, account_system: { configured: st.configured, mode: st.mode } });
+      }
+      if (url.pathname === '/api/admin/mail/send' && req.method === 'POST') {
+        const b = await readBody(req);
+        const r = await accountDb.adminSendMail(b);
+        if (!r.ok) {
+          if (r.category === 'not-found') return sendJSON(res, 404, { error: '対象プレイヤーが見つかりません', code: 'not-found' });
+          if (r.category === 'no-recipients') return sendJSON(res, 409, { error: '配布対象のプレイヤーがいません', code: 'no-recipients' });
+          if (r.category === 'invalid-player-code') return sendJSON(res, 400, { error: 'プレイヤーコードが不正です', code: 'invalid-player-code' });
+          if (r.category && r.category.startsWith('invalid')) return sendJSON(res, 400, { error: 'メール内容または報酬の指定が不正です', code: r.category });
+          return sendJSON(res, 503, { error: 'メールを配布できませんでした', code: 'account-unavailable' });
+        }
+        return sendJSON(res, 200, { ok: true, mail_id: r.id, recipients: r.recipients, created_at: r.createdAt });
       }
       if (url.pathname === '/api/admin/perks' && req.method === 'GET') {
         return sendJSON(res, 200, { ok: true, perks: accountDb.PERK_CATALOG || [] });
