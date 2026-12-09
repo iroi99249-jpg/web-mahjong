@@ -2500,10 +2500,44 @@ function setStatusCard(name, idText, fxText){
   $('menuProfileId').textContent = idText;
   $('menuProfileFx').textContent = fxText;
 }
+let nameGateDone = false;
+async function bootstrapAccount(){
+  try {
+    const r = await fetch('/api/account/bootstrap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (!r.ok) return false;
+    const d = await r.json();
+    if (d.just_created) await showNameGate();
+    return true;
+  } catch(e) { return false; }
+}
+function showNameGate(){
+  return new Promise(resolve => {
+    const gate = $('nameGate');
+    if (!gate) { resolve(); return; }
+    gate.style.display = 'flex';
+    const input = $('nameGateInput');
+    const err = $('nameGateError');
+    setTimeout(() => { try { input.focus(); } catch(e) {} }, 60);
+    const submit = async () => {
+      const name = input.value;
+      try {
+        const r = await fetch('/api/account/name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || '名前を設定できませんでした');
+        gate.style.display = 'none';
+        resolve();
+      } catch(e) { err.textContent = e.message; }
+    };
+    $('nameGateBtn').onclick = submit;
+    input.onkeydown = e => { if (e.key === 'Enter') submit(); };
+  });
+}
 async function loadAccount(){
   try {
     const r = await fetch('/api/account/me');
-    if (!r.ok) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; return; }
+    if (!r.ok) {
+      if (!nameGateDone) { nameGateDone = true; if (await bootstrapAccount()) return loadAccount(); }
+      $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; return; }
     const d = await r.json();
     $('acctCode').textContent = d.player_code;
     myPlayerCode = d.player_code || '';
@@ -3484,6 +3518,7 @@ $('loginBtn').onclick = async () => {
 $('logoutBtn').onclick = async () => {
   try {
     await fetch('/api/account/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    nameGateDone = true; // do not immediately issue a fresh guest + name gate
     loadAccount();
   } catch(e) { $('logoutMsg').textContent = 'ログアウトできませんでした'; }
 };
@@ -4808,5 +4843,15 @@ function gxFrameHtml(grade, inner) {
 
 </script>
 
+<div id="nameGate" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(4,12,16,.85);align-items:center;justify-content:center;padding:20px">
+  <div style="background:#0e2231;border:1px solid #2b5873;border-radius:16px;padding:22px;max-width:340px;width:100%;color:#eaf6ff;text-align:center">
+    <div style="font-size:19px;font-weight:800;margin-bottom:6px">ようこそ！</div>
+    <p style="font-size:13px;line-height:1.7;margin:6px 0 14px">まずはプレイヤー名を決めてね。<br>この名前がロビーや対局で表示されます。</p>
+    <input id="nameGateInput" maxlength="16" placeholder="名前（16文字まで）" autocomplete="off" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #2b5873;background:#081722;color:#fff;font-size:16px">
+    <div id="nameGateError" style="color:#ff9c9c;font-size:12px;min-height:16px;margin:8px 0 4px"></div>
+    <button id="nameGateBtn" style="width:100%;padding:12px;border-radius:10px;border:none;background:#ffd94d;color:#231a00;font-weight:800;font-size:15px">この名前ではじめる</button>
+    <p style="font-size:11px;color:#9db8c6;margin:10px 0 0">名前はあとから設定画面でも変えられます</p>
+  </div>
+</div>
 </body>
 </html>

@@ -1581,6 +1581,16 @@ const server = http.createServer(async (req, res) => {
       }
       return sendJSON(res, 200, out);
     }
+    // First-run bootstrap: issues a guest account (same gates and
+    // limits as room create/join) so a brand-new player can decide
+    // their name before anything else. just_created is true only when
+    // THIS call issued the account; existing sessions never see it.
+    if (url.pathname === '/api/account/bootstrap' && req.method === 'POST') {
+      const acc = await ensureAccount(req);
+      if (!acc.account) return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      const headers = acc.setCookie ? { 'Set-Cookie': acc.setCookie } : {};
+      return sendJSON(res, 200, { ok: true, just_created: !!acc.setCookie, player_code: acc.account.playerCode, name: acc.account.name, is_guest: acc.account.isGuest }, headers);
+    }
     if (url.pathname === '/api/account/me' && req.method === 'GET') {
       const token = parseCookies(req)[SESSION_COOKIE];
       if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
