@@ -1819,6 +1819,40 @@ function createDb(options) {
     }
   }
 
+  /*
+   * Admin password reset (forgot-password support). There is no
+   * mail channel in this system, so recovery is an operator action:
+   * the admin sets a NEW password on a formally registered account.
+   * The password passes the same validatePassword policy as the
+   * player's own registration and is stored with the same scrypt
+   * hashing; the plaintext is never stored or logged. Only accounts
+   * that already have credentials can be reset (a guest has no
+   * password to lose): category 'no-credentials'. On success every
+   * session of the account is deleted (the same mechanism as
+   * adminRevokeSessions), so devices still signed in under the old
+   * password are signed out. Categories: 'invalid-password'
+   * (detail = validation code) | 'not-found' | 'no-credentials' |
+   * 'disabled' | 'unavailable'.
+   */
+  async function adminResetPassword(accountId, rawPassword) {
+    const vp = validatePassword(rawPassword);
+    if (!vp.ok) return { ok: false, category: 'invalid-password', detail: vp.code };
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    try {
+      const cur = await exec('SELECT username, password_hash FROM accounts WHERE id = ?', [accountId]);
+      if (!cur.rows.length) return { ok: false, category: 'not-found' };
+      if (!cur.rows[0][0] || !cur.rows[0][1]) return { ok: false, category: 'no-credentials' };
+      const passwordHash = await hashPassword(rawPassword);
+      const r = await exec('UPDATE accounts SET password_hash = ? WHERE id = ?', [passwordHash, accountId]);
+      if (r.affected !== 1) return { ok: false, category: 'unavailable' };
+      const del = await exec('DELETE FROM sessions WHERE account_id = ?', [accountId]);
+      cacheInvalidateAccount(accountId);
+      return { ok: true, sessionsRevoked: del.affected };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
   async function adminGrantPerk(accountId, perkId) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
     const perk = PERKS_BY_ID.get(perkId);
@@ -2024,7 +2058,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, findAccountByPlayerCode, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -2067,6 +2101,7 @@ module.exports = {
   adminSearchAccounts: (query, limit, offset) => defaultDb.adminSearchAccounts(query, limit, offset),
   adminGetAccount: (accountId) => defaultDb.adminGetAccount(accountId),
   adminRevokeSessions: (accountId) => defaultDb.adminRevokeSessions(accountId),
+  adminResetPassword: (accountId, newPassword) => defaultDb.adminResetPassword(accountId, newPassword),
   adminGrantPerk: (accountId, perkId) => defaultDb.adminGrantPerk(accountId, perkId),
   adminPromoteToFormal: (accountId) => defaultDb.adminPromoteToFormal(accountId),
   adminSetAdmin: (accountId, flag) => defaultDb.adminSetAdmin(accountId, flag),

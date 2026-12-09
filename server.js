@@ -2010,7 +2010,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/api/admin/titles' && req.method === 'GET') {
         return sendJSON(res, 200, { ok: true, titles: accountDb.adminTitleCatalog() });
       }
-      const playerMatch = url.pathname.match(/^\/api\/admin\/players\/([A-Za-z0-9_-]+)(\/(revoke-sessions|grant-perk|revoke-perk|grant-ticket|promote|promote-admin|demote-admin|grant-title|revoke-title))?$/);
+      const playerMatch = url.pathname.match(/^\/api\/admin\/players\/([A-Za-z0-9_-]+)(\/(revoke-sessions|reset-password|grant-perk|revoke-perk|grant-ticket|promote|promote-admin|demote-admin|grant-title|revoke-title))?$/);
       if (playerMatch) {
         const accountId = playerMatch[1];
         const action = playerMatch[3] || null;
@@ -2031,6 +2031,20 @@ const server = http.createServer(async (req, res) => {
           const r = await accountDb.adminRevokeSessions(accountId);
           if (!r.ok) return adminFail(r);
           return sendJSON(res, 200, { ok: true, revoked: r.revoked });
+        }
+        if (action === 'reset-password' && req.method === 'POST') {
+          // Forgot-password support: the admin sets a new password
+          // on a formally registered account. The new password is
+          // validated and hashed inside db.js (never logged); all
+          // of the account's sessions are revoked in the same call.
+          const b = await readBody(req);
+          const r = await accountDb.adminResetPassword(accountId, typeof b.new_password === 'string' ? b.new_password : '');
+          if (!r.ok) {
+            if (r.category === 'no-credentials') return sendJSON(res, 409, { error: 'このアカウントにはパスワードが設定されていません', code: 'no-credentials' });
+            if (r.category === 'invalid-password') return sendJSON(res, 400, { error: 'パスワードがポリシーを満たしません', code: 'invalid-password', detail: r.detail || null });
+            return adminFail(r);
+          }
+          return sendJSON(res, 200, { ok: true, sessionsRevoked: r.sessionsRevoked });
         }
         if (action === 'grant-perk' && req.method === 'POST') {
           const b = await readBody(req);
