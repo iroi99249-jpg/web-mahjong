@@ -495,6 +495,7 @@
                 <div class="gxChanceHead"><span>現在の当選率</span><strong id="gachaChanceValue">—</strong></div>
                 <div class="gxChanceTrack"><span id="gachaChanceFill"></span></div>
                 <p class="muted gachaOddsPanel" id="gachaOdds"></p>
+                <div class="gxShardRow"><span class="gxShardLabel">かけら <b id="gachaShards">0</b></span><button id="gachaExchangeBtn" class="gxRatesBtn" type="button">券に交換</button></div>
               </div>
               <div class="gxRatesPanel" id="gachaRatesPanel" style="display:none">
                 <p class="muted gachaRarityNote">当選した場合のレアリティ配分（このガチャの全演出が対象）</p>
@@ -1963,6 +1964,9 @@ function renderGacha(){
   const chanceFill = $('gachaChanceFill');
   if (chanceValue) chanceValue.textContent = chance == null ? '—' : chance + '%';
   if (chanceFill) chanceFill.style.width = (chance == null ? 0 : chance) + '%';
+  const shEl = $('gachaShards'); if (shEl) shEl.textContent = acctGacha && acctGacha.shards != null ? acctGacha.shards : 0;
+  const exBtn = $('gachaExchangeBtn');
+  if (exBtn) { const shN = acctGacha ? (acctGacha.shards || 0) : 0; const exRate = acctGacha && acctGacha.shardExchange ? acctGacha.shardExchange : 8; const canEx = Math.floor(shN / exRate); exBtn.disabled = !(canEx > 0) || gachaSpinning; exBtn.textContent = canEx > 0 ? `券に交換（${canEx}枚分）` : `券に交換（${exRate}かけら→1枚）`; }
   if (odds) odds.textContent = ms ? (ms.unowned > 0 ? `次の新規まで最大 ${Math.max(1, Number(ms.guaranteedIn) || 1)} 回 ／ このガチャの未所持 ${ms.unowned} 種` : 'このガチャの演出は全部集めました！（被りのみですが、そのまま回せます）') : 'ガチャ情報を取得中です';
   const btn = $('gachaPullBtn');
   if (btn && !gachaSpinning) btn.disabled = !(acctGacha && acctGacha.tickets > 0 && ms);
@@ -2060,7 +2064,7 @@ async function pullGacha(){
     } else if (outcome !== 'complete') {
       await new Promise(r => setTimeout(r, 60));
     }
-    acctGacha = { ...acctGacha, tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, guaranteeIn: d.guaranteeIn != null ? d.guaranteeIn : acctGacha.guaranteeIn, rarityWeights: d.rarityWeights || acctGacha.rarityWeights || null, unowned: d.unowned != null ? d.unowned : acctGacha.unowned - (d.drop && !d.duplicate ? 1 : 0), total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
+    acctGacha = { ...acctGacha, tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, guaranteeIn: d.guaranteeIn != null ? d.guaranteeIn : acctGacha.guaranteeIn, rarityWeights: d.rarityWeights || acctGacha.rarityWeights || null, shards: d.shards != null ? d.shards : acctGacha.shards, unowned: d.unowned != null ? d.unowned : acctGacha.unowned - (d.drop && !d.duplicate ? 1 : 0), total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
     if (d.allOwned) {
       nameEl.textContent = 'コンプリート！';
       subEl.textContent = '演出を全部集めました';
@@ -2069,7 +2073,7 @@ async function pullGacha(){
       const slotLabel = d.drop.startsWith('ron_') ? 'RON EFFECT' : 'TSUMO EFFECT';
       if (d.duplicate) {
         nameEl.innerHTML = gxFrameHtml(grade, `<span class="gxResultEyebrow">DUPLICATE</span><b class="gxResultName">${escapeHtml(nm)}</b><span class="gxResultType">${slotLabel}</span><span class="rarityChip" data-r="${grade}">${grade}</span> <span class="gxDupTag">所持済み</span>`);
-        subEl.innerHTML = `演出「${escapeHtml(nm)}」は所持済みでした（被り）… 次は ${acctGacha.rate}% <button class="pstate" id="gachaPreviewBtn">演出を見る</button>`;
+        subEl.innerHTML = `演出「${escapeHtml(nm)}」は所持済みでした（被り）… 次は ${acctGacha.rate}%${d.shardGain ? ` ／ かけら +${d.shardGain}` : ''} <button class="pstate" id="gachaPreviewBtn">演出を見る</button>`;
       } else {
         nameEl.innerHTML = gxFrameHtml(grade, `<span class="gxResultEyebrow">NEW EFFECT UNLOCKED</span><b class="gxResultName">${escapeHtml(nm)}</b><span class="gxResultType">${slotLabel}</span><span class="rarityChip" data-r="${grade}">${grade}</span>`);
         subEl.innerHTML = `演出「${escapeHtml(nm)}」をゲット！ <button class="pstate" id="gachaPreviewBtn">演出を見る</button>`;
@@ -2129,7 +2133,7 @@ async function pullGacha10(){
     } else {
       await new Promise(r => setTimeout(r, 60));
     }
-    acctGacha = { ...acctGacha, tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, guaranteeIn: d.guaranteeIn != null ? d.guaranteeIn : acctGacha.guaranteeIn, rarityWeights: d.rarityWeights || acctGacha.rarityWeights || null, unowned: d.unowned != null ? d.unowned : acctGacha.unowned, total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
+    acctGacha = { ...acctGacha, tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, guaranteeIn: d.guaranteeIn != null ? d.guaranteeIn : acctGacha.guaranteeIn, rarityWeights: d.rarityWeights || acctGacha.rarityWeights || null, shards: d.shards != null ? d.shards : acctGacha.shards, unowned: d.unowned != null ? d.unowned : acctGacha.unowned, total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
     // Result grid; an SSR may hide behind a fake R tile and upgrade.
     const ssrIdx = results.findIndex(r => r.drop && !r.duplicate && ((r.rarity || perkRarity(r.drop)) === 'SSR' || (r.rarity || perkRarity(r.drop)) === 'LR'));
     const upgrade = ssrIdx >= 0 && !noanim && outcome === 'new' && Math.random() < GACHA_FX_CFG.upgradeChance;
@@ -2142,6 +2146,8 @@ async function pullGacha10(){
       return `<div class="gxTile frame-${g}${r.duplicate ? ' dup' : ''}" ${delay}><small class="gxTileType">${slotLabel}</small><b>${escapeHtml(PERK_NAMES[r.drop] || r.drop)}</b><span class="rarityChip" data-r="${g}">${g}</span>${r.duplicate ? '<small class="gxDupTag">所持済み</small>' : ''}</div>`;
     }).join('') + '</div>';
     subEl.textContent = newCount ? `演出を ${newCount} 種ゲット！${dupCount ? `（被り ${dupCount}）` : ''}` : dupCount ? `全部被りでした…（所持済み ${dupCount}）` : '全部はずれ…でも確率が上がりました';
+    const shardTotal = results.reduce((a, r) => a + (r.shardGain || 0), 0);
+    if (shardTotal > 0) subEl.textContent += ` ／ かけら +${shardTotal}`;
     if (newCount) playSfx('ron');
     if (upgrade) {
       const tile = nameEl.querySelector('[data-upgrade]');
@@ -2170,6 +2176,7 @@ async function pullGacha10(){
 }
 function openGachaSheet() { const sh = $('gachaSheet'); if (sh) sh.style.display = 'flex'; }
 function closeGachaSheet() { const sh = $('gachaSheet'); if (sh) sh.style.display = 'none'; }
+{ const exb = $('gachaExchangeBtn'); if (exb) exb.onclick = async () => { const shN = acctGacha ? (acctGacha.shards || 0) : 0; const exRate = acctGacha && acctGacha.shardExchange ? acctGacha.shardExchange : 8; const count = Math.floor(shN / exRate); if (count < 1) return; exb.disabled = true; try { const d = await friendPost('/api/gacha/exchange', { count }); if (d && d.ok) { acctGacha = { ...acctGacha, tickets: d.tickets, shards: d.shards }; $('gachaMsg').textContent = `かけら${count * exRate}個をガチャ券${count}枚に交換しました`; } else { $('gachaMsg').textContent = '交換できませんでした'; } } catch (e) { $('gachaMsg').textContent = e.message; } renderGacha(); }; }
 { const body = $('gachaSheetBody'); const res = $('gachaResult'); if (body && res) body.appendChild(res);
   const ok = $('gachaSheetOk'); if (ok) ok.onclick = closeGachaSheet;
   const cl = $('gachaSheetClose'); if (cl) cl.onclick = closeGachaSheet;
@@ -3889,6 +3896,10 @@ function toggleGachaMotion() {
 .gxSheetHead b{font-size:16px;color:#eafcff;letter-spacing:.06em}
 #gachaSheet #gachaResult{min-height:0!important;margin:0!important}
 #gachaSheetOk{margin-top:10px}
+.gxShardRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(85,214,245,.16)}
+.gxShardLabel{font-size:12px;font-weight:800;color:#cfeef7}
+.gxShardLabel b{color:#ffd94d;font-size:15px}
+#gachaExchangeBtn:disabled{opacity:.45}
 </style>
 <div id="nameGate" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(4,12,16,.85);align-items:center;justify-content:center;padding:20px">
   <div style="background:#0e2231;border:1px solid #2b5873;border-radius:16px;padding:22px;max-width:340px;width:100%;color:#eaf6ff;text-align:center">

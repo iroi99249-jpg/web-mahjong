@@ -1306,6 +1306,10 @@ function createDb(options) {
   const GACHA_BASE_RATE = 8;
   const GACHA_PITY_STEP = 4;
   const GACHA_RARITY_WEIGHTS = Object.freeze({ N: 70, R: 20, SR: 8, SSR: 2, LR: 1 });
+  // Duplicates convert to shards by rarity; shards exchange back into
+  // tickets at GACHA_SHARD_EXCHANGE shards per ticket.
+  const GACHA_SHARD_VALUES = Object.freeze({ N: 1, R: 3, SR: 6, SSR: 12, LR: 20 });
+  const GACHA_SHARD_EXCHANGE = 8;
   function gachaProgress(pity) {
     const safePity = Math.max(0, Math.floor(Number(pity) || 0));
     const rate = Math.min(100, GACHA_BASE_RATE + safePity * GACHA_PITY_STEP);
@@ -1314,10 +1318,26 @@ function createDb(options) {
   }
   async function gachaSettings(accountId) {
     const ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
-    const s = await exec('SELECT gacha_pity, gacha_tickets, gacha_pity_tsumo FROM account_settings WHERE account_id = ?', [accountId]);
+    const s = await exec('SELECT gacha_pity, gacha_tickets, gacha_pity_tsumo, gacha_shards FROM account_settings WHERE account_id = ?', [accountId]);
     const owned = new Set(ownedRows.rows.map(row => row[0]).filter(id => PERKS_BY_ID.has(id)));
-    const row = s.rows.length ? s.rows[0] : [0, 0, 0];
-    return { owned, pity: row[0] || 0, tickets: row[1] || 0, pityTsumo: row[2] || 0 };
+    const row = s.rows.length ? s.rows[0] : [0, 0, 0, 0];
+    return { owned, pity: row[0] || 0, tickets: row[1] || 0, pityTsumo: row[2] || 0, shards: row[3] || 0 };
+  }
+  async function addGachaShards(accountId, gain, ts) {
+    await exec('INSERT INTO account_settings (account_id, gacha_shards, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_shards = account_settings.gacha_shards + excluded.gacha_shards, updated_at = excluded.updated_at', [accountId, gain, ts]);
+  }
+  // Exchanges shards for tickets (GACHA_SHARD_EXCHANGE shards each).
+  async function exchangeGachaShards(accountId, count) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    if (!Number.isInteger(count) || count < 1 || count > 100) return { ok: false, category: 'invalid-count' };
+    let st;
+    try { st = await gachaSettings(accountId); } catch (e) { return { ok: false, category: 'unavailable' }; }
+    const cost = count * GACHA_SHARD_EXCHANGE;
+    if (st.shards < cost) return { ok: false, category: 'not-enough-shards', shards: st.shards, tickets: st.tickets };
+    try {
+      await exec('INSERT INTO account_settings (account_id, gacha_tickets, gacha_shards, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_tickets = excluded.gacha_tickets, gacha_shards = excluded.gacha_shards, updated_at = excluded.updated_at', [accountId, st.tickets + count, st.shards - cost, now()]);
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    return { ok: true, exchanged: count, tickets: st.tickets + count, shards: st.shards - cost };
   }
   // Grants n tickets (default 1, integer 1..100; the admin API
   // validates the same range). The increment stays a single atomic
@@ -1384,9 +1404,12 @@ function createDb(options) {
         const prizeIndex = Math.min(selectedPool.items.length - 1, Math.floor(rand() * selectedPool.items.length));
         const prize = selectedPool.items[prizeIndex];
         if (!forceNew && st.owned.has(prize.id)) {
-          // Duplicate: nothing new is granted and pity keeps climbing.
+          // Duplicate: no new perk, pity keeps climbing, and the prize
+          // converts to shards by rarity.
           await exec(`INSERT INTO account_settings (account_id, ${pityCol}, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET ${pityCol} = excluded.${pityCol}, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at`, [accountId, curPity + 1, st.tickets - 1, ts]);
-          return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: true, type: machine || 'all', rate, pity: curPity + 1, tickets: st.tickets - 1 };
+          const shardGain = GACHA_SHARD_VALUES[prize.rarity] || 1;
+          await addGachaShards(accountId, shardGain, ts);
+          return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: true, shardGain, shards: st.shards + shardGain, type: machine || 'all', rate, pity: curPity + 1, tickets: st.tickets - 1 };
         }
         await exec('INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, prize.id, ts]);
         await exec(`INSERT INTO account_settings (account_id, ${pityCol}, gacha_tickets, updated_at) VALUES (?, 0, ?, ?) ON CONFLICT(account_id) DO UPDATE SET ${pityCol} = 0, gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at`, [accountId, st.tickets - 1, ts]);
@@ -1407,7 +1430,7 @@ function createDb(options) {
       const r = await pullGacha(accountId, rng, type);
       if (!r.ok) return results.length ? { ok: true, results, tickets: last.tickets, pity: last.pity } : r;
       last = r;
-      results.push({ drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate });
+      results.push({ drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, shardGain: r.shardGain || 0 });
       if (r.allOwned) break;
     }
     return { ok: true, results, tickets: last ? last.tickets : 0, pity: last ? last.pity : 0 };
@@ -1433,7 +1456,7 @@ function createDb(options) {
     const stdOwned = stdCatalog.filter(p => st.owned.has(p.id)).length;
     let machines = [];
     try { machines = await machineStatesFor(accountId, st.owned); } catch (e) { machines = []; }
-    return { ok: true, pity: st.pity, tickets: st.tickets, rate, guaranteeIn: progress.guaranteedIn, rarityWeights: GACHA_RARITY_WEIGHTS, unowned: stdCatalog.length - stdOwned, total: stdCatalog.length, byType, machines };
+    return { ok: true, pity: st.pity, tickets: st.tickets, shards: st.shards, shardValues: GACHA_SHARD_VALUES, shardExchange: GACHA_SHARD_EXCHANGE, rate, guaranteeIn: progress.guaranteedIn, rarityWeights: GACHA_RARITY_WEIGHTS, unowned: stdCatalog.length - stdOwned, total: stdCatalog.length, byType, machines };
   }
 
   // ---------- limited-time gacha machines ----------
@@ -1597,7 +1620,9 @@ function createDb(options) {
         if (!forceNew && st.owned.has(prize.id)) {
           await spendTicket();
           await setPity(pity + 1);
-          return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: true, type: machine.id, rate, pity: pity + 1, tickets: st.tickets - 1 };
+          const shardGain = GACHA_SHARD_VALUES[prize.rarity] || 1;
+          await addGachaShards(accountId, shardGain, ts);
+          return { ok: true, drop: prize.id, rarity: prize.rarity || 'N', duplicate: true, shardGain, shards: st.shards + shardGain, type: machine.id, rate, pity: pity + 1, tickets: st.tickets - 1 };
         }
         await exec('INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, prize.id, ts]);
         await spendTicket();
@@ -1619,7 +1644,7 @@ function createDb(options) {
       if (!r.ok) return results.length ? { ok: true, results, tickets: last ? last.tickets : 0, pity: last ? last.pity : 0, partial: true } : r;
       last = r;
       if (r.allOwned) break;
-      results.push({ drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate });
+      results.push({ drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, shardGain: r.shardGain || 0 });
     }
     return { ok: true, results, tickets: last ? last.tickets : 0, pity: last ? last.pity : 0 };
   }
@@ -2027,6 +2052,7 @@ function createDb(options) {
       'ALTER TABLE account_settings ADD COLUMN gacha_pity INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN gacha_tickets INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE account_settings ADD COLUMN gacha_pity_tsumo INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE account_settings ADD COLUMN gacha_shards INTEGER NOT NULL DEFAULT 0',
       'ALTER TABLE mail_messages ADD COLUMN idempotency_key TEXT',
     ]) {
       try { await exec(ddl); } catch (e) { /* already migrated */ }
@@ -2597,7 +2623,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, adminListGachaMachines, adminCreateGachaMachine, adminUpdateGachaMachine, adminDeleteGachaMachine, getActiveGachaMachine, pullGachaMachine, pullGachaMachineMany, activeGachaMachines, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle, touchLastSeen, listRecentlyActive };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, exchangeGachaShards, adminListGachaMachines, adminCreateGachaMachine, adminUpdateGachaMachine, adminDeleteGachaMachine, getActiveGachaMachine, pullGachaMachine, pullGachaMachineMany, activeGachaMachines, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle, touchLastSeen, listRecentlyActive };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -2630,6 +2656,7 @@ module.exports = {
   equipTitle: (accountId, titleId, opts) => defaultDb.equipTitle(accountId, titleId, opts),
   recordWinStats: (accountId, delta) => defaultDb.recordWinStats(accountId, delta),
   grantGachaTicket: (accountId, count) => defaultDb.grantGachaTicket(accountId, count),
+  exchangeGachaShards: (accountId, count) => defaultDb.exchangeGachaShards(accountId, count),
   pullGacha: (accountId, rng, type) => defaultDb.pullGacha(accountId, rng, type),
   pullGachaMany: (accountId, count, rng, type) => defaultDb.pullGachaMany(accountId, count, rng, type),
   gachaState: (accountId) => defaultDb.gachaState(accountId),

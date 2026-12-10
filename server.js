@@ -1894,7 +1894,7 @@ const server = http.createServer(async (req, res) => {
       const st = await accountDb.gachaState(auth.account.id).catch(() => null);
       const mst = st && st.ok && mtype && st.byType ? st.byType[mtype] : (machine && st && st.ok && st.machines ? (st.machines.find(m => m.id === machine.id) || null) : null);
       const current = mst || (st && st.ok ? { rate: st.rate, pity: st.pity, guaranteeIn: st.guaranteeIn, unowned: st.unowned } : null);
-      return sendJSON(res, 200, { ok: true, drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, allOwned: !!r.allOwned, type: r.type || 'all', rate: current ? current.rate : r.rate, pity: current ? current.pity : r.pity, guaranteeIn: current ? current.guaranteeIn : null, tickets: r.tickets, unowned: current ? current.unowned : null, rarityWeights: st && st.ok ? (st.rarityWeights || null) : null, byType: st && st.ok ? (st.byType || null) : null, machines: st && st.ok ? (st.machines || []) : [] });
+      return sendJSON(res, 200, { ok: true, drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, shardGain: r.shardGain || 0, shards: st && st.ok ? (st.shards || 0) : (r.shards || 0), allOwned: !!r.allOwned, type: r.type || 'all', rate: current ? current.rate : r.rate, pity: current ? current.pity : r.pity, guaranteeIn: current ? current.guaranteeIn : null, tickets: r.tickets, unowned: current ? current.unowned : null, rarityWeights: st && st.ok ? (st.rarityWeights || null) : null, byType: st && st.ok ? (st.byType || null) : null, machines: st && st.ok ? (st.machines || []) : [] });
     }
     if (url.pathname === '/api/gacha/pull10' && req.method === 'POST') {
       if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
@@ -1917,7 +1917,27 @@ const server = http.createServer(async (req, res) => {
       const st = await accountDb.gachaState(auth.account.id).catch(() => null);
       const mst = st && st.ok && mtype && st.byType ? st.byType[mtype] : (machine && st && st.ok && st.machines ? (st.machines.find(m => m.id === machine.id) || null) : null);
       const current = mst || (st && st.ok ? { rate: st.rate, pity: st.pity, guaranteeIn: st.guaranteeIn, unowned: st.unowned } : null);
-      return sendJSON(res, 200, { ok: true, results: r.results, tickets: r.tickets, pity: current ? current.pity : r.pity, type: machine ? machine.id : (mtype || 'all'), rate: current ? current.rate : null, guaranteeIn: current ? current.guaranteeIn : null, unowned: current ? current.unowned : null, rarityWeights: st && st.ok ? (st.rarityWeights || null) : null, byType: st && st.ok ? (st.byType || null) : null, machines: st && st.ok ? (st.machines || []) : [] });
+      return sendJSON(res, 200, { ok: true, results: r.results, tickets: r.tickets, shards: st && st.ok ? (st.shards || 0) : null, pity: current ? current.pity : r.pity, type: machine ? machine.id : (mtype || 'all'), rate: current ? current.rate : null, guaranteeIn: current ? current.guaranteeIn : null, unowned: current ? current.unowned : null, rarityWeights: st && st.ok ? (st.rarityWeights || null) : null, byType: st && st.ok ? (st.byType || null) : null, machines: st && st.ok ? (st.machines || []) : [] });
+    }
+    if (url.pathname === '/api/gacha/exchange' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      touchAccountSeen(auth.account.id);
+      const b = await readBody(req).catch(() => ({}));
+      const count = b && Number.isInteger(b.count) ? b.count : 0;
+      const r = await accountDb.exchangeGachaShards(auth.account.id, count);
+      if (!r.ok) {
+        if (r.category === 'not-enough-shards') return sendJSON(res, 400, { error: 'かけらが足りません', code: 'not-enough-shards', shards: r.shards });
+        if (r.category === 'invalid-count') return sendJSON(res, 400, { error: '枚数が不正です', code: 'invalid-count' });
+        return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
+      }
+      return sendJSON(res, 200, { ok: true, exchanged: r.exchanged, tickets: r.tickets, shards: r.shards });
     }
     if (url.pathname === '/api/friends' && req.method === 'GET') {
       const token = parseCookies(req)[SESSION_COOKIE];
