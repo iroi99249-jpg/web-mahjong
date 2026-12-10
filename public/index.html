@@ -257,34 +257,27 @@
 #titleLoginSubmit{ width:100%; min-height:50px; font-size:17px; font-weight:bold; border:none; border-radius:12px; color:#03222e; background:linear-gradient(180deg, #9deeff 0%, #55D6F5 52%, #3fb2dd 53%, #1f7ea8 100%); }
 #titleLoginSubmit:disabled{ opacity:.5; }
 #titleLoginBack{ width:100%; margin-top:10px; padding:8px; background:none; border:none; color:rgba(215,243,251,.75); font-size:14px; }
-#loadingScreen{ position:fixed; inset:0; z-index:160; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px; background:radial-gradient(65% 32% at 50% 61%, rgba(255,190,90,.22), rgba(255,190,90,0) 70%), linear-gradient(180deg, #050f1c 0%, #082b36 36%, #0d4a34 58%, #09331f 76%, #03150b 100%); transition:opacity .4s ease; }
+#loadingScreen{ position:fixed; inset:0; z-index:160; overflow:hidden; background:radial-gradient(65% 32% at 50% 61%, rgba(255,190,90,.22), rgba(255,190,90,0) 70%), linear-gradient(180deg, #050f1c 0%, #082b36 36%, #0d4a34 58%, #09331f 76%, #03150b 100%); transition:opacity .4s ease; }
 #loadingScreen.hide{ opacity:0; pointer-events:none; }
-#loadingLogo{ font-size:clamp(56px, 18vw, 92px); font-weight:bold; letter-spacing:6px; color:#eef7f9; text-shadow:0 0 22px rgba(85,214,245,.35), 0 2px 0 rgba(0,0,0,.4); }
-.loadTiles{ display:flex; gap:12px; }
-.loadTile{ width:44px; height:60px; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:bold; font-family:"Hiragino Mincho ProN", "YuMincho", "Yu Mincho", serif; color:#20302a; background:linear-gradient(180deg,#fffef9 0%,#fdf6e0 52%,#f3e9cd 84%,#e7d9b8 100%); border:1px solid #b3a888; border-radius:7px; box-shadow:inset 0 -4px 0 rgba(120,100,60,.22), 0 6px 14px rgba(0,0,0,.45); animation:loadBounce 1.05s ease-in-out infinite; }
-.loadTile.t2{ animation-delay:.16s; color:#15803d; }
-.loadTile.t3{ animation-delay:.32s; color:#c62f2f; }
-@keyframes loadBounce{ 0%,100%{ transform:translateY(0); } 38%{ transform:translateY(-16px); } 62%{ transform:translateY(0); } }
-.loadBar{ width:min(64vw,300px); height:6px; border-radius:999px; background:rgba(255,255,255,.12); overflow:hidden; }
-.loadBarFill{ width:38%; height:100%; border-radius:999px; background:linear-gradient(90deg, rgba(85,214,245,0), #55D6F5, rgba(85,214,245,0)); animation:loadSlide 1.25s ease-in-out infinite; }
-@keyframes loadSlide{ 0%{ transform:translateX(-110%); } 100%{ transform:translateX(280%); } }
-#loadingMsg{ font-size:15px; letter-spacing:3px; color:#d7f3fb; }
-#loadingTip{ max-width:min(84vw,420px); text-align:center; font-size:13px; line-height:1.7; color:rgba(215,243,251,.62); padding:0 16px; min-height:44px; }
+#loadingLogo{ position:absolute; left:0; right:0; top:38%; text-align:center; font-size:clamp(56px, 18vw, 92px); font-weight:bold; letter-spacing:6px; color:#eef7f9; text-shadow:0 0 22px rgba(85,214,245,.35), 0 2px 0 rgba(0,0,0,.4); }
+#loadingTip{ position:absolute; left:18px; bottom:calc(20px + env(safe-area-inset-bottom)); max-width:min(58vw,420px); font-size:13px; line-height:1.7; color:rgba(215,243,251,.62); }
+#loadingCorner{ position:absolute; right:18px; bottom:calc(18px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:10px; }
+.loadSpinner{ width:30px; height:30px; border-radius:50%; border:3px solid rgba(85,214,245,.25); border-top-color:#55D6F5; animation:loadSpin .8s linear infinite; }
+@keyframes loadSpin{ to{ transform:rotate(360deg); } }
+#loadingMsg{ font-size:14px; letter-spacing:2px; color:#d7f3fb; }
 body.noanim #loadingScreen{ transition:none; }
-body.noanim .loadTile, body.noanim .loadBarFill{ animation:none; }
-@media (prefers-reduced-motion: reduce){ #loadingScreen{ transition:none; } .loadTile, .loadBarFill{ animation:none; } }
+body.noanim .loadSpinner{ animation:none; }
+@media (prefers-reduced-motion: reduce){ #loadingScreen{ transition:none; } .loadSpinner{ animation:none; } }
 body.noanim #titleScreen{ transition:none; }
 body.noanim #titleTap{ animation:none; }
 @media (prefers-reduced-motion: reduce){ #titleScreen{ transition:none; } #titleTap{ animation:none; } }
 </style>
 </head>
 <body>
-<div id="loadingScreen" aria-label="読み込み中">
+<div id="loadingScreen" style="display:none" aria-label="読み込み中">
   <div id="loadingLogo">麻雀</div>
-  <div class="loadTiles" aria-hidden="true"><div class="loadTile t1">東</div><div class="loadTile t2">發</div><div class="loadTile t3">中</div></div>
-  <div class="loadBar" aria-hidden="true"><div class="loadBarFill"></div></div>
-  <div id="loadingMsg">読み込み中…</div>
   <div id="loadingTip"></div>
+  <div id="loadingCorner"><div class="loadSpinner" aria-hidden="true"></div><div id="loadingMsg">読み込み中…</div></div>
 </div>
 <header><h1>麻雀</h1><span id="roomInfo"></span></header>
 <main>
@@ -2501,10 +2494,14 @@ function enterFromTitle(){
 async function titleTap(){
   if (titleState !== 'tap') return;
   titleState = 'busy';
+  showLoading();
+  const startedAt = Date.now();
   if (accountKnown === null) {
-    $('titleTap').textContent = '接続中…';
     try { await firstAccountLoad; } catch(e) {}
   }
+  const wait = Math.max(0, 650 - (Date.now() - startedAt));
+  if (wait) await new Promise(r => setTimeout(r, wait));
+  hideLoading();
   if (accountKnown === true || accountKnown === 'down') {
     titleState = 'done';
     hideTitle();
@@ -2520,11 +2517,14 @@ async function titleNew(){
   $('titleNewBtn').disabled = true;
   $('titleLoginBtn').disabled = true;
   $('titleMsg').textContent = '';
+  showLoading();
   const ok = await bootstrapAccount();
   if (ok) {
     await loadAccount();
+    hideLoading();
     enterFromTitle();
   } else {
+    hideLoading();
     titleState = 'choice';
     $('titleNewBtn').disabled = false;
     $('titleLoginBtn').disabled = false;
@@ -2550,14 +2550,17 @@ async function titleLogin(){
   if (titleState !== 'login') return;
   titleState = 'busy';
   $('titleLoginSubmit').disabled = true;
+  showLoading();
   try {
     const r = await fetch('/api/account/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('titleLoginUsername').value, password: $('titleLoginPassword').value }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'ログインできませんでした');
     $('titleLoginPassword').value = '';
     await loadAccount();
+    hideLoading();
     enterFromTitle();
   } catch(e) {
+    hideLoading();
     titleState = 'login';
     $('titleLoginMsg').textContent = e.message;
   } finally {
@@ -2566,7 +2569,8 @@ async function titleLogin(){
 }
 function titleSkip(){
   if (titleState !== 'choice') return;
-  enterFromTitle();
+  titleState = 'busy';
+  enterFromTitleWithLoading();
 }
 $('titleLoginPassword').addEventListener('keydown', e => { if (e.key === 'Enter') titleLogin(); });
 if (loadSavedSession()) { titleState = 'done'; hideTitle(); }
@@ -2586,7 +2590,12 @@ const LOADING_TIPS = [
 ];
 let loadingTipTimer = null;
 let loadingMsgTimers = [];
-function startLoading(){
+function showLoading(){
+  const el = $('loadingScreen');
+  if (!el) return;
+  el.style.display = '';
+  el.classList.remove('hide');
+  const msg = $('loadingMsg'); if (msg) msg.textContent = '読み込み中…';
   const tipEl = $('loadingTip');
   let i = Math.floor(Math.random() * LOADING_TIPS.length);
   const showTip = () => { if (tipEl) tipEl.textContent = '💡 ' + LOADING_TIPS[i++ % LOADING_TIPS.length]; };
@@ -2601,11 +2610,16 @@ function hideLoading(){
   if (loadingTipTimer) { clearInterval(loadingTipTimer); loadingTipTimer = null; }
   loadingMsgTimers.forEach(clearTimeout); loadingMsgTimers = [];
   const el = $('loadingScreen');
-  if (!el || el.classList.contains('hide')) return;
+  if (!el || el.style.display === 'none' || el.classList.contains('hide')) return;
   el.classList.add('hide');
-  setTimeout(() => { el.style.display = 'none'; }, 450);
+  setTimeout(() => { el.style.display = 'none'; el.classList.remove('hide'); }, 450);
 }
-startLoading();
+async function enterFromTitleWithLoading(){
+  showLoading();
+  await new Promise(r => setTimeout(r, 650));
+  hideLoading();
+  enterFromTitle();
+}
 let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
@@ -2632,8 +2646,7 @@ async function tryResume(){
     /* network errors keep the saved session for the next load */
   }
 }
-const resumePromise = tryResume();
-Promise.allSettled([firstAccountLoad, resumePromise, new Promise(r => setTimeout(r, 700))]).then(hideLoading);
+tryResume();
 $('startBtn').onclick = async () => {
   try { await api('/api/start', { code, playerId, epoch: myEpoch }); poll(); }
   catch(e){ $('lobbyError').textContent = e.message; }
