@@ -1614,7 +1614,7 @@ const server = http.createServer(async (req, res) => {
           title: titlesRes.ok ? titlesRes.equipped : (r.account.title || null),
           titles: titlesRes.ok ? titlesRes.titles : [],
           stats: titlesRes.ok ? titlesRes.stats : null,
-          gacha: gachaRes.ok ? { pity: gachaRes.pity, tickets: gachaRes.tickets, rate: gachaRes.rate, unowned: gachaRes.unowned, total: gachaRes.total, byType: gachaRes.byType || null, machines: gachaRes.machines || [] } : null,
+          gacha: gachaRes.ok ? { pity: gachaRes.pity, tickets: gachaRes.tickets, rate: gachaRes.rate, guaranteeIn: gachaRes.guaranteeIn, rarityWeights: gachaRes.rarityWeights || null, unowned: gachaRes.unowned, total: gachaRes.total, byType: gachaRes.byType || null, machines: gachaRes.machines || [] } : null,
         });
       }
       if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
@@ -1893,7 +1893,8 @@ const server = http.createServer(async (req, res) => {
       }
       const st = await accountDb.gachaState(auth.account.id).catch(() => null);
       const mst = st && st.ok && mtype && st.byType ? st.byType[mtype] : (machine && st && st.ok && st.machines ? (st.machines.find(m => m.id === machine.id) || null) : null);
-      return sendJSON(res, 200, { ok: true, drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, allOwned: !!r.allOwned, type: r.type || 'all', rate: r.rate, pity: r.pity, tickets: r.tickets, unowned: mst ? mst.unowned : (st && st.ok ? st.unowned : null), byType: st && st.ok ? (st.byType || null) : null, machines: st && st.ok ? (st.machines || []) : [] });
+      const current = mst || (st && st.ok ? { rate: st.rate, pity: st.pity, guaranteeIn: st.guaranteeIn, unowned: st.unowned } : null);
+      return sendJSON(res, 200, { ok: true, drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, allOwned: !!r.allOwned, type: r.type || 'all', rate: current ? current.rate : r.rate, pity: current ? current.pity : r.pity, guaranteeIn: current ? current.guaranteeIn : null, tickets: r.tickets, unowned: current ? current.unowned : null, rarityWeights: st && st.ok ? (st.rarityWeights || null) : null, byType: st && st.ok ? (st.byType || null) : null, machines: st && st.ok ? (st.machines || []) : [] });
     }
     if (url.pathname === '/api/gacha/pull10' && req.method === 'POST') {
       if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
@@ -1915,7 +1916,8 @@ const server = http.createServer(async (req, res) => {
       }
       const st = await accountDb.gachaState(auth.account.id).catch(() => null);
       const mst = st && st.ok && mtype && st.byType ? st.byType[mtype] : (machine && st && st.ok && st.machines ? (st.machines.find(m => m.id === machine.id) || null) : null);
-      return sendJSON(res, 200, { ok: true, results: r.results, tickets: r.tickets, pity: r.pity, type: machine ? machine.id : (mtype || 'all'), rate: mst ? mst.rate : (st && st.ok ? st.rate : null), unowned: mst ? mst.unowned : (st && st.ok ? st.unowned : null), byType: st && st.ok ? (st.byType || null) : null, machines: st && st.ok ? (st.machines || []) : [] });
+      const current = mst || (st && st.ok ? { rate: st.rate, pity: st.pity, guaranteeIn: st.guaranteeIn, unowned: st.unowned } : null);
+      return sendJSON(res, 200, { ok: true, results: r.results, tickets: r.tickets, pity: current ? current.pity : r.pity, type: machine ? machine.id : (mtype || 'all'), rate: current ? current.rate : null, guaranteeIn: current ? current.guaranteeIn : null, unowned: current ? current.unowned : null, rarityWeights: st && st.ok ? (st.rarityWeights || null) : null, byType: st && st.ok ? (st.byType || null) : null, machines: st && st.ok ? (st.machines || []) : [] });
     }
     if (url.pathname === '/api/friends' && req.method === 'GET') {
       const token = parseCookies(req)[SESSION_COOKIE];
