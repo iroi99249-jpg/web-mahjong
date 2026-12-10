@@ -91,7 +91,7 @@
   function resize(current) {
     const width = Math.max(1, window.innerWidth || document.documentElement.clientWidth);
     const height = Math.max(1, window.innerHeight || document.documentElement.clientHeight);
-    const dpr = Math.min(MAX_DPR, Math.max(1, window.devicePixelRatio || 1));
+    const dpr = Math.min(MAX_DPR, (window.devicePixelRatio || 1), Math.sqrt(1600000 / Math.max(1, width * height)));
     current.width = width;
     current.height = height;
     current.dpr = dpr;

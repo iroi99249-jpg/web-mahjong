@@ -3651,12 +3651,25 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
     document.body.appendChild(ov);
     const tier = ov.querySelector('.svTier'), black = ov.querySelector('.svBlack'), canvas = ov.querySelector('.svCanvas');
     const ctx = canvas.getContext && canvas.getContext('2d');
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    let dpr = 1, bgCache = null;
     let W = 0, H = 0, CX = 0, CY = 0;
     function sizeCanvas() {
       W = window.innerWidth; H = window.innerHeight; CX = W / 2; CY = H * 0.46;
+      // Cap total canvas pixels: full-screen FX at PC resolution is the main cost.
+      dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(1600000 / Math.max(1, W * H)));
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bgCache = null;
+    }
+    function renderBg() {
+      bgCache = document.createElement('canvas');
+      bgCache.width = Math.max(1, Math.round(W * dpr)); bgCache.height = Math.max(1, Math.round(H * dpr));
+      const bctx = bgCache.getContext && bgCache.getContext('2d');
+      if (!bctx) { bgCache = null; return; }
+      bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const bg = bctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.75);
+      bg.addColorStop(0, 'rgba(10,16,38,.88)'); bg.addColorStop(1, 'rgba(2,4,12,.94)');
+      bctx.fillStyle = bg; bctx.fillRect(0, 0, W, H);
     }
     sizeCanvas();
     const skipped = () => !!(gxSeq && gxSeq.skip);
@@ -3711,7 +3724,7 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
         ctx.strokeStyle = g === 'LR' ? 'hsl(' + ((now / 14 + i * 40) % 360) + ',95%,72%)' : colors[i % colors.length];
         ctx.globalAlpha = (0.85 - i * 0.13) * alphaBase;
         ctx.lineWidth = i === 0 ? 2.6 : 1.6;
-        ctx.shadowColor = colors[1] || colors[0]; ctx.shadowBlur = calmMode ? 0 : 12;
+        ctx.shadowColor = colors[1] || colors[0]; ctx.shadowBlur = (calmMode || i > 0) ? 0 : 8;
         ctx.beginPath(); ctx.arc(0, 0, rr, r0, r0 + sweep * Math.PI * 2); ctx.stroke();
         ctx.shadowBlur = 0;
         if (sweep > 0.92) {
@@ -3751,9 +3764,8 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
       if (st.flash > 0) st.flash = Math.max(0, st.flash - dt / 380);
       if (ctx) {
         ctx.clearRect(0, 0, W, H);
-        const bg = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.75);
-        bg.addColorStop(0, 'rgba(10,16,38,.88)'); bg.addColorStop(1, 'rgba(2,4,12,.94)');
-        ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+        if (!bgCache) renderBg();
+        if (bgCache) ctx.drawImage(bgCache, 0, 0, W, H);
         drawCircle(now);
         const next = [];
         for (const pt of parts) {
@@ -3960,11 +3972,14 @@ function toggleGachaMotion() {
 <style>
 /* PC layout (wide screens): fill the viewport during play; phone layout unchanged */
 @media (min-width:1024px){
+  html{background:#04120d}
+  body{height:100dvh;box-sizing:border-box}
   main{max-width:none;padding:0}
   #homeView,#lobbyView{max-width:980px;width:100%;margin:0 auto;padding:12px;box-sizing:border-box}
   #gameView{flex:1;min-height:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 42%,#0a2e22 0%,#04120d 72%)}
   #playersArea{flex:1;min-height:0;overflow:hidden;container-type:size;display:flex;align-items:center;justify-content:center;padding:6px 10px}
-  .rtWrap{width:min(100cqw,calc(91cqh - 14px),calc(100cqh - 72px));margin:0 auto}
+  .rtWrap{width:min(96vw,calc(100dvh - 300px));margin:0 auto}
+  .rtWrap{width:min(100cqw,calc(91cqh - 14px),calc(100cqh - 72px))}
   .myHand .tile{height:clamp(54px,9cqh,84px);font-size:clamp(19px,3cqh,28px)}
   #actionDock{margin:0}
   #assistBar{margin:8px 12px 0}

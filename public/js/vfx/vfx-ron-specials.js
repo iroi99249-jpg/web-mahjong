@@ -39,7 +39,7 @@
   function resize(s) {
     s.w=Math.max(1,innerWidth||document.documentElement.clientWidth);
     s.h=Math.max(1,innerHeight||document.documentElement.clientHeight);
-    s.dpr=Math.min(MAX_DPR,Math.max(1,devicePixelRatio||1));
+    s.dpr=Math.min(MAX_DPR,(devicePixelRatio||1),Math.sqrt(1600000/Math.max(1,s.w*s.h)));
     s.canvas.width=Math.round(s.w*s.dpr); s.canvas.height=Math.round(s.h*s.dpr);
     s.canvas.style.width=s.w+'px'; s.canvas.style.height=s.h+'px';
     s.ctx.setTransform(s.dpr,0,0,s.dpr,0,0);
