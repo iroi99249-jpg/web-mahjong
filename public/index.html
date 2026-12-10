@@ -1956,6 +1956,7 @@ function renderGacha(){
   // cannot drift apart when the pool or weights change.
   const weights = acctGacha && acctGacha.rarityWeights && typeof acctGacha.rarityWeights === 'object' ? acctGacha.rarityWeights : null;
   const mdefG = currentMachineDef();
+  const catalog = acctPerks && Array.isArray(acctPerks.catalog) ? acctPerks.catalog : [];
   const poolCats = mdefG ? catalog.filter(c => (mdefG.pool || []).includes(c.id)) : catalog.filter(c => c.type === gachaMachine);
   const poolTiers = new Set(poolCats.map(c => c.rarity || 'N'));
   const tiers = ['N', 'R', 'SR', 'SSR', 'LR'];
