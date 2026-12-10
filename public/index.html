@@ -476,6 +476,8 @@
             </div>
             <div class="gxMain" id="gachaMain">
               <div class="gxHero" id="gachaHero" data-machine="ron">
+                <button class="gxCarBtn prev" id="gachaPrevBtn" type="button" aria-label="前のガチャへ">‹</button>
+                <button class="gxCarBtn next" id="gachaNextBtn" type="button" aria-label="次のガチャへ">›</button>
                 <div class="gxHeroBody">
                   <span class="gxHeroLabel" id="gachaHeroLabel">RON COLLECTION</span>
                   <b class="gxHeroName" id="gachaHeroName">一閃 ／ エクリプス</b>
@@ -488,6 +490,7 @@
                   </div>
                 </div>
               </div>
+              <div class="gxDots" id="gachaDots" aria-hidden="true"></div>
               <div class="gxChancePanel">
                 <div class="gxChanceHead"><span>現在の当選率</span><strong id="gachaChanceValue">—</strong></div>
                 <div class="gxChanceTrack"><span id="gachaChanceFill"></span></div>
@@ -1906,13 +1909,45 @@ function renderMachineTabs() {
     const info = el.querySelector('small[id^="gachaTabInfo_"]');
     if (info && m) info.textContent = `所持 ${m.total - m.unowned}/${m.total}`;
   });
+  renderGachaDots();
 }
 function setGachaMachine(t) {
   gachaMachine = typeof t === 'string' && t ? t : 'ron';
   try { localStorage.setItem('mj_gacha_machine', gachaMachine); } catch (e) {}
   renderGacha();
+  renderGachaDots();
   const gm = $('gachaMain');
   if (gm) { gm.classList.remove('fadeIn'); void gm.offsetWidth; gm.classList.add('fadeIn'); }
+  const tabsBox = $('gachaMachineTabs');
+  const act = tabsBox ? tabsBox.querySelector('.gxBannerTab.on') : null;
+  if (act && act.offsetParent) { try { act.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) {} }
+}
+function gachaMachineOrder() {
+  const order = ['ron', 'tsumo'];
+  document.querySelectorAll('#gachaMachineTabs .machineTab').forEach(el => { if (el.dataset.machineId) order.push(el.dataset.machineId); });
+  return order;
+}
+function gachaStepMachine(dir) {
+  const order = gachaMachineOrder();
+  if (order.length < 2) return;
+  let idx = order.indexOf(gachaMachine);
+  if (idx < 0) idx = 0;
+  setGachaMachine(order[(idx + dir + order.length) % order.length]);
+}
+function renderGachaDots() {
+  const box = $('gachaDots');
+  if (!box) return;
+  const order = gachaMachineOrder();
+  box.style.display = order.length > 1 ? '' : 'none';
+  box.innerHTML = '';
+  order.forEach((id, i) => {
+    const d = document.createElement('button');
+    d.type = 'button';
+    d.className = id === gachaMachine ? 'on' : '';
+    d.setAttribute('aria-label', 'ガチャ ' + (i + 1));
+    d.onclick = () => setGachaMachine(id);
+    box.appendChild(d);
+  });
 }
 function renderGacha(){
   if (acctGacha && gachaMachine !== 'ron' && gachaMachine !== 'tsumo' && !currentMachineDef()) { gachaMachine = 'ron'; try { localStorage.setItem('mj_gacha_machine', 'ron'); } catch (e) {} }
@@ -2133,6 +2168,11 @@ async function pullGacha10(){
 $('gachaPullBtn').onclick = pullGacha;
 $('gachaPull10Btn').onclick = pullGacha10;
 { const tr = $('gachaTabRon'); if (tr) tr.onclick = () => setGachaMachine('ron'); const tt = $('gachaTabTsumo'); if (tt) tt.onclick = () => setGachaMachine('tsumo'); const rb = $('gachaRatesBtn'); if (rb) rb.onclick = () => { const rp = $('gachaRatesPanel'); if (rp) rp.style.display = rp.style.display === 'none' ? '' : 'none'; }; }
+{ const pv = $('gachaPrevBtn'); if (pv) pv.onclick = e => { e.stopPropagation(); gachaStepMachine(-1); }; const nx = $('gachaNextBtn'); if (nx) nx.onclick = e => { e.stopPropagation(); gachaStepMachine(1); };
+  const hero = $('gachaHero'); let swipeX = null;
+  if (hero) { hero.addEventListener('touchstart', e => { swipeX = e.touches && e.touches[0] ? e.touches[0].clientX : null; }, { passive: true });
+    hero.addEventListener('touchend', e => { if (swipeX == null) return; const endX = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : swipeX; const dx = endX - swipeX; swipeX = null; if (Math.abs(dx) > 48) gachaStepMachine(dx < 0 ? 1 : -1); }, { passive: true }); }
+  renderGachaDots(); }
 $('gachaSkipBtn').onclick = () => { if (gxSeq) gxSeq.skip = true; };
 function renderGachaList(){
   const box = $('gachaList');
@@ -3527,7 +3567,7 @@ function svRunFx(grade, fakeout, outcome, calm, machine, theme) {
   });
 }
 function gxStageHtml() {
-  return '<span class="gxStage svStaticStage"><b>SUPERNOVA</b><small>WIN EFFECT SEQUENCE</small></span>';
+  return '<span class="gxStage svStaticStage"><b>SUMMON CIRCLE</b><small>WIN EFFECT SEQUENCE</small></span>';
 }
 function gxConfetti(target, amount) {
   if (!target) return;
@@ -3543,6 +3583,223 @@ function gxConfetti(target, amount) {
     setTimeout(() => spark.remove(), 1050);
   }
 }
+/* ==== SUMMON CIRCLE gacha FX: rings assemble -> rank-up -> (fakeout) -> summon pillar ====
+   Same contract as the SUPERNOVA engine it replaces: overlay + SKIP via
+   gxSeq, miss/duplicate stay quiet, calm mode halves the spectacle. */
+function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
+  const fxOutcome = outcome === 'miss' || outcome === 'duplicate' ? outcome : 'new';
+  const calmMode = !!calm;
+  const machineType = machine === 'ron' || machine === 'tsumo' ? machine : 'limited';
+  const finalGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
+  const gi = RARITY_ORDER.indexOf(finalGrade);
+  return new Promise(resolve => {
+    let done = false, raf = 0, parts = [], burstCount = 0;
+    const ov = document.createElement('div');
+    ov.className = 'svOverlay scOverlay';
+    ov.dataset.outcome = fxOutcome;
+    ov.dataset.machine = machineType;
+    if (theme) ov.dataset.theme = theme;
+    if (calmMode) ov.classList.add('svCalm');
+    ov.innerHTML = '<canvas class="svCanvas"></canvas>' +
+      '<div class="svTier" data-grade="N"></div><span class="svBlack"></span>' +
+      '<button class="svSkip" type="button">SKIP ▸</button>';
+    document.body.appendChild(ov);
+    const tier = ov.querySelector('.svTier'), black = ov.querySelector('.svBlack'), canvas = ov.querySelector('.svCanvas');
+    const ctx = canvas.getContext && canvas.getContext('2d');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    let W = 0, H = 0, CX = 0, CY = 0;
+    function sizeCanvas() {
+      W = window.innerWidth; H = window.innerHeight; CX = W / 2; CY = H * 0.46;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    sizeCanvas();
+    const skipped = () => !!(gxSeq && gxSeq.skip);
+    ov.querySelector('.svSkip').onclick = () => { if (gxSeq) gxSeq.skip = true; };
+    requestAnimationFrame(() => ov.classList.add('svIn'));
+    // ---- circle state ----
+    const st = { mode: 'assemble', t0: performance.now(), gradeIdx: 0, flash: 0, burstAt: 0, pillar: 0, crack: false };
+    let rot = 0, lastNow = performance.now();
+    function col(g) { return (SV_COLORS[g] || SV_COLORS.N); }
+    function spawnBurst(g) {
+      const colors = col(g);
+      const base = g === 'LR' ? 300 : g === 'SSR' ? 230 : g === 'SR' ? 160 : g === 'R' ? 100 : 55;
+      const n = Math.round(base * (calmMode ? 0.5 : 1));
+      burstCount = n;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 1.2 + Math.pow(Math.random(), 1.5) * 9;
+        parts.push({ k: 'b', x: CX, y: CY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.4, s: 1 + Math.random() * 3, life: 1, decay: 0.007 + Math.random() * 0.012, c: colors[i % colors.length] });
+      }
+      const up = Math.round((g === 'LR' ? 90 : g === 'SSR' ? 60 : 30) * (calmMode ? 0.5 : 1));
+      for (let i = 0; i < up; i++) parts.push({ k: 'u', x: CX + (Math.random() - .5) * 60, y: CY + 10, vx: (Math.random() - .5) * .8, vy: -(2 + Math.random() * 4.5), s: 1 + Math.random() * 2.2, life: 1, decay: 0.005 + Math.random() * 0.008, c: colors[i % colors.length] });
+    }
+    function spawnSoft(n, g) {
+      const colors = col(g); burstCount = n;
+      for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, sp = .3 + Math.random() * 1.4; parts.push({ k: 'b', x: CX, y: CY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - .3, s: .8 + Math.random(), life: .55, decay: .02, c: colors[i % colors.length] }); }
+    }
+    function drawCircle(now) {
+      const elapsed = now - st.t0;
+      const g = RARITY_ORDER[st.gradeIdx] || 'N';
+      const colors = col(g);
+      const R = Math.min(W, H) * 0.33;
+      const rings = 2 + st.gradeIdx + (st.mode === 'burst' ? 0 : 0);
+      const burstGrow = st.mode === 'burst' ? Math.min(1, (now - st.burstAt) / 700) : 0;
+      const alphaBase = st.mode === 'burst' ? 1 - burstGrow * 0.85 : 1;
+      // light pillar (summon moment)
+      if (st.pillar > 0) {
+        const pw = R * (0.55 + 0.2 * Math.sin(now * 0.02)) * st.pillar;
+        const grad = ctx.createLinearGradient(CX - pw, 0, CX + pw, 0);
+        const cMid = g === 'LR' ? 'rgba(255,220,120,' : 'rgba(255,255,255,';
+        grad.addColorStop(0, 'rgba(255,255,255,0)'); grad.addColorStop(0.5, cMid + (0.5 * st.pillar * (1 - burstGrow * 0.6)) + ')'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad; ctx.fillRect(CX - pw, 0, pw * 2, CY + R * 0.4);
+        const gg = ctx.createRadialGradient(CX, CY, 0, CX, CY, R * 1.5);
+        gg.addColorStop(0, 'rgba(255,255,255,' + (0.35 * st.pillar) + ')'); gg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(CX, CY, R * 1.5, 0, 6.3); ctx.fill();
+      }
+      const jit = st.crack && !calmMode ? (Math.random() - .5) * 5 : 0;
+      const jitY = st.crack && !calmMode ? (Math.random() - .5) * 5 : 0;
+      ctx.save(); ctx.translate(CX + jit, CY + jitY);
+      for (let i = 0; i < rings; i++) {
+        const rr = R * (1 - i * 0.17) * (1 + burstGrow * 0.9);
+        const sweep = st.mode === 'assemble' ? Math.max(0, Math.min(1, (elapsed - i * 150) / 480)) : 1;
+        if (sweep <= 0) continue;
+        const dir = i % 2 ? -1 : 1;
+        const r0 = rot * dir * (1 + i * 0.35) - Math.PI / 2;
+        ctx.strokeStyle = g === 'LR' ? 'hsl(' + ((now / 14 + i * 40) % 360) + ',95%,72%)' : colors[i % colors.length];
+        ctx.globalAlpha = (0.85 - i * 0.13) * alphaBase;
+        ctx.lineWidth = i === 0 ? 2.6 : 1.6;
+        ctx.shadowColor = colors[1] || colors[0]; ctx.shadowBlur = calmMode ? 0 : 12;
+        ctx.beginPath(); ctx.arc(0, 0, rr, r0, r0 + sweep * Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
+        if (sweep > 0.92) {
+          // rune ticks on the outer ring, polygon on inner rings
+          if (i === 0) {
+            ctx.globalAlpha = 0.75 * alphaBase; ctx.lineWidth = 2;
+            for (let k = 0; k < 48; k++) { const a = r0 + k / 48 * Math.PI * 2, l = k % 4 === 0 ? 11 : 6; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (rr - l), Math.sin(a) * (rr - l)); ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); ctx.stroke(); }
+          } else {
+            const sides = [3, 4, 6, 5][i % 4];
+            ctx.globalAlpha = 0.55 * alphaBase; ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            for (let k = 0; k <= sides; k++) { const a = -r0 * 1.4 + k / sides * Math.PI * 2; const px = Math.cos(a) * rr * 0.94, py = Math.sin(a) * rr * 0.94; if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+            ctx.stroke();
+            for (let k = 0; k < 3; k++) { const a = rot * 2 * dir + k * 2.094; ctx.fillStyle = colors[k % colors.length]; ctx.globalAlpha = 0.9 * alphaBase; ctx.beginPath(); ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, 3, 0, 6.3); ctx.fill(); }
+          }
+        }
+      }
+      // core
+      const pulse = 1 + 0.1 * Math.sin(now * 0.006) + st.flash * 0.25;
+      ctx.globalAlpha = alphaBase;
+      const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.3 * pulse);
+      cg.addColorStop(0, 'rgba(255,255,255,.95)'); cg.addColorStop(0.35, colors[1] || colors[0]); cg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, R * 0.3 * pulse, 0, 6.3); ctx.fill();
+      // rank-up flash ring
+      if (st.flash > 0.02) {
+        ctx.globalAlpha = st.flash * 0.8; ctx.strokeStyle = colors[1] || '#fff'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, R * (1 + (1 - st.flash) * 0.45), 0, 6.3); ctx.stroke();
+      }
+      // fakeout cracks
+      if (st.crack) {
+        ctx.globalAlpha = 0.85; ctx.strokeStyle = '#eafcff'; ctx.lineWidth = 1.4;
+        for (let k = 0; k < 5; k++) { let a = k * 1.31 + 0.4, px = 0, py = 0; ctx.beginPath(); ctx.moveTo(0, 0); for (let seg = 1; seg <= 3; seg++) { a += (seg % 2 ? 0.35 : -0.3); px = Math.cos(a) * R * 0.3 * seg; py = Math.sin(a) * R * 0.3 * seg; ctx.lineTo(px, py); } ctx.stroke(); }
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+    function frame(now) {
+      if (done) return;
+      const dt = Math.min(50, now - lastNow); lastNow = now;
+      rot += dt * 0.00045 * (1 + st.gradeIdx * 0.22) * (st.mode === 'burst' ? 2.2 : 1);
+      if (st.flash > 0) st.flash = Math.max(0, st.flash - dt / 380);
+      if (ctx) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.75);
+        bg.addColorStop(0, 'rgba(10,16,38,.88)'); bg.addColorStop(1, 'rgba(2,4,12,.94)');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+        drawCircle(now);
+        const next = [];
+        for (const pt of parts) {
+          pt.x += pt.vx; pt.y += pt.vy;
+          if (pt.k === 'b') { pt.vx *= 0.985; pt.vy = pt.vy * 0.985 + 0.045; }
+          pt.life -= pt.decay;
+          if (pt.life <= 0) continue;
+          ctx.globalAlpha = Math.max(0, pt.life);
+          ctx.fillStyle = pt.c;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(0.4, pt.s * (pt.k === 'b' ? pt.life : 1)), 0, 6.3); ctx.fill();
+          next.push(pt);
+        }
+        parts = next;
+        ctx.globalAlpha = 1;
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function setTier(g, slam) {
+      st.gradeIdx = RARITY_ORDER.indexOf(g);
+      tier.dataset.grade = g;
+      tier.textContent = { N: 'NORMAL', R: 'RARE', SR: 'SUPER RARE', SSR: 'ULTRA RARE', LR: 'LEGEND RARE' }[g] || g;
+      if (slam) { tier.classList.remove('svSlam'); void tier.offsetWidth; tier.classList.add('svSlam'); }
+    }
+    function cleanup() {
+      if (done) return; done = true;
+      cancelAnimationFrame(raf);
+      ov.classList.add('svOut');
+      setTimeout(() => ov.remove(), 420);
+      resolve({ grade: finalGrade, burstParticles: burstCount });
+    }
+    raf = requestAnimationFrame(frame);
+    (async () => {
+      try {
+        if (fxOutcome === 'miss' || fxOutcome === 'duplicate') {
+          st.mode = 'charge';
+          await gxWait(fxOutcome === 'duplicate' ? 460 : 340);
+          setTier(finalGrade, false);
+          tier.textContent = fxOutcome === 'duplicate' ? 'DUPLICATE' : 'NO DROP';
+          spawnSoft(fxOutcome === 'duplicate' ? 26 : 10, finalGrade);
+          playSfx('ui');
+          await gxWait(skipped() ? 120 : 420);
+        } else {
+          onChargeStart();
+          await gxWait(calmMode ? 520 : 780); // rings assemble
+          st.mode = 'charge';
+          const stopAt = fakeout ? Math.max(1, gi - 1) : gi;
+          for (let sIdx = 1; sIdx <= stopAt; sIdx++) {
+            if (skipped()) break;
+            const g = RARITY_ORDER[sIdx];
+            setTier(g, true); st.flash = 1;
+            onRankUp(g);
+            if (!calmMode) fxShock(SV_COLORS[g][1], 0);
+            await gxWait((g === 'SSR' || g === 'LR') ? 500 : 360);
+          }
+          if ((finalGrade === 'SSR' || finalGrade === 'LR') && fakeout && !calmMode && !skipped()) {
+            st.crack = true;
+            ov.classList.add('svGlitch');
+            tier.textContent = 'SIGNAL LOST';
+            onFakeoutGlitch();
+            await new Promise(r => setTimeout(r, 260));
+            black.classList.add('svOn');
+            await new Promise(r => setTimeout(r, 480));
+            black.classList.remove('svOn');
+            ov.classList.remove('svGlitch');
+            st.crack = false;
+            setTier(finalGrade, true); st.flash = 1;
+            onSsrBreak({ calm: calmMode });
+          } else {
+            setTier(finalGrade, finalGrade === 'SSR' || finalGrade === 'LR');
+            if (finalGrade === 'SSR' || finalGrade === 'LR') onSsrBreak({ calm: calmMode });
+          }
+          st.mode = 'burst'; st.burstAt = performance.now(); st.pillar = 1;
+          spawnBurst(finalGrade);
+          fxFlash(true, calmMode);
+          if (!calmMode) { fxShock(SV_COLORS[finalGrade][1], 0); fxShock('#ffffff', 110); }
+          if (!calmMode && navigator.vibrate) { try { navigator.vibrate(finalGrade === 'LR' ? [50, 30, 60, 30, 120] : finalGrade === 'SSR' ? [40, 30, 90] : finalGrade === 'SR' ? [30, 20, 60] : [20, 15, 35]); } catch (_) {} }
+          playSfx('thump');
+          if (finalGrade === 'SR' || finalGrade === 'SSR' || finalGrade === 'LR') playSfx('ron');
+          await gxWait(skipped() ? 320 : ((finalGrade === 'SSR' || finalGrade === 'LR') ? 820 : 620));
+        }
+      } catch (_) { /* FX must never break the pull flow */ }
+      cleanup();
+    })();
+  });
+}
 async function runGachaFx(stage, grade, fakeout, outcome, machine) {
   const finalGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
   const finalOutcome = outcome === 'miss' || outcome === 'duplicate' ? outcome : 'new';
@@ -3550,14 +3807,14 @@ async function runGachaFx(stage, grade, fakeout, outcome, machine) {
   if (reduceMotion) {
     if (stage) {
       stage.dataset.grade = finalGrade;
-      stage.textContent = finalOutcome === 'miss' ? 'NO DROP' : finalOutcome === 'duplicate' ? 'DUPLICATE' : 'SUPERNOVA';
+      stage.textContent = finalOutcome === 'miss' ? 'NO DROP' : finalOutcome === 'duplicate' ? 'DUPLICATE' : 'SUMMON CIRCLE';
       stage.classList.add('svStaticStage');
     }
     return;
   }
   const machineDef = currentMachineDef();
   const machineType = machine === 'ron' || machine === 'tsumo' ? machine : 'limited';
-  await svRunFx(finalGrade, fakeout, finalOutcome, gachaCalmMotion, machineType, machineDef && machineDef.theme);
+  await scRunFx(finalGrade, fakeout, finalOutcome, gachaCalmMotion, machineType, machineDef && machineDef.theme);
 }
 function gxFrameHtml(grade, inner) {
   const safeGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
@@ -3597,6 +3854,21 @@ function toggleGachaMotion() {
 .svOverlay.svCalm .svFlashFx{display:none!important}
 .svOverlay.svCalm .svGlitch{animation:none!important}
 .svOverlay.svCalm .svTier.svSlam{animation-duration:.7s}
+</style>
+<style>
+.gxLayout{grid-template-columns:1fr!important}
+.gxTabs{flex-direction:row!important;overflow-x:auto;padding:4px 2px 10px!important;scroll-snap-type:x proximity;scrollbar-width:none}
+.gxTabs::-webkit-scrollbar{display:none}
+.gxBannerTab{flex:0 0 212px;scroll-snap-align:center}
+.gxBannerTab.on{transform:none!important}
+.gxCarBtn{position:absolute;top:50%;transform:translateY(-50%);z-index:4;width:38px;height:38px;border-radius:50%;border:1px solid rgba(200,245,255,.5);background:rgba(3,20,28,.55);color:#eafcff;font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit;padding:0 0 3px}
+.gxCarBtn.prev{left:8px}
+.gxCarBtn.next{right:8px}
+.gxHeroBody{padding:0 40px}
+.gxDots{display:flex;gap:7px;justify-content:center;padding:2px 0 0}
+.gxDots button{width:8px;height:8px;border-radius:50%;border:0;background:rgba(190,230,245,.35);padding:0;cursor:pointer;font-size:0}
+.gxDots button.on{background:#55d6f5;box-shadow:0 0 8px rgba(85,214,245,.85);transform:scale(1.3)}
+.scOverlay .svTier{letter-spacing:.3em}
 </style>
 <div id="nameGate" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(4,12,16,.85);align-items:center;justify-content:center;padding:20px">
   <div style="background:#0e2231;border:1px solid #2b5873;border-radius:16px;padding:22px;max-width:340px;width:100%;color:#eaf6ff;text-align:center">
