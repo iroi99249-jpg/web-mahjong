@@ -517,6 +517,7 @@
           </div>
           <p class="muted" id="gachaMsg"></p>
           <div id="gachaList" style="display:none"></div>
+          <div id="gachaSheet" style="display:none"><div class="gxSheetCard"><div class="gxSheetHead"><b>ガチャ結果</b><button class="friendsClose" id="gachaSheetClose" type="button" aria-label="閉じる">×</button></div><div id="gachaSheetBody"></div><button class="gachaBig" id="gachaSheetOk" type="button"><span>OK</span></button></div></div>
         </div>
       </div>
     </div>
@@ -2086,6 +2087,7 @@ async function pullGacha(){
       subEl.textContent = `でも確率が上がりました（次は ${acctGacha.rate}%）`;
     }
     loadAccount();
+    openGachaSheet();
   } catch(e) {
     if (gachaNameSpinTimer) clearInterval(gachaNameSpinTimer);
     gachaNameSpinTimer = null;
@@ -2156,6 +2158,7 @@ async function pullGacha10(){
       }
     }
     loadAccount();
+    openGachaSheet();
   } catch(e) {
     gxSeq = null;
     const skipBtn = $('gachaSkipBtn'); if (skipBtn) skipBtn.style.display = 'none';
@@ -2165,6 +2168,12 @@ async function pullGacha10(){
   gachaSpinning = false;
   renderGacha();
 }
+function openGachaSheet() { const sh = $('gachaSheet'); if (sh) sh.style.display = 'flex'; }
+function closeGachaSheet() { const sh = $('gachaSheet'); if (sh) sh.style.display = 'none'; }
+{ const body = $('gachaSheetBody'); const res = $('gachaResult'); if (body && res) body.appendChild(res);
+  const ok = $('gachaSheetOk'); if (ok) ok.onclick = closeGachaSheet;
+  const cl = $('gachaSheetClose'); if (cl) cl.onclick = closeGachaSheet;
+  const sh = $('gachaSheet'); if (sh) sh.addEventListener('click', e => { if (e.target === sh) closeGachaSheet(); }); }
 $('gachaPullBtn').onclick = pullGacha;
 $('gachaPull10Btn').onclick = pullGacha10;
 { const tr = $('gachaTabRon'); if (tr) tr.onclick = () => setGachaMachine('ron'); const tt = $('gachaTabTsumo'); if (tt) tt.onclick = () => setGachaMachine('tsumo'); const rb = $('gachaRatesBtn'); if (rb) rb.onclick = () => { const rp = $('gachaRatesPanel'); if (rp) rp.style.display = rp.style.display === 'none' ? '' : 'none'; }; }
@@ -3661,7 +3670,7 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
       ctx.save(); ctx.translate(CX + jit, CY + jitY);
       for (let i = 0; i < rings; i++) {
         const rr = R * (1 - i * 0.17) * (1 + burstGrow * 0.9);
-        const sweep = st.mode === 'assemble' ? Math.max(0, Math.min(1, (elapsed - i * 150) / 480)) : 1;
+        const sweep = st.mode === 'assemble' ? Math.max(0, Math.min(1, (elapsed - i * 190) / 640)) : 1;
         if (sweep <= 0) continue;
         const dir = i % 2 ? -1 : 1;
         const r0 = rot * dir * (1 + i * 0.35) - Math.PI / 2;
@@ -3758,7 +3767,7 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
           await gxWait(skipped() ? 120 : 420);
         } else {
           onChargeStart();
-          await gxWait(calmMode ? 520 : 780); // rings assemble
+          await gxWait(calmMode ? 700 : 1100); // rings assemble
           st.mode = 'charge';
           const stopAt = fakeout ? Math.max(1, gi - 1) : gi;
           for (let sIdx = 1; sIdx <= stopAt; sIdx++) {
@@ -3767,16 +3776,16 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
             setTier(g, true); st.flash = 1;
             onRankUp(g);
             if (!calmMode) fxShock(SV_COLORS[g][1], 0);
-            await gxWait((g === 'SSR' || g === 'LR') ? 500 : 360);
+            await gxWait((g === 'SSR' || g === 'LR') ? 650 : 470);
           }
           if ((finalGrade === 'SSR' || finalGrade === 'LR') && fakeout && !calmMode && !skipped()) {
             st.crack = true;
             ov.classList.add('svGlitch');
             tier.textContent = 'SIGNAL LOST';
             onFakeoutGlitch();
-            await new Promise(r => setTimeout(r, 260));
+            await new Promise(r => setTimeout(r, 320));
             black.classList.add('svOn');
-            await new Promise(r => setTimeout(r, 480));
+            await new Promise(r => setTimeout(r, 580));
             black.classList.remove('svOn');
             ov.classList.remove('svGlitch');
             st.crack = false;
@@ -3793,7 +3802,7 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
           if (!calmMode && navigator.vibrate) { try { navigator.vibrate(finalGrade === 'LR' ? [50, 30, 60, 30, 120] : finalGrade === 'SSR' ? [40, 30, 90] : finalGrade === 'SR' ? [30, 20, 60] : [20, 15, 35]); } catch (_) {} }
           playSfx('thump');
           if (finalGrade === 'SR' || finalGrade === 'SSR' || finalGrade === 'LR') playSfx('ron');
-          await gxWait(skipped() ? 320 : ((finalGrade === 'SSR' || finalGrade === 'LR') ? 820 : 620));
+          await gxWait(skipped() ? 380 : ((finalGrade === 'SSR' || finalGrade === 'LR') ? 1100 : 850));
         }
       } catch (_) { /* FX must never break the pull flow */ }
       cleanup();
@@ -3869,6 +3878,17 @@ function toggleGachaMotion() {
 .gxDots button{width:8px;height:8px;border-radius:50%;border:0;background:rgba(190,230,245,.35);padding:0;cursor:pointer;font-size:0}
 .gxDots button.on{background:#55d6f5;box-shadow:0 0 8px rgba(85,214,245,.85);transform:scale(1.3)}
 .scOverlay .svTier{letter-spacing:.3em}
+</style>
+<style>
+.gxIntroText{display:none}
+.gxHero{min-height:96px;padding:12px 18px}
+.gxChancePanel{margin:4px 0 8px;padding:8px 12px 6px}
+#gachaSheet{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:rgba(2,10,14,.74);border-radius:18px;padding:14px}
+.gxSheetCard{width:100%;max-width:440px;max-height:100%;overflow-y:auto;border:1px solid rgba(85,214,245,.4);border-radius:16px;background:linear-gradient(160deg,rgba(8,30,36,.98),rgba(4,16,22,.99));padding:12px 12px 14px;box-shadow:0 18px 44px rgba(0,0,0,.55)}
+.gxSheetHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.gxSheetHead b{font-size:16px;color:#eafcff;letter-spacing:.06em}
+#gachaSheet #gachaResult{min-height:0!important;margin:0!important}
+#gachaSheetOk{margin-top:10px}
 </style>
 <div id="nameGate" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(4,12,16,.85);align-items:center;justify-content:center;padding:20px">
   <div style="background:#0e2231;border:1px solid #2b5873;border-radius:16px;padding:22px;max-width:340px;width:100%;color:#eaf6ff;text-align:center">
