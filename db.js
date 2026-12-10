@@ -1305,6 +1305,13 @@ function createDb(options) {
    */
   const GACHA_BASE_RATE = 8;
   const GACHA_PITY_STEP = 4;
+  const GACHA_RARITY_WEIGHTS = Object.freeze({ N: 70, R: 20, SR: 8, SSR: 2, LR: 1 });
+  function gachaProgress(pity) {
+    const safePity = Math.max(0, Math.floor(Number(pity) || 0));
+    const rate = Math.min(100, GACHA_BASE_RATE + safePity * GACHA_PITY_STEP);
+    const guaranteedIn = Math.max(1, Math.ceil((100 - GACHA_BASE_RATE) / GACHA_PITY_STEP) + 1 - safePity);
+    return { pity: safePity, rate, guaranteedIn };
+  }
   async function gachaSettings(accountId) {
     const ownedRows = await exec('SELECT perk_id FROM account_perks WHERE account_id = ?', [accountId]);
     const s = await exec('SELECT gacha_pity, gacha_tickets, gacha_pity_tsumo FROM account_settings WHERE account_id = ?', [accountId]);
@@ -1357,7 +1364,7 @@ function createDb(options) {
         // the full catalog (duplicates allowed); only a ceiling pull
         // (rate >= 100) narrows it to unowned prizes, redistributing
         // the weights of tiers with nothing unowned left.
-        const RARITY_WEIGHTS = { N: 70, R: 20, SR: 8, SSR: 2, LR: 1 };
+        const RARITY_WEIGHTS = GACHA_RARITY_WEIGHTS;
         const forceNew = rate >= 100 && unowned.length > 0;
         const pool = forceNew ? unowned : catalogPool;
         const rarityPools = Object.entries(RARITY_WEIGHTS)
@@ -1413,18 +1420,19 @@ function createDb(options) {
     } catch (e) {
       return { ok: false, category: 'unavailable' };
     }
-    const rate = Math.min(100, GACHA_BASE_RATE + st.pity * GACHA_PITY_STEP);
+    const progress = gachaProgress(st.pity);
+    const rate = progress.rate;
     const byType = {};
     for (const t of ['ron', 'tsumo']) {
       const cat = PERK_CATALOG.filter(p => p.type === t && !p.limited);
       const pity = t === 'tsumo' ? st.pityTsumo : st.pity;
-      byType[t] = { pity, rate: Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP), unowned: cat.filter(p => !st.owned.has(p.id)).length, total: cat.length };
+      byType[t] = { ...gachaProgress(pity), unowned: cat.filter(p => !st.owned.has(p.id)).length, total: cat.length };
     }
     const stdCatalog = PERK_CATALOG.filter(p => !p.limited);
     const stdOwned = stdCatalog.filter(p => st.owned.has(p.id)).length;
     let machines = [];
     try { machines = await machineStatesFor(accountId, st.owned); } catch (e) { machines = []; }
-    return { ok: true, pity: st.pity, tickets: st.tickets, rate, unowned: stdCatalog.length - stdOwned, total: stdCatalog.length, byType, machines };
+    return { ok: true, pity: st.pity, tickets: st.tickets, rate, guaranteeIn: progress.guaranteedIn, rarityWeights: GACHA_RARITY_WEIGHTS, unowned: stdCatalog.length - stdOwned, total: stdCatalog.length, byType, machines };
   }
 
   // ---------- limited-time gacha machines ----------
@@ -1453,9 +1461,10 @@ function createDb(options) {
     for (const m of act) {
       const r = await exec('SELECT pity FROM account_gacha_state WHERE account_id = ? AND machine_id = ?', [accountId, m.id]);
       const pity = r.rows.length ? (r.rows[0][0] || 0) : 0;
+      const progress = gachaProgress(pity);
       const unowned = m.pool.filter(id => !owned.has(id)).length;
       const pk = m.pickup ? PERKS_BY_ID.get(m.pickup) : null;
-      out.push({ id: m.id, name: m.name, theme: m.theme, pickup: m.pickup, pickupName: pk ? pk.name : null, startsAt: m.startsAt, endsAt: m.endsAt, pity, rate: Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP), unowned, total: m.pool.length, pool: m.pool.slice() });
+      out.push({ id: m.id, name: m.name, theme: m.theme, pickup: m.pickup, pickupName: pk ? pk.name : null, startsAt: m.startsAt, endsAt: m.endsAt, ...progress, unowned, total: m.pool.length, pool: m.pool.slice() });
     }
     return out;
   }
@@ -1562,7 +1571,7 @@ function createDb(options) {
     const spendTicket = async () => { await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.pity, st.tickets - 1, ts]); };
     try {
       if (win) {
-        const RARITY_WEIGHTS = { N: 70, R: 20, SR: 8, SSR: 2, LR: 1 };
+        const RARITY_WEIGHTS = GACHA_RARITY_WEIGHTS;
         const forceNew = rate >= 100 && unowned.length > 0;
         const pool = forceNew ? unowned : poolPerks;
         const rarityPools = Object.entries(RARITY_WEIGHTS)
