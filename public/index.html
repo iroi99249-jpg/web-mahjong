@@ -3956,5 +3956,20 @@ function toggleGachaMotion() {
     <p style="font-size:11px;color:#9db8c6;margin:10px 0 0">名前はあとからアカウント画面で変えられます</p>
   </div>
 </div>
+
+<style>
+/* PC layout (wide screens): fill the viewport during play; phone layout unchanged */
+@media (min-width:1024px){
+  main{max-width:none;padding:0}
+  #homeView,#lobbyView{max-width:980px;width:100%;margin:0 auto;padding:12px;box-sizing:border-box}
+  #gameView{flex:1;min-height:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 42%,#0a2e22 0%,#04120d 72%)}
+  #playersArea{flex:1;min-height:0;overflow:hidden;container-type:size;display:flex;align-items:center;justify-content:center;padding:6px 10px}
+  .rtWrap{width:min(100cqw,calc(91cqh - 14px),calc(100cqh - 72px));margin:0 auto}
+  .myHand .tile{height:clamp(54px,9cqh,84px);font-size:clamp(19px,3cqh,28px)}
+  #actionDock{margin:0}
+  #assistBar{margin:8px 12px 0}
+  #logWrap{padding:2px 12px 8px}
+}
+</style>
 </body>
 </html>
