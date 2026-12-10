@@ -108,29 +108,62 @@
     ];
   }
 
+  let glowSpriteCache = null;
+  function glowSprite() {
+    if (glowSpriteCache) return glowSpriteCache;
+    const sp = document.createElement('canvas'); sp.width = sp.height = 256;
+    const g = sp.getContext('2d');
+    const grad = g.createRadialGradient(128, 128, 4, 128, 128, 128);
+    grad.addColorStop(0, 'rgba(255,229,105,1)');
+    grad.addColorStop(0.42, 'rgba(255,190,48,0.34)');
+    grad.addColorStop(1, 'rgba(255,210,80,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+    glowSpriteCache = sp;
+    return sp;
+  }
+  const dotSprites = {};
+  function dotSprite(color) {
+    let sp = dotSprites[color];
+    if (!sp) {
+      sp = document.createElement('canvas'); sp.width = sp.height = 64;
+      const g = sp.getContext('2d');
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.25, color); grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+      dotSprites[color] = sp;
+    }
+    return sp;
+  }
+
   function drawBolt(ctx, bolt, alpha, width, reducedMotion) {
     if (alpha <= 0.005) return;
     ctx.save();
-    ctx.globalAlpha = alpha;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.shadowColor = '#ffe45c';
-    ctx.shadowBlur = reducedMotion ? 8 : 24;
-    ctx.strokeStyle = '#ffdf4e';
-    ctx.lineWidth = width;
     ctx.beginPath();
     bolt.points.forEach((point, index) => {
       if (index === 0) ctx.moveTo(point.x, point.y);
       else ctx.lineTo(point.x, point.y);
     });
+    // Layered strokes fake the glow; shadowBlur on long paths is the costly part.
+    if (!reducedMotion) {
+      ctx.globalAlpha = alpha * 0.30;
+      ctx.strokeStyle = '#ffdf4e';
+      ctx.lineWidth = width * 3.4;
+      ctx.stroke();
+      ctx.globalAlpha = alpha * 0.45;
+      ctx.lineWidth = width * 1.9;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = '#ffdf4e';
+    ctx.lineWidth = width;
     ctx.stroke();
-    ctx.shadowBlur = reducedMotion ? 3 : 10;
     ctx.strokeStyle = '#fffde5';
     ctx.lineWidth = Math.max(1, width * 0.28);
     ctx.stroke();
-    ctx.shadowBlur = reducedMotion ? 0 : 12;
     ctx.strokeStyle = '#fff2a6';
-    ctx.lineWidth = Math.max(1, width * 0.13);
+    ctx.lineWidth = Math.max(1, width * 0.16);
     bolt.limbs.forEach(limb => {
       ctx.beginPath();
       limb.forEach((point, index) => {
@@ -162,12 +195,10 @@
     // Reduced-motion mode is a static composition: no pulsing glow,
     // moving sparks, expanding rings, or screen flashes.
     if (reduced) {
-      const gradient = ctx.createRadialGradient(w * 0.5, h * 0.53, 8, w * 0.5, h * 0.53, Math.max(w, h) * 0.48);
-      gradient.addColorStop(0, 'rgba(255,229,105,0.13)');
-      gradient.addColorStop(0.55, 'rgba(255,190,48,0.045)');
-      gradient.addColorStop(1, 'rgba(255,210,80,0)');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, w, h);
+      const gr = Math.max(w, h) * 0.48;
+      ctx.globalAlpha = 0.13;
+      ctx.drawImage(glowSprite(), w * 0.5 - gr, h * 0.53 - gr, gr * 2, gr * 2);
+      ctx.globalAlpha = 1;
       drawBolt(ctx, current.bolts[0], 0.78, 6, true);
       drawBolt(ctx, current.bolts[1], 0.34, 3.5, true);
       ctx.restore();
@@ -178,12 +209,10 @@
     const fade = Math.max(0, 1 - Math.max(0, elapsed - 3300) / 1150);
     const glow = charge * fade * (0.10 + 0.12 * Math.sin(elapsed * 0.012));
     if (glow > 0.005) {
-      const gradient = ctx.createRadialGradient(w * 0.5, h * 0.53, 8, w * 0.5, h * 0.53, Math.max(w, h) * 0.66);
-      gradient.addColorStop(0, 'rgba(255,229,105,' + glow + ')');
-      gradient.addColorStop(0.42, 'rgba(255,190,48,' + (glow * 0.34) + ')');
-      gradient.addColorStop(1, 'rgba(255,210,80,0)');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, w, h);
+      const gr = Math.max(w, h) * 0.66;
+      ctx.globalAlpha = Math.min(1, glow);
+      ctx.drawImage(glowSprite(), w * 0.5 - gr, h * 0.53 - gr, gr * 2, gr * 2);
+      ctx.globalAlpha = 1;
     }
 
     const primary = strikePulse(880, 520);
@@ -201,10 +230,11 @@
         if (p <= 0 || p >= 1) return;
         ctx.beginPath();
         ctx.arc(w * 0.5, h * 0.55, 18 + p * Math.min(w, h) * 0.42, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,225,112,' + ((1 - p) * 0.16) + ')';
+        ctx.lineWidth = 2.5 * (1 - p) + 7;
+        ctx.stroke();
         ctx.strokeStyle = 'rgba(255,225,112,' + ((1 - p) * 0.48) + ')';
         ctx.lineWidth = 2.5 * (1 - p) + 0.5;
-        ctx.shadowColor = '#ffe16b';
-        ctx.shadowBlur = 16 * (1 - p);
         ctx.stroke();
       });
     }
@@ -220,13 +250,9 @@
       const y = spark.originY + Math.sin(spark.angle) * distance + 150 * t * t;
       if (x < -10 || x > w + 10 || y < -10 || y > h + 10) continue;
       const alpha = Math.max(0, 1 - age / spark.life) * fade;
+      const sz = (spark.size * (1 - age / spark.life * 0.45) + (reduced ? 2 : 9)) * 2;
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = spark.hue > 100 ? '#b8f5ff' : '#fff0a1';
-      ctx.shadowColor = ctx.fillStyle;
-      ctx.shadowBlur = reduced ? 2 : 9;
-      ctx.beginPath();
-      ctx.arc(x, y, spark.size * (1 - age / spark.life * 0.45), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.drawImage(dotSprite(spark.hue > 100 ? '#b8f5ff' : '#fff0a1'), x - sz / 2, y - sz / 2, sz, sz);
     }
     ctx.restore();
 
