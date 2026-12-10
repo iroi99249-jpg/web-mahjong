@@ -44,11 +44,35 @@
     s.canvas.style.width=s.w+'px'; s.canvas.style.height=s.h+'px';
     s.ctx.setTransform(s.dpr,0,0,s.dpr,0,0);
   }
+  const glowSprites={};
   function glow(ctx,x,y,r,color,a) {
-    const g=ctx.createRadialGradient(x,y,0,x,y,r);
-    g.addColorStop(0,color.replace(')',','+a+')').replace('rgb','rgba'));
-    g.addColorStop(1,'rgba(255,255,255,0)');
-    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    if(!(a>0)||!(r>0))return;
+    let sp=glowSprites[color];
+    if(!sp){
+      sp=document.createElement('canvas'); sp.width=sp.height=128;
+      const g=sp.getContext('2d');
+      const grad=g.createRadialGradient(64,64,0,64,64,64);
+      grad.addColorStop(0,color.replace(')',',1)').replace('rgb','rgba'));
+      grad.addColorStop(1,'rgba(255,255,255,0)');
+      g.fillStyle=grad; g.fillRect(0,0,128,128);
+      glowSprites[color]=sp;
+    }
+    ctx.save(); ctx.globalAlpha*=Math.min(1,a);
+    ctx.drawImage(sp,x-r,y-r,r*2,r*2);
+    ctx.restore();
+  }
+  const dotSprites={};
+  function dotSprite(color) {
+    let sp=dotSprites[color];
+    if(!sp){
+      sp=document.createElement('canvas'); sp.width=sp.height=64;
+      const g=sp.getContext('2d');
+      const grad=g.createRadialGradient(32,32,0,32,32,32);
+      grad.addColorStop(0,'#ffffff'); grad.addColorStop(.25,color); grad.addColorStop(1,'rgba(255,255,255,0)');
+      g.fillStyle=grad; g.fillRect(0,0,64,64);
+      dotSprites[color]=sp;
+    }
+    return sp;
   }
   function measureHandTarget(overlay,el) {
     if(!overlay||!el)return null;
@@ -179,7 +203,7 @@ function drawHandRevealMask(state,time,ctx,width,height) {
     ctx.globalAlpha=.88*(1-clamp((q-.62)/.38));
     ctx.fillStyle=i%2?"rgba(7,18,28,.9)":"rgba(4,13,21,.91)";
     ctx.strokeStyle="rgba(241,246,241,.92)";ctx.lineWidth=1;
-    ctx.shadowColor="rgba(255,226,167,.65)";ctx.shadowBlur=5;
+    ctx.shadowBlur=0;
     ctx.beginPath();ctx.moveTo(center[0]-mx,center[1]-my);
     ctx.lineTo(p1[0]-mx,p1[1]-my);ctx.lineTo(p2[0]-mx,p2[1]-my);
     ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
@@ -209,7 +233,7 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
       gradient.addColorStop(.48,"rgba(255,255,248,1)");
       gradient.addColorStop(.84,"rgba(255,190,79,.94)");
       gradient.addColorStop(1,"rgba(255,174,67,0)");
-      const layers=[[25,gradient,.19,25],[10,"#ffbd57",.58,16],[3.8,"#fff0c5",1,8],[1.35,"#ffffff",.96,3]];
+      const layers=[[30,gradient,.22,0],[10,"#ffbd57",.58,0],[3.8,"#fff0c5",1,0],[1.35,"#ffffff",.96,0]];
       for(const [lineWidth,color,opacity,blur] of layers){
         ctx.save();ctx.globalCompositeOperation="lighter";ctx.globalAlpha=alpha*opacity;
         ctx.lineWidth=lineWidth;ctx.lineCap="round";ctx.strokeStyle=color;
@@ -254,7 +278,7 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
       ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
       ctx.globalCompositeOperation="screen";ctx.globalAlpha=alpha*.88;
       ctx.strokeStyle="#fff9e9";ctx.lineWidth=crack.index===5?1.7:1.25;
-      ctx.shadowColor="#fff0c8";ctx.shadowBlur=5;
+      ctx.shadowBlur=0;
       ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
 
       // Two restrained branch cracks per strike, placed at the actual hand intersections.
@@ -263,7 +287,7 @@ function drawRonMultiSlash(state,time,fade,ctx,width,height) {
         [impactX-boxW*.055,impactY-boxH*.08],
         [impactX+boxW*.055,impactY+boxH*.08]
       ];
-      ctx.globalAlpha=alpha*.66;ctx.lineWidth=.75;ctx.shadowBlur=2.5;
+      ctx.globalAlpha=alpha*.66;ctx.lineWidth=.75;ctx.shadowBlur=0;
       for(let j=0;j<branchPoints.length;j++){
         const [bx,by]=branchPoints[j],dir=(crack.index+j)%2?1:-1;
         ctx.beginPath();ctx.moveTo(bx,by);
@@ -341,9 +365,10 @@ function drawIssenAftermath(s, t, fade, ctx, w, h) {
       const qq = q - ring * .16; if (qq <= 0 || qq >= 1) continue;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = fade * (1 - qq) * .55;
-      ctx.strokeStyle = ring ? '#ffb45c' : '#fff0c5'; ctx.lineWidth = 3.5 * (1 - qq) + .6;
-      ctx.shadowColor = '#ffcf7d'; ctx.shadowBlur = 16;
-      ctx.beginPath(); ctx.arc(hx, hy, 24 + qq * Math.max(w, h) * .72, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      ctx.strokeStyle = ring ? '#ffb45c' : '#fff0c5';
+      ctx.beginPath(); ctx.arc(hx, hy, 24 + qq * Math.max(w, h) * .72, 0, Math.PI * 2);
+      ctx.globalAlpha *= .28; ctx.lineWidth = 3.5 * (1 - qq) + 8; ctx.stroke();
+      ctx.globalAlpha = fade * (1 - qq) * .55; ctx.lineWidth = 3.5 * (1 - qq) + .6; ctx.stroke(); ctx.restore();
     }
   }
   // Diagonal afterglow bands (the cross the blades left in the air).
@@ -365,9 +390,9 @@ function drawIssenAftermath(s, t, fade, ctx, w, h) {
       const seed = i * 31.7, x = ((i * 67) % 100) / 100 * w + Math.sin(t * .0011 + seed) * 22;
       const y = ((seed * 13 + t * (0.028 + (i % 4) * 0.008)) % (h + 30)) - 15;
       const tw = .45 + .55 * Math.abs(Math.sin(t * .003 + seed));
-      ctx.save(); ctx.globalAlpha = fade * tw * .8; ctx.fillStyle = p[i % 3];
-      ctx.shadowColor = '#ffb45c'; ctx.shadowBlur = 7;
-      ctx.beginPath(); ctx.arc(x, y, 1.1 + (i % 3) * .8, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      const sz = (1.1 + (i % 3) * .8 + 7) * 2;
+      ctx.globalAlpha = fade * tw * .8;
+      ctx.drawImage(dotSprite(p[i % 3]), x - sz / 2, y - sz / 2, sz, sz);
     }
   }
   // Impact sparks (physics, spawned from frame()).
@@ -377,9 +402,9 @@ function drawIssenAftermath(s, t, fade, ctx, w, h) {
     for (const sp of s.sparks) {
       sp.x += sp.vx * dt * .06; sp.y += sp.vy * dt * .06; sp.vy += .0035 * dt; sp.vx *= .992; sp.life -= sp.decay * dt * .06;
       if (sp.life <= 0) continue;
-      ctx.save(); ctx.globalAlpha = Math.max(0, sp.life) * fade; ctx.fillStyle = sp.c;
-      ctx.shadowColor = sp.c; ctx.shadowBlur = 8;
-      ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.size * sp.life + .3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      const sz = (sp.size * sp.life + .3 + 8) * 2;
+      ctx.globalAlpha = Math.max(0, sp.life) * fade;
+      ctx.drawImage(dotSprite(sp.c), sp.x - sz / 2, sp.y - sz / 2, sz, sz);
       next.push(sp);
     }
     s.sparks = next;
@@ -392,20 +417,23 @@ function drawLimitedOverlay(s,t,fade,c,w,h,p) {
     // Prismatic edge frame with cycling hues.
     c.save();
     const hue=(t*.04)%360;
-    c.strokeStyle='hsl('+hue+',95%,68%)'; c.lineWidth=3; c.shadowColor='hsl('+((hue+60)%360)+',95%,70%)'; c.shadowBlur=16;
     c.globalAlpha=fade*.9;
     const inset=10, r=18, x0=inset, y0=inset, x1=w-inset, y1=h-inset;
     c.beginPath();
     c.moveTo(x0+r,y0); c.lineTo(x1-r,y0); c.quadraticCurveTo(x1,y0,x1,y0+r); c.lineTo(x1,y1-r); c.quadraticCurveTo(x1,y1,x1-r,y1);
-    c.lineTo(x0+r,y1); c.quadraticCurveTo(x0,y1,x0,y1-r); c.lineTo(x0,y0+r); c.quadraticCurveTo(x0,y0,x0+r,y0); c.closePath(); c.stroke();
+    c.lineTo(x0+r,y1); c.quadraticCurveTo(x0,y1,x0,y1-r); c.lineTo(x0,y0+r); c.quadraticCurveTo(x0,y0,x0+r,y0); c.closePath();
+    c.strokeStyle='hsla('+hue+',95%,68%,.32)'; c.lineWidth=10; c.stroke();
+    c.strokeStyle='hsl('+hue+',95%,68%)'; c.lineWidth=3; c.stroke();
     c.strokeStyle='hsla('+((hue+120)%360)+',95%,75%,.5)'; c.lineWidth=1.2; c.shadowBlur=0;
     c.beginPath(); c.moveTo(x0+7,y0+7); c.lineTo(x1-7,y0+7); c.lineTo(x1-7,y1-7); c.lineTo(x0+7,y1-7); c.closePath(); c.stroke();
     c.restore();
     // Rainbow diamond sparkles.
     for(let i=0;i<16;i++){const sx=((i*67)%100)/100*w, sy=((i*41)%100)/100*h, tw=Math.abs(Math.sin(t*.002+i*1.93));
       if(tw<.25)continue; const sz=(3+(i%4)*1.6)*tw;
-      c.save(); c.translate(sx,sy); c.fillStyle='hsl('+((t*.05+i*24)%360)+',95%,72%)'; c.globalAlpha=fade*tw;
-      c.shadowColor=c.fillStyle; c.shadowBlur=10;
+      c.save(); c.translate(sx,sy); c.fillStyle='hsl('+((t*.05+i*24)%360)+',95%,72%)'; c.globalAlpha=fade*tw*.35;
+      const sz2=sz*1.9;
+      c.beginPath(); c.moveTo(0,-sz2*2); c.quadraticCurveTo(sz2*.5,-sz2*.5,sz2*2,0); c.quadraticCurveTo(sz2*.5,sz2*.5,0,sz2*2); c.quadraticCurveTo(-sz2*.5,sz2*.5,-sz2*2,0); c.quadraticCurveTo(-sz2*.5,-sz2*.5,0,-sz2*2); c.fill();
+      c.globalAlpha=fade*tw;
       c.beginPath(); c.moveTo(0,-sz*2); c.quadraticCurveTo(sz*.5,-sz*.5,sz*2,0); c.quadraticCurveTo(sz*.5,sz*.5,0,sz*2); c.quadraticCurveTo(-sz*.5,sz*.5,-sz*2,0); c.quadraticCurveTo(-sz*.5,-sz*.5,0,-sz*2); c.fill(); c.restore();}
     // LIMITED emblem: slams in mid-show, holds, then dissolves.
     const inQ=Math.max(0,Math.min(1,(t-1050)/320)), outQ=t>2650?Math.max(0,1-(t-2650)/650):1;
@@ -415,13 +443,13 @@ function drawLimitedOverlay(s,t,fade,c,w,h,p) {
       const ey=h*.13;
       c.save(); c.translate(cx,ey); c.scale(scale,scale); c.globalAlpha=alpha; c.textAlign='center'; c.textBaseline='middle';
       c.font='700 '+Math.round(minWH*.036)+'px sans-serif'; c.fillStyle='rgba(255,240,200,.92)';
-      c.shadowColor='rgba(255,190,60,.9)'; c.shadowBlur=12;
+      c.shadowColor='rgba(255,190,60,.9)'; c.shadowBlur=8;
       c.fillText('期 間 限 定',0,-minWH*.04);
       const fs=minWH*.07;
       const grad=c.createLinearGradient(0,-fs*.6,0,fs*.6);
       grad.addColorStop(0,'#fff7cf'); grad.addColorStop(.45,'#ffd94d'); grad.addColorStop(.55,'#ffb52e'); grad.addColorStop(1,'#fff0a6');
       c.font='900 '+Math.round(fs)+'px sans-serif'; c.fillStyle=grad;
-      c.shadowColor='rgba(255,170,30,.95)'; c.shadowBlur=26;
+      c.shadowColor='rgba(255,170,30,.95)'; c.shadowBlur=14;
       c.fillText('L I M I T E D',0,fs*.18);
       c.shadowBlur=0; c.strokeStyle='rgba(120,60,0,.55)'; c.lineWidth=1.4;
       c.strokeText('L I M I T E D',0,fs*.18);
@@ -472,7 +500,7 @@ function drawLimitedOverlay(s,t,fade,c,w,h,p) {
     } else if (id==='ron_aurora') {
       const minWH=Math.min(w,h), low=s.lowPower;
       // Starfield: more stars, a few with cross sparkles.
-      const starN=low?80:120;
+      const starN=low?56:84;
       for(let i=0;i<starN;i++){const sx=((i*89)%100)/100*w, sy=((i*57)%64)/100*h, tw=.3+.7*Math.abs(Math.sin(t*.0012+i*1.7));
         c.fillStyle=i%5?'#eafff7':'#cfe4ff'; c.globalAlpha=fade*tw*.9; c.beginPath(); c.arc(sx,sy,i%7===0?1.9:1.1,0,Math.PI*2); c.fill();
         if(i%29===0){c.strokeStyle='rgba(234,255,247,.7)'; c.lineWidth=1; c.beginPath(); c.moveTo(sx-6,sy); c.lineTo(sx+6,sy); c.moveTo(sx,sy-6); c.lineTo(sx,sy+6); c.stroke();}}
@@ -490,16 +518,16 @@ function drawLimitedOverlay(s,t,fade,c,w,h,p) {
       for(let bi=0;bi<bands.length;bi++){const B=bands[bi], shimmer=(.7+.3*Math.sin(t*.0016+bi*1.9))*swell;
         const topY=x=>h*B.base+Math.sin(x*.006+t*B.sp+B.ph)*B.amp+Math.sin(x*.017-t*B.sp*1.7)*B.amp*.35+Math.sin(x*.041+t*B.sp*2.3)*B.amp*.14;
         c.beginPath();
-        for(let x=0;x<=w;x+=11){const y=topY(x); if(x===0)c.moveTo(x,y); else c.lineTo(x,y);}
-        for(let x=w;x>=0;x-=11){const y=topY(x)+h*B.hgt; c.lineTo(x,y);}
+        for(let x=0;x<=w;x+=22){const y=topY(x); if(x===0)c.moveTo(x,y); else c.lineTo(x,y);}
+        for(let x=w;x>=0;x-=22){const y=topY(x)+h*B.hgt; c.lineTo(x,y);}
         c.closePath();
         const g=c.createLinearGradient(0,h*B.base,0,h*(B.base+B.hgt));
         g.addColorStop(0,'rgba('+B.col+','+Math.min(1,.5*shimmer)+')'); g.addColorStop(.5,'rgba('+B.col+','+(.22*shimmer)+')'); g.addColorStop(1,'rgba('+B.col+',0)');
         c.fillStyle=g; c.globalAlpha=fade; c.fill();
         // Ray striations: thin vertical light pillars inside the band.
         c.fillStyle='rgba(235,255,248,'+(.10*shimmer)+')';
-        for(let x=(bi*7)%13;x<w;x+=13){const a=.4+.6*Math.abs(Math.sin(x*.021+t*.0013+bi*2.4)); if(a<.55)continue;
-          const y0=topY(x); c.globalAlpha=fade*a*.5; c.fillRect(x,y0,2.2,h*B.hgt*(.55+.35*Math.sin(x*.05+bi)));}
+        for(let x=(bi*7)%26;x<w;x+=26){const a=.4+.6*Math.abs(Math.sin(x*.021+t*.0013+bi*2.4)); if(a<.55)continue;
+          const y0=topY(x); c.globalAlpha=fade*a*.65; c.fillRect(x,y0,3.4,h*B.hgt*(.55+.35*Math.sin(x*.05+bi)));}
         c.globalAlpha=fade;}
       // Sweeping light columns from the horizon.
       for(let i=0;i<3;i++){const bx=cx+Math.sin(t*.00021+i*2.1)*w*.3, bw2=minWH*(.16+.05*Math.sin(t*.0009+i));
@@ -524,7 +552,7 @@ function drawLimitedOverlay(s,t,fade,c,w,h,p) {
         g2.addColorStop(0,'rgba(234,255,247,.22)'); g2.addColorStop(1,'rgba(234,255,247,0)');
         c.fillStyle=g2; c.globalAlpha=fade; c.fillRect(0,-2.5,len,5); c.restore();}
       // Rising ion sparkles.
-      const ionN=low?26:44;
+      const ionN=low?22:36;
       for(let i=0;i<ionN;i++){const rise=((i*53)%100)/100, yy=h*.85-((t*.02*(0.6+(i%5)*.13)+i*47)%(h*.8)), xx=((i*71)%100)/100*w+Math.sin(t*.001+i*2.2)*14;
         c.fillStyle=['#a8ffd9','#a8dcff','#e3c8ff'][i%3]; c.globalAlpha=fade*(.25+.55*Math.abs(Math.sin(t*.002+i)))*(0.4+rise*.6);
         c.beginPath(); c.arc(xx,yy,1.4+(i%3)*.7,0,Math.PI*2); c.fill();}
