@@ -1352,7 +1352,8 @@ function createDb(options) {
     const curPity = machine === 'tsumo' ? st.pityTsumo : st.pity;
     const catalogPool = machine ? PERK_CATALOG.filter(p => p.type === machine && !p.limited) : PERK_CATALOG.filter(p => !p.limited);
     const unowned = catalogPool.filter(p => !st.owned.has(p.id));
-    if (!unowned.length) return { ok: true, drop: null, allOwned: true, type: machine || 'all', rate: 100, pity: curPity, tickets: st.tickets };
+    // Completed collections stay pullable: every hit is a duplicate
+    // (forceNew below requires unowned > 0), so nothing new is granted.
     if (st.tickets < 1) return { ok: false, category: 'no-tickets', tickets: 0 };
     const rate = Math.min(100, GACHA_BASE_RATE + curPity * GACHA_PITY_STEP);
     const hit = rand() * 100 < rate;
@@ -1562,7 +1563,7 @@ function createDb(options) {
       const pr = await exec('SELECT pity FROM account_gacha_state WHERE account_id = ? AND machine_id = ?', [accountId, machine.id]);
       pity = pr.rows.length ? (pr.rows[0][0] || 0) : 0;
     } catch (e) { return { ok: false, category: 'unavailable' }; }
-    if (!unowned.length) return { ok: true, drop: null, allOwned: true, type: machine.id, rate: 100, pity, tickets: st.tickets };
+    // Completed pools stay pullable too (duplicates only, as above).
     if (st.tickets < 1) return { ok: false, category: 'no-tickets', tickets: 0 };
     const rate = Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP);
     const win = rand() * 100 < rate;

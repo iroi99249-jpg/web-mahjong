@@ -1962,11 +1962,11 @@ function renderGacha(){
   const chanceFill = $('gachaChanceFill');
   if (chanceValue) chanceValue.textContent = chance == null ? '—' : chance + '%';
   if (chanceFill) chanceFill.style.width = (chance == null ? 0 : chance) + '%';
-  if (odds) odds.textContent = ms ? (ms.unowned > 0 ? `次の新規まで最大 ${Math.max(1, Number(ms.guaranteedIn) || 1)} 回 ／ このガチャの未所持 ${ms.unowned} 種` : 'このガチャの演出は全部集めました！') : 'ガチャ情報を取得中です';
+  if (odds) odds.textContent = ms ? (ms.unowned > 0 ? `次の新規まで最大 ${Math.max(1, Number(ms.guaranteedIn) || 1)} 回 ／ このガチャの未所持 ${ms.unowned} 種` : 'このガチャの演出は全部集めました！（被りのみですが、そのまま回せます）') : 'ガチャ情報を取得中です';
   const btn = $('gachaPullBtn');
-  if (btn && !gachaSpinning) btn.disabled = !(acctGacha && acctGacha.tickets > 0 && ms && ms.unowned > 0);
+  if (btn && !gachaSpinning) btn.disabled = !(acctGacha && acctGacha.tickets > 0 && ms);
   const btn10 = $('gachaPull10Btn');
-  if (btn10 && !gachaSpinning) btn10.disabled = !(acctGacha && acctGacha.tickets >= 10 && ms && ms.unowned > 0);
+  if (btn10 && !gachaSpinning) btn10.disabled = !(acctGacha && acctGacha.tickets >= 10 && ms);
   { const seg = $('gachaMachineTabs'); if (seg) seg.dataset.active = gachaMachine; }
   renderMachineTabs();
   { const hero = $('gachaHero');
