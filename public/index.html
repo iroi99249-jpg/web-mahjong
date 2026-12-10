@@ -226,6 +226,32 @@
 </style>
 <style id="nexus-gate-camera-dive">.nxCameraShake{animation:nxCameraShake .68s cubic-bezier(.25,.8,.25,1) both}@media(prefers-reduced-motion:reduce){.nxCameraShake{animation:none!important;transition:none!important;transform:none!important}}
 </style>
+<style>
+#titleScreen{ position:fixed; inset:0; z-index:150; overflow:hidden; background:radial-gradient(65% 32% at 50% 61%, rgba(255,190,90,.22), rgba(255,190,90,0) 70%), linear-gradient(180deg, #050f1c 0%, #082b36 36%, #0d4a34 58%, #09331f 76%, #03150b 100%); transition:opacity .35s ease; cursor:pointer; }
+#titleScreen.hide{ opacity:0; pointer-events:none; }
+#titleScreen .hudCenter{ top:24%; }
+#titleTap{ position:absolute; left:0; right:0; bottom:15%; text-align:center; font-size:20px; font-weight:bold; letter-spacing:6px; color:#eaf6f8; text-shadow:0 0 14px rgba(85,214,245,.55); animation:titleBlink 1.6s ease-in-out infinite; pointer-events:none; }
+@keyframes titleBlink{ 0%,100%{ opacity:.25; } 50%{ opacity:1; } }
+#titleChoice{ position:absolute; left:0; right:0; bottom:11%; display:flex; flex-direction:column; align-items:center; gap:14px; padding:0 20px; }
+.titleBtn{ display:flex; flex-direction:column; align-items:center; gap:2px; width:min(84vw,340px); min-height:60px; padding:13px 20px; font-size:20px; font-weight:bold; border-radius:14px; border:1px solid rgba(85,214,245,.65); background:rgba(9,30,22,.62); color:#eaf6f8; box-shadow:0 0 12px rgba(85,214,245,.18); transition:transform .08s ease; }
+.titleBtn span{ font-size:12px; font-weight:normal; color:#9fdcef; }
+.titleBtn:active{ transform:scale(.97); }
+.titleBtn.primary{ color:#03222e; border:none; background:linear-gradient(180deg, #9deeff 0%, #55D6F5 52%, #3fb2dd 53%, #1f7ea8 100%); box-shadow:0 0 18px rgba(85,214,245,.5); }
+.titleBtn.primary span{ color:rgba(3,34,46,.75); }
+.titleBtn:disabled{ opacity:.5; }
+#titleMsg{ min-height:18px; font-size:13px; color:#ffd9d9; text-align:center; }
+#titleSkipBtn{ background:none; border:none; color:rgba(215,243,251,.65); font-size:13px; text-decoration:underline; padding:6px; }
+#titleLoginForm{ position:absolute; left:50%; bottom:9%; transform:translateX(-50%); width:min(88vw,360px); box-sizing:border-box; padding:18px; border-radius:16px; background:rgba(7,26,19,.88); border:1px solid rgba(85,214,245,.55); box-shadow:0 0 18px rgba(85,214,245,.22), 0 18px 44px rgba(0,0,0,.5); cursor:default; }
+#titleLoginForm h2{ margin:0 0 12px; font-size:18px; text-align:center; color:#eaf6f8; }
+#titleLoginForm input{ width:100%; box-sizing:border-box; padding:11px; margin-bottom:10px; border-radius:10px; border:1px solid #2b5873; background:#081722; color:#fff; font-size:16px; }
+#titleLoginMsg{ color:#ff9c9c; font-size:12px; min-height:16px; margin:2px 0 8px; text-align:center; }
+#titleLoginSubmit{ width:100%; min-height:50px; font-size:17px; font-weight:bold; border:none; border-radius:12px; color:#03222e; background:linear-gradient(180deg, #9deeff 0%, #55D6F5 52%, #3fb2dd 53%, #1f7ea8 100%); }
+#titleLoginSubmit:disabled{ opacity:.5; }
+#titleLoginBack{ width:100%; margin-top:10px; padding:8px; background:none; border:none; color:rgba(215,243,251,.75); font-size:14px; }
+body.noanim #titleScreen{ transition:none; }
+body.noanim #titleTap{ animation:none; }
+@media (prefers-reduced-motion: reduce){ #titleScreen{ transition:none; } #titleTap{ animation:none; } }
+</style>
 </head>
 <body>
 <header><h1>麻雀</h1><span id="roomInfo"></span></header>
@@ -1091,6 +1117,40 @@
   </section>
 </main>
   <div id="winOverlay" class="woHidden" onclick="skipWinOverlay()"><div class="woCard" id="woCard"></div></div>
+<div id="titleScreen" onclick="titleTap()">
+  <div class="hudBg" aria-hidden="true">
+    <div class="hudMoon"></div>
+    <i class="star s1"></i><i class="star s2"></i><i class="star s3"></i><i class="star s4"></i>
+    <svg class="hudHills" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,38 C18,30 30,42 48,36 C66,30 78,40 100,34 L100,60 L0,60 Z" fill="rgba(18,74,46,.55)"/>
+      <path d="M0,48 C14,42 28,52 46,47 C64,42 80,52 100,46 L100,60 L0,60 Z" fill="rgba(8,38,23,.88)"/>
+    </svg>
+    <svg class="hudGrass" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,12 L0,7 L1.7,3.4 L3.2,8.7 L5.2,4.7 L6.1,9.8 L7.4,5.1 L8.3,8.7 L10.1,7.5 L11.0,9.1 L13.1,8.2 L14.5,9.5 L17.1,2.8 L18.8,9.2 L20.2,3.2 L21.3,10.5 L22.8,6.0 L24.2,9.4 L26.2,2.9 L27.1,9.0 L29.3,5.1 L30.4,10.0 L32.2,4.3 L33.8,10.2 L35.3,5.9 L36.6,10.7 L38.8,4.2 L40.6,8.8 L42.4,7.0 L43.4,9.7 L44.7,6.5 L46.3,9.9 L48.7,4.4 L50.2,10.0 L52.2,5.2 L53.8,10.9 L55.7,6.5 L56.6,10.3 L58.7,8.5 L60.3,9.2 L62.0,6.5 L62.8,9.7 L64.2,3.2 L65.1,10.4 L66.5,4.0 L67.7,10.7 L69.0,5.2 L70.3,10.7 L72.6,7.7 L73.7,9.5 L75.4,7.8 L77.2,8.9 L78.6,3.9 L79.6,9.7 L81.6,4.1 L82.4,9.5 L84.1,5.9 L85.9,10.2 L87.8,6.2 L89.3,8.6 L91.8,7.2 L93.5,10.5 L95.2,4.9 L96.1,10.1 L97.4,2.9 L98.4,8.9 L100.0,2.8 L100,12 Z" fill="rgba(3,18,10,.95)"/>
+    </svg>
+    <i class="pt p1"></i><i class="pt p2"></i><i class="pt p3"></i><i class="pt p4"></i><i class="pt p5"></i><i class="pt p6"></i>
+  </div>
+  <div class="hudCenter">
+    <div class="menuLogo">麻雀</div>
+    <div class="menuTagline">オンライン対戦</div>
+  </div>
+  <div id="titleTap">TAP TO START</div>
+  <div id="titleChoice" style="display:none">
+    <button id="titleNewBtn" class="titleBtn primary" onclick="titleNew()">新規作成<span>名前を決めてすぐ遊べる</span></button>
+    <button id="titleLoginBtn" class="titleBtn" onclick="titleShowLogin()">ログイン<span>正式アカウントで入る</span></button>
+    <div id="titleMsg"></div>
+    <button id="titleSkipBtn" style="display:none" onclick="titleSkip()">アカウントなしで入る</button>
+  </div>
+  <div id="titleLoginForm" style="display:none">
+    <h2>ログイン</h2>
+    <input id="titleLoginUsername" placeholder="ユーザー名" autocomplete="username">
+    <input id="titleLoginPassword" type="password" placeholder="パスワード" autocomplete="current-password">
+    <div id="titleLoginMsg"></div>
+    <button id="titleLoginSubmit" onclick="titleLogin()">ログイン</button>
+    <button id="titleLoginBack" onclick="titleBackToChoice()">もどる</button>
+  </div>
+  <div class="hudVersion">麻雀</div>
+</div>
 <script src="/js/vfx/vfx-lightning.js"></script>
 <script src="/js/vfx/vfx-ron-specials.js"></script>
 <script>
@@ -1371,6 +1431,8 @@ function setStatusCard(name, idText, fxText){
   $('menuProfileFx').textContent = fxText;
 }
 let nameGateDone = false;
+let accountKnown = null; // true: session exists / false: no session / 'down': account system unavailable
+let firstAccountLoad = null;
 async function bootstrapAccount(){
   try {
     const r = await fetch('/api/account/bootstrap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
@@ -1406,9 +1468,10 @@ async function loadAccount(){
   try {
     const r = await fetch('/api/account/me', { cache: 'no-store' });
     if (!r.ok) {
-      if (!nameGateDone) { nameGateDone = true; if (await bootstrapAccount()) return loadAccount(); }
+      accountKnown = ([502, 503, 504].includes(r.status)) ? 'down' : false;
       $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; acctIsGuest = false; return; }
     const d = await r.json();
+    accountKnown = true;
     $('acctCode').textContent = d.player_code;
     myPlayerCode = d.player_code || '';
     const mfc = $('myFriendCode'); if (mfc) mfc.textContent = myPlayerCode || '—';
@@ -1438,7 +1501,7 @@ async function loadAccount(){
     const titleName = acctTitles.equipped ? ((acctTitles.titles.find(t => t.id === acctTitles.equipped) || {}).name || '') : '';
     setStatusCard(d.name, `ID：${d.player_code}（${d.is_guest ? 'ゲスト' : (d.username || '正式')}）`, `${titleName ? `称号：${titleName}／` : ''}ロン：${fxName(acctPerks.equipped.ron)}／ツモ：${fxName(acctPerks.equipped.tsumo)}`);
     refreshMailboxBadge();
-  } catch(e) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; acctIsGuest = false; setMailBadge(0); }
+  } catch(e) { accountKnown = 'down'; $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; acctIsGuest = false; setMailBadge(0); }
 }
 // ---------------- Persistent mailbox ----------------
 let mailboxItems = [];
@@ -2374,10 +2437,109 @@ $('logoutBtn').onclick = async () => {
   try {
     await fetch('/api/account/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     nameGateDone = true; // do not immediately issue a fresh guest + name gate
+    accountKnown = false;
     loadAccount();
+    showTitle();
   } catch(e) { $('logoutMsg').textContent = 'ログアウトできませんでした'; }
 };
-loadAccount();
+firstAccountLoad = loadAccount();
+// ---------------- title screen ----------------
+let titleState = 'tap'; // tap | busy | choice | login | done
+function hideTitle(){
+  const t = $('titleScreen'); if (t) t.classList.add('hide');
+}
+function showTitle(){
+  titleState = 'tap';
+  $('titleTap').textContent = 'TAP TO START';
+  $('titleTap').style.display = '';
+  $('titleChoice').style.display = 'none';
+  $('titleLoginForm').style.display = 'none';
+  $('titleMsg').textContent = '';
+  $('titleSkipBtn').style.display = 'none';
+  $('titleNewBtn').disabled = false;
+  $('titleLoginBtn').disabled = false;
+  const t = $('titleScreen'); if (t) t.classList.remove('hide');
+}
+function enterFromTitle(){
+  titleState = 'done';
+  showHomePanel('menu');
+  hideTitle();
+}
+async function titleTap(){
+  if (titleState !== 'tap') return;
+  titleState = 'busy';
+  if (accountKnown === null) {
+    $('titleTap').textContent = '接続中…';
+    try { await firstAccountLoad; } catch(e) {}
+  }
+  if (accountKnown === true || accountKnown === 'down') {
+    titleState = 'done';
+    hideTitle();
+  } else {
+    titleState = 'choice';
+    $('titleTap').style.display = 'none';
+    $('titleChoice').style.display = '';
+  }
+}
+async function titleNew(){
+  if (titleState !== 'choice') return;
+  titleState = 'busy';
+  $('titleNewBtn').disabled = true;
+  $('titleLoginBtn').disabled = true;
+  $('titleMsg').textContent = '';
+  const ok = await bootstrapAccount();
+  if (ok) {
+    await loadAccount();
+    enterFromTitle();
+  } else {
+    titleState = 'choice';
+    $('titleNewBtn').disabled = false;
+    $('titleLoginBtn').disabled = false;
+    $('titleMsg').textContent = 'アカウントを作成できませんでした。少し時間をおいて試してください';
+    $('titleSkipBtn').style.display = '';
+  }
+}
+function titleShowLogin(){
+  if (titleState !== 'choice') return;
+  titleState = 'login';
+  $('titleChoice').style.display = 'none';
+  $('titleLoginForm').style.display = '';
+  $('titleLoginMsg').textContent = '';
+  setTimeout(() => { try { $('titleLoginUsername').focus(); } catch(e) {} }, 60);
+}
+function titleBackToChoice(){
+  if (titleState !== 'login') return;
+  titleState = 'choice';
+  $('titleLoginForm').style.display = 'none';
+  $('titleChoice').style.display = '';
+}
+async function titleLogin(){
+  if (titleState !== 'login') return;
+  titleState = 'busy';
+  $('titleLoginSubmit').disabled = true;
+  try {
+    const r = await fetch('/api/account/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('titleLoginUsername').value, password: $('titleLoginPassword').value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'ログインできませんでした');
+    $('titleLoginPassword').value = '';
+    await loadAccount();
+    enterFromTitle();
+  } catch(e) {
+    titleState = 'login';
+    $('titleLoginMsg').textContent = e.message;
+  } finally {
+    $('titleLoginSubmit').disabled = false;
+  }
+}
+function titleSkip(){
+  if (titleState !== 'choice') return;
+  enterFromTitle();
+}
+$('titleLoginPassword').addEventListener('keydown', e => { if (e.key === 'Enter') titleLogin(); });
+if (loadSavedSession()) { titleState = 'done'; hideTitle(); }
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+}
 async function tryResume(){
   const s = loadSavedSession();
   if (!s || code) return;
@@ -2396,6 +2558,7 @@ $('startBtn').onclick = async () => {
   catch(e){ $('lobbyError').textContent = e.message; }
 };
 function enterLobby(){
+  hideTitle();
   viewGen++;
   woShownKey = '';
   $('homeView').style.display = 'none';
