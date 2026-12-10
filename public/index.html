@@ -1171,63 +1171,9 @@
 #gachaModal .gachaBig.gxPull10{color:#dffaff!important;background:linear-gradient(145deg,#16465a,#102a42)!important;border:1px solid rgba(115,185,255,.5)!important;box-shadow:inset 0 1px rgba(255,255,255,.08)!important}
 #gachaModal .gachaBig:disabled{opacity:.4!important;filter:saturate(.55)}
 .gxSkip{background:rgba(8,35,43,.9)!important;border-color:rgba(85,214,245,.55)!important;color:#c9f8ff!important}
-# gachaResult{}
 #gachaResult{min-height:190px!important;padding:10px 4px 14px!important;overflow:visible!important;gap:7px!important}
-# gachaResultName{}
 #gachaResultName{width:100%;color:#e6fbff!important;text-shadow:0 0 18px rgba(85,214,245,.22)!important;font-size:20px!important}
 #gachaResultSub{min-height:20px;color:#9fc9d0!important;font-size:12px}
-.gxStage.nxGate{--nx-a:#b4d0d8;--nx-b:#edfaff;position:relative;display:block;width:min(100%,290px);height:164px;margin:0 auto;isolation:isolate;overflow:visible;filter:drop-shadow(0 12px 18px rgba(0,0,0,.28));animation:nxGateEnter .6s cubic-bezier(.2,.85,.25,1) both}
-.gxStage.nxGate[data-grade="R"]{--nx-a:#55d6f5;--nx-b:#baf7ff}
-.gxStage.nxGate[data-grade="SR"]{--nx-a:#7d9cff;--nx-b:#d8e6ff}
-.gxStage.nxGate[data-grade="SSR"]{--nx-a:#a5f8ff;--nx-b:#ffffff}
-.nxGateBackdrop{position:absolute;inset:8px 20px 6px;border-radius:50%;background:radial-gradient(ellipse,rgba(45,167,191,.22),rgba(15,74,83,.10) 42%,transparent 72%);filter:blur(4px);opacity:.8}
-.nxGateRing{position:absolute;left:50%;top:76px;width:126px;height:126px;margin:-63px 0 0 -63px;border:1px solid rgba(107,218,236,.58);border-radius:50%;box-shadow:0 0 20px rgba(85,214,245,.18),inset 0 0 18px rgba(85,214,245,.08)}
-.nxGateRing:before,.nxGateRing:after{content:"";position:absolute;inset:9px;border:1px dashed rgba(167,238,248,.43);border-radius:50%}
-.nxGateRing:after{inset:19px;border-style:solid;border-color:rgba(85,214,245,.2)}
-.nxGateRing.ring2{width:154px;height:154px;margin:-77px 0 0 -77px;border-color:rgba(85,214,245,.24);border-style:dashed}
-.nxGateRing.ring3{width:98px;height:98px;margin:-49px 0 0 -49px;border-color:rgba(214,250,255,.55)}
-.nxGateOrbit{position:absolute;left:50%;top:76px;width:182px;height:64px;margin:-32px 0 0 -91px;border:1px solid rgba(141,231,245,.4);border-radius:50%;transform:rotate(-24deg);opacity:.78}
-.nxGateOrbit:before,.nxGateOrbit:after{content:"";position:absolute;width:7px;height:7px;top:50%;margin-top:-3px;border-radius:50%;background:#c7faff;box-shadow:0 0 12px #55d6f5}
-.nxGateOrbit:before{left:12%}.nxGateOrbit:after{right:12%}
-.nxGateCore{position:absolute;left:50%;top:76px;width:62px;height:76px;margin:-44px 0 0 -31px;border:1px solid rgba(222,252,255,.95);border-radius:12px;background:linear-gradient(145deg,rgba(245,255,255,.98),rgba(118,214,229,.92) 48%,rgba(28,111,134,.98));box-shadow:0 0 13px rgba(85,214,245,.62),0 0 34px rgba(85,214,245,.35),inset 0 2px 5px rgba(255,255,255,.9),inset 0 -8px 14px rgba(0,51,69,.35);transform:perspective(300px) rotateY(-16deg) rotateX(7deg);z-index:3;display:grid;place-items:center}
-.nxGateCore:before{content:"";position:absolute;inset:5px;border:1px solid rgba(255,255,255,.5);border-radius:8px}
-.nxGateGlyph{font-family:serif;font-weight:900;font-size:30px;line-height:1;color:#073d50;text-shadow:0 1px rgba(255,255,255,.9),0 0 12px rgba(255,255,255,.8)}
-.nxGateCore:after{content:"NEXUS";position:absolute;bottom:5px;font-size:6px;font-weight:900;letter-spacing:.22em;color:rgba(3,49,64,.8)}
-.nxGateFloor{position:absolute;left:50%;top:139px;width:158px;height:20px;margin-left:-79px;border-radius:50%;background:radial-gradient(ellipse,rgba(85,214,245,.34),rgba(85,214,245,.07) 48%,transparent 73%);filter:blur(2px);transform:scaleX(.9)}
-.nxGateLabel{position:absolute;left:0;right:0;bottom:-1px;text-align:center;color:#8eddea;font-size:8px;font-weight:900;letter-spacing:.28em;text-shadow:0 0 12px rgba(85,214,245,.5)}
-.nxGateSweep{position:absolute;left:50%;top:76px;width:142px;height:142px;margin:-71px 0 0 -71px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 72%,rgba(189,250,255,.68) 82%,transparent 91%);mask:radial-gradient(circle,transparent 57%,#000 59%,#000 61%,transparent 63%);opacity:.0}
-.nxGateCharge .nxGateCore{animation:nxCoreFloat 1.25s ease-in-out infinite,nxCorePulse .72s ease-in-out infinite alternate}
-.nxGateCharge .nxGateRing{animation:nxRingSpin 5s linear infinite}
-.nxGateCharge .ring2{animation:nxRingSpin 8s linear infinite reverse}
-.nxGateCharge .ring3{animation:nxRingSpin 3s linear infinite}
-.nxGateCharge .nxGateOrbit{animation:nxOrbit 2.4s linear infinite}
-.nxGateCharge .nxGateSweep{opacity:.9;animation:nxSweep 1.3s linear infinite}
-.nxGate[data-grade="R"] .nxGateCore{box-shadow:0 0 16px rgba(85,214,245,.85),0 0 45px rgba(85,214,245,.58),inset 0 2px 5px white}
-.nxGate[data-grade="SR"] .nxGateCore{box-shadow:0 0 22px rgba(125,156,255,.9),0 0 56px rgba(125,156,255,.58),inset 0 2px 5px white}
-.nxGate[data-grade="SSR"] .nxGateCore{box-shadow:0 0 28px rgba(200,252,255,1),0 0 68px rgba(85,214,245,.88),0 0 105px rgba(125,156,255,.35),inset 0 2px 8px white}
-.nxGateGlitch{animation:nxGateGlitch .11s steps(2) 4}
-.nxGateGlitch .nxGateCore{filter:brightness(2) saturate(1.8)}
-.nxGateOpen .nxGateRing{animation:nxRingExpand .7s ease-out both}
-.nxGateOpen .ring2{animation:nxRingExpand .9s ease-out both}
-.nxGateOpen .nxGateCore{animation:nxCoreRise .7s cubic-bezier(.15,.85,.2,1) both}
-.nxGateOpen .nxGateOrbit{animation:nxOrbitBurst .75s ease-out both}
-.nxGateOpen .nxGateSweep{opacity:1;animation:nxSweep .5s linear 2}
-.nxGateFlash{position:absolute;left:50%;top:76px;width:210px;height:150px;margin:-75px 0 0 -105px;z-index:5;pointer-events:none;border-radius:50%;background:radial-gradient(ellipse,rgba(245,255,255,.95),rgba(85,214,245,.35) 32%,transparent 70%);animation:nxFlashBurst .68s ease-out both}
-.nxGateShard{position:absolute;left:50%;top:76px;width:5px;height:12px;border-radius:2px;background:linear-gradient(#fff,#55d6f5);box-shadow:0 0 8px rgba(85,214,245,.85);z-index:6;pointer-events:none;animation:nxShardFly .78s cubic-bezier(.12,.72,.22,1) forwards}
-.nxGateParticle{position:absolute;top:36px;left:50%;width:4px;height:4px;border-radius:50%;background:#d5fbff;box-shadow:0 0 10px #55d6f5;pointer-events:none;z-index:7;animation:nxParticleFly 1.15s ease-out forwards}
-@keyframes nxGateEnter{from{opacity:0;transform:translateY(12px) scale(.88);filter:blur(4px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
-@keyframes nxCoreFloat{0%,100%{transform:perspective(300px) translateY(0) rotateY(-16deg) rotateX(7deg)}50%{transform:perspective(300px) translateY(-7px) rotateY(16deg) rotateX(-5deg)}}
-@keyframes nxCorePulse{from{filter:brightness(.9)}to{filter:brightness(1.35)}}
-@keyframes nxRingSpin{to{transform:rotate(360deg)}}
-@keyframes nxOrbit{to{transform:rotate(336deg)}}
-@keyframes nxSweep{to{transform:rotate(360deg)}}
-@keyframes nxGateGlitch{0%{transform:translateX(-3px);filter:hue-rotate(90deg)}50%{transform:translateX(3px);filter:invert(.2)}100%{transform:translateX(0);filter:none}}
-@keyframes nxRingExpand{0%{opacity:1;transform:scale(.75)}100%{opacity:0;transform:scale(1.65)}}
-@keyframes nxCoreRise{0%{transform:perspective(300px) translateY(0) scale(1)}45%{transform:perspective(300px) translateY(-18px) scale(1.18)}100%{transform:perspective(300px) translateY(-7px) scale(1.05);filter:brightness(1.45)}}
-@keyframes nxOrbitBurst{to{opacity:0;transform:rotate(30deg) scale(1.5)}}
-@keyframes nxFlashBurst{0%{opacity:0;transform:scale(.25)}30%{opacity:1}100%{opacity:0;transform:scale(1.5)}}
-@keyframes nxShardFly{to{transform:translate(var(--nx-dx),var(--nx-dy)) rotate(var(--nx-rot)) scale(.2);opacity:0}}
-@keyframes nxParticleFly{to{transform:translate(var(--nx-dx),var(--nx-dy)) scale(.1);opacity:0}}
 .gxFrame{display:inline-flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:min(230px,90vw);padding:17px 24px!important;border-radius:18px!important;border:1px solid rgba(135,228,242,.55)!important;background:linear-gradient(145deg,rgba(13,55,64,.96),rgba(5,25,34,.98))!important;box-shadow:0 0 22px rgba(85,214,245,.2),inset 0 1px rgba(255,255,255,.1)!important;animation:nxRewardReveal .55s cubic-bezier(.16,.9,.2,1.2) both}
 .gxFrame.frame-R{border-color:rgba(85,214,245,.78)!important;box-shadow:0 0 28px rgba(85,214,245,.27),inset 0 0 20px rgba(85,214,245,.08)!important}
 .gxFrame.frame-SR{border-color:rgba(142,167,255,.85)!important;box-shadow:0 0 32px rgba(117,149,255,.32),inset 0 0 24px rgba(117,149,255,.1)!important;background:linear-gradient(145deg,rgba(30,47,91,.96),rgba(7,24,42,.98))!important}
@@ -1601,6 +1547,7 @@ body.noanim .gxStage.nxGate,body.noanim .gxFrame,body.noanim .gxTile{animation:n
           <div class="gxIntro">
             <div class="gxBrand"><span class="gxBrandIcon">N</span><span><b>NEXUS CAPSULE</b><small>WIN EFFECT COLLECTION</small></span></div>
             <div class="gxTicketPanel"><span>ガチャ券</span><strong><b id="gachaTickets">0</b><small>枚</small></strong></div>
+            <button type="button" class="gxMotionToggle" id="gachaMotionToggle" aria-pressed="false" title="ガチャ演出を控えめにします"><span>演出設定</span><b id="gachaMotionLabel">通常</b></button>
           </div>
           <div class="gxLayout">
             <div class="gxTabs" id="gachaMachineTabs" data-active="ron" role="tablist" aria-label="ガチャの種類">
@@ -1616,11 +1563,11 @@ body.noanim .gxStage.nxGate,body.noanim .gxFrame,body.noanim .gxTile{animation:n
             <div class="gxMain" id="gachaMain">
               <div class="gxHero" id="gachaHero" data-machine="ron">
                 <div class="gxHeroBody">
-                  <span class="gxHeroLabel" id="gachaHeroLabel">PICK UP — SSR</span>
+                  <span class="gxHeroLabel" id="gachaHeroLabel">RON COLLECTION</span>
                   <b class="gxHeroName" id="gachaHeroName">一閃 ／ エクリプス</b>
                   <span class="gxHeroSub" id="gachaHeroSub">ロンの瞬間を彩る6種の演出</span>
                   <div class="gxHeroMeta">
-                    <span class="gxHeroChip">天井まで <b id="gachaHeroPity">あと24回</b></span>
+                    <span class="gxHeroChip">天井まで <b id="gachaHeroPity">確認中</b></span>
                     <span class="gxHeroChip" id="gachaHeroPeriod" style="display:none"></span>
                     <button class="gxRatesBtn" id="gachaRatesBtn" type="button">提供割合</button>
                     <button class="gxRatesBtn" id="gachaListBtn" type="button">演出一覧</button>
@@ -1628,18 +1575,18 @@ body.noanim .gxStage.nxGate,body.noanim .gxFrame,body.noanim .gxTile{animation:n
                 </div>
               </div>
               <div class="gxChancePanel">
-                <div class="gxChanceHead"><span>現在の当選率</span><strong id="gachaChanceValue">8%</strong></div>
+                <div class="gxChanceHead"><span>現在の当選率</span><strong id="gachaChanceValue">—</strong></div>
                 <div class="gxChanceTrack"><span id="gachaChanceFill"></span></div>
                 <p class="muted gachaOddsPanel" id="gachaOdds"></p>
               </div>
               <div class="gxRatesPanel" id="gachaRatesPanel" style="display:none">
                 <p class="muted gachaRarityNote">当選した場合のレアリティ配分（このガチャの全演出が対象）</p>
                 <div class="gachaRarityGuide" aria-label="当選時のレアリティ確率">
-                  <span class="gachaRarityItem"><i class="rarityChip" data-r="N">N</i><b id="grN">70%</b></span>
-                  <span class="gachaRarityItem"><i class="rarityChip" data-r="R">R</i><b id="grR">20%</b></span>
-                  <span class="gachaRarityItem"><i class="rarityChip" data-r="SR">SR</i><b id="grSR">8%</b></span>
-                  <span class="gachaRarityItem" id="grSSRItem"><i class="rarityChip" data-r="SSR">SSR</i><b id="grSSR">2%</b></span>
-                  <span class="gachaRarityItem" id="grLRItem" style="display:none"><i class="rarityChip" data-r="LR">LR</i><b id="grLR">1%</b></span>
+                  <span class="gachaRarityItem"><i class="rarityChip" data-r="N">N</i><b id="grN">—</b></span>
+                  <span class="gachaRarityItem"><i class="rarityChip" data-r="R">R</i><b id="grR">—</b></span>
+                  <span class="gachaRarityItem"><i class="rarityChip" data-r="SR">SR</i><b id="grSR">—</b></span>
+                  <span class="gachaRarityItem" id="grSSRItem"><i class="rarityChip" data-r="SSR">SSR</i><b id="grSSR">—</b></span>
+                  <span class="gachaRarityItem" id="grLRItem" style="display:none"><i class="rarityChip" data-r="LR">LR</i><b id="grLR">—</b></span>
                 </div>
                 <p class="muted gachaRarityFoot">抽選はこのガチャの全演出が対象で、所持済みが当たると「被り」になります（天井の回だけ未所持から選ばれます）。このガチャに無いランクの確率は、残りのランクへ再配分されます。</p>
                 <p class="muted gachaRarityFoot">外れ・被りのたびに当選率が+4%上がります。最大24回目までに必ず新しい演出が当たります。当たった演出はロッカーで装備できます。</p>
@@ -3012,8 +2959,8 @@ try { if (localStorage.getItem('mj_gacha_machine') === 'tsumo') gachaMachine = '
 function gachaMachineState() {
   if (!acctGacha) return null;
   if (acctGacha.byType && acctGacha.byType[gachaMachine]) return acctGacha.byType[gachaMachine];
-  if (Array.isArray(acctGacha.machines)) { const m = acctGacha.machines.find(x => x.id === gachaMachine); if (m) return m; }
-  return { pity: acctGacha.pity || 0, rate: acctGacha.rate != null ? acctGacha.rate : 8, unowned: acctGacha.unowned || 0, total: acctGacha.total || 14 };
+  if (Array.isArray(acctGacha.machines)) return acctGacha.machines.find(x => x.id === gachaMachine) || null;
+  return null;
 }
 function currentMachineDef() {
   if (!acctGacha || !Array.isArray(acctGacha.machines)) return null;
@@ -3061,12 +3008,12 @@ function renderGacha(){
   const t = $('gachaTickets'); if (t) t.textContent = tickets;
   const ms = gachaMachineState();
   const odds = $('gachaOdds');
-  const chance = ms ? Math.max(0, Math.min(100, Number(ms.rate) || 0)) : 8;
+  const chance = ms && Number.isFinite(Number(ms.rate)) ? Math.max(0, Math.min(100, Number(ms.rate))) : null;
   const chanceValue = $('gachaChanceValue');
   const chanceFill = $('gachaChanceFill');
-  if (chanceValue) chanceValue.textContent = chance + '%';
-  if (chanceFill) chanceFill.style.width = chance + '%';
-  if (odds) odds.textContent = ms ? (ms.unowned > 0 ? `次の新規まで最大 ${Math.max(1, 24 - (ms.pity || 0))} 回 ／ このガチャの未所持 ${ms.unowned} 種` : 'このガチャの演出は全部集めました！') : '';
+  if (chanceValue) chanceValue.textContent = chance == null ? '—' : chance + '%';
+  if (chanceFill) chanceFill.style.width = (chance == null ? 0 : chance) + '%';
+  if (odds) odds.textContent = ms ? (ms.unowned > 0 ? `次の新規まで最大 ${Math.max(1, Number(ms.guaranteedIn) || 1)} 回 ／ このガチャの未所持 ${ms.unowned} 種` : 'このガチャの演出は全部集めました！') : 'ガチャ情報を取得中です';
   const btn = $('gachaPullBtn');
   if (btn && !gachaSpinning) btn.disabled = !(acctGacha && acctGacha.tickets > 0 && ms && ms.unowned > 0);
   const btn10 = $('gachaPull10Btn');
@@ -3078,9 +3025,9 @@ function renderGacha(){
       hero.dataset.machine = mdef ? 'limited' : gachaMachine;
       if (mdef) hero.dataset.theme = mdef.theme || 'violet'; else delete hero.dataset.theme;
       const hn = $('gachaHeroName'); if (hn) hn.textContent = mdef ? mdef.name : (gachaMachine === 'ron' ? '一閃 ／ エクリプス' : 'ネクサス ／ レインボー');
-      const hl = $('gachaHeroLabel'); if (hl) hl.textContent = mdef ? 'LIMITED PICK UP' : (gachaMachine === 'ron' ? 'PICK UP — SSR' : 'PICK UP — SR');
+      const hl = $('gachaHeroLabel'); if (hl) hl.textContent = mdef ? (mdef.pickupName ? 'LIMITED PICK UP' : '期間限定') : (gachaMachine === 'ron' ? 'RON COLLECTION' : 'TSUMO COLLECTION');
       const hs = $('gachaHeroSub'); if (hs) hs.textContent = mdef ? (mdef.pickupName ? `ピックアップ：${mdef.pickupName}` : `期間限定の${mdef.total}種の演出`) : (gachaMachine === 'ron' ? 'ロンの瞬間を彩る6種の演出' : 'ツモの瞬間を彩る8種の演出');
-      const hp = $('gachaHeroPity'); if (hp) hp.textContent = ms ? (ms.unowned > 0 ? `あと ${Math.max(1, 24 - (ms.pity || 0))} 回` : 'コンプリート！') : '';
+      const hp = $('gachaHeroPity'); if (hp) hp.textContent = ms ? (ms.unowned > 0 ? `あと ${Math.max(1, Number(ms.guaranteedIn) || 1)} 回` : 'コンプリート！') : '—';
       const hper = $('gachaHeroPeriod');
       if (hper) { if (mdef && mdef.endsAt) { const left = Math.max(0, mdef.endsAt - Date.now()); const days = Math.floor(left / 86400000); const hrs = Math.floor((left % 86400000) / 3600000); hper.style.display = ''; hper.textContent = days > 0 ? `終了まで あと${days}日` : `終了まで あと${hrs}時間`; } else hper.style.display = 'none'; }
     } }
@@ -3091,142 +3038,45 @@ function renderGacha(){
     const st = acctGacha && acctGacha.byType ? acctGacha.byType[m] : null;
     if (info) info.textContent = st ? `所持 ${st.total - st.unowned}/${st.total}` : '';
   }
-  // Rarity guide for the selected machine (tiers missing from the pool
-  // have their weight redistributed, e.g. the tsumo machine has no SSR).
-  const catalog = (acctPerks && acctPerks.catalog) || [];
+  // Rarity weights are supplied by the server so display and draw rules
+  // cannot drift apart when the pool or weights change.
+  const weights = acctGacha && acctGacha.rarityWeights && typeof acctGacha.rarityWeights === 'object' ? acctGacha.rarityWeights : null;
   const mdefG = currentMachineDef();
   const poolCats = mdefG ? catalog.filter(c => (mdefG.pool || []).includes(c.id)) : catalog.filter(c => c.type === gachaMachine);
   const poolTiers = new Set(poolCats.map(c => c.rarity || 'N'));
-  if (poolTiers.size) {
-    const W = { N: 70, R: 20, SR: 8, SSR: 2, LR: 1 };
-    const totalW = Object.keys(W).filter(k => poolTiers.has(k)).reduce((a, k) => a + W[k], 0) || 100;
-    for (const k of Object.keys(W)) {
-      const el = $('gr' + k);
-      if (el) el.textContent = poolTiers.has(k) ? (totalW === 100 ? W[k] + '%' : '約' + Math.round(W[k] / totalW * 100) + '%') : '—';
-    }
-    const ssrItem = $('grSSRItem');
-    if (ssrItem) ssrItem.style.display = poolTiers.has('SSR') ? '' : 'none';
-    const lrItem = $('grLRItem');
-    if (lrItem) lrItem.style.display = poolTiers.has('LR') ? '' : 'none';
+  const tiers = ['N', 'R', 'SR', 'SSR', 'LR'];
+  const totalW = weights ? tiers.filter(k => poolTiers.has(k)).reduce((sum, k) => sum + (Number(weights[k]) || 0), 0) : 0;
+  for (const k of tiers) {
+    const el = $('gr' + k);
+    if (el) el.textContent = weights && poolTiers.has(k) && totalW > 0
+      ? (totalW === 100 ? (Number(weights[k]) || 0) + '%' : '約' + Math.round((Number(weights[k]) || 0) / totalW * 100) + '%')
+      : '—';
   }
+  const ssrItem = $('grSSRItem'); if (ssrItem) ssrItem.style.display = poolTiers.has('SSR') ? '' : 'none';
+  const lrItem = $('grLRItem'); if (lrItem) lrItem.style.display = poolTiers.has('LR') ? '' : 'none';
 }
-/* ==== Gacha rarity FX: charge -> rank-up -> (fakeout) -> reveal ====
-   Timings / chances live in GACHA_FX_CFG. Sound & vibration hooks:
-   onChargeStart / onRankUp(rarity) / onFakeoutGlitch / onSsrBreak. */
-const GACHA_FX_CFG = { chargeMs: 1500, rankupStepMs: 500, fakeoutChance: 0.30, upgradeChance: 0.30, blackoutMs: 550 };
+/* ==== Gacha shared helpers; SUPERNOVA is the single reveal engine. ==== */
+const GACHA_FX_CFG = { fakeoutChance: 0.30, upgradeChance: 0.30 };
 const RARITY_ORDER = ['N', 'R', 'SR', 'SSR', 'LR'];
 function perkRarity(id) { const c = ((acctPerks && acctPerks.catalog) || []).find(x => x.id === id); return (c && c.rarity) || 'N'; }
 function onChargeStart() { playSfx('whoosh'); }
 function onRankUp(rarity) { playSfx((rarity === 'SSR' || rarity === 'LR') ? 'ron' : rarity === 'SR' ? 'thump' : 'ui'); }
-function onFakeoutGlitch() { /* hook: glitch noise / BGM mute goes here */ }
-function onSsrBreak() { playSfx('thump'); playSfx('ron'); if (navigator.vibrate) navigator.vibrate(60); }
+function onFakeoutGlitch() { /* intentional silent signal-loss cue */ }
+function onSsrBreak(options) {
+  const calm = !!(options && options.calm);
+  playSfx('thump'); playSfx('ron');
+  if (!calm && navigator.vibrate) { try { navigator.vibrate(60); } catch (_) {} }
+}
 let gxSeq = null;
 function gxWait(ms) {
-  return new Promise(res => {
-    const t0 = performance.now();
-    const iv = setInterval(() => {
-      if (!gxSeq || gxSeq.skip || performance.now() - t0 >= ms) { clearInterval(iv); res(); }
+  return new Promise(resolve => {
+    const started = performance.now();
+    const timer = setInterval(() => {
+      if (!gxSeq || gxSeq.skip || performance.now() - started >= ms) {
+        clearInterval(timer); resolve();
+      }
     }, 40);
   });
-}
-function gxStageHtml() {
-  return '<span class="gxStage" data-grade="N" aria-label="ノーマル演出"><span class="gxStageTag">NORMAL</span><span class="gxAura" data-grade="N"></span><span class="gxStreaks"></span><span class="gxCapsule"><span class="gxTop"></span><span class="gxBottom"></span><span class="gxBand"></span></span><span class="gxStageFloor"></span></span>';
-}
-function gxSetGrade(stage, grade) {
-  stage.dataset.grade = grade;
-  const aura = stage.querySelector('.gxAura');
-  if (aura) aura.dataset.grade = grade;
-  const tag = stage.querySelector('.gxStageTag');
-  const labels = { N: 'NORMAL', R: 'RARE', SR: 'SUPER RARE', SSR: 'ULTRA RARE', LR: 'LEGEND RARE' };
-  if (tag) tag.textContent = labels[grade] || grade;
-  stage.setAttribute('aria-label', labels[grade] || grade);
-}
-function gxFlash(stage, grade) {
-  const fl = document.createElement('span'); fl.className = 'gxFlash';
-  fl.style.filter = grade === 'R' ? 'hue-rotate(180deg)' : grade === 'SSR' ? 'hue-rotate(280deg) saturate(1.6)' : '';
-  stage.appendChild(fl);
-  setTimeout(() => fl.remove(), 600);
-}
-function gxBurstCapsule(stage, capsule, grade) {
-  if (!capsule) return;
-  if (grade === 'N') {
-    capsule.classList.add('crack');
-    const puff = document.createElement('span'); puff.className = 'gxPuff'; stage.appendChild(puff);
-    return;
-  }
-  capsule.classList.add('burst');
-  const rays = document.createElement('span'); rays.className = 'gxRays';
-  if (grade === 'R') rays.style.filter = 'hue-rotate(180deg)';
-  if (grade === 'SSR') rays.style.filter = 'saturate(1.8)';
-  stage.appendChild(rays);
-  gxFlash(stage, grade);
-  const colors = ['#ffd94d', '#fff3b0', '#ffb84d', '#ffffff'];
-  for (let i = 0; i < (grade === 'SSR' ? 18 : 10); i++) {
-    const pt = document.createElement('span'); pt.className = 'gxP';
-    const ang = (i / (grade === 'SSR' ? 18 : 10)) * Math.PI * 2 + Math.random() * 0.5, dist = 52 + Math.random() * 34;
-    pt.style.setProperty('--dx', Math.round(Math.cos(ang) * dist) + 'px');
-    pt.style.setProperty('--dy', Math.round(Math.sin(ang) * dist) + 'px');
-    if (grade === 'SSR') pt.style.background = colors[i % colors.length];
-    stage.appendChild(pt);
-  }
-  if (grade === 'SSR') gxConfetti(stage, 20);
-  else if (grade === 'SR') gxConfetti(stage, 8);
-  playSfx('thump');
-}
-function gxConfetti(stage, n) {
-  const colors = ['#ff5d5d', '#ffb84d', '#fff95d', '#6dff8a', '#5dc8ff', '#b45dff'];
-  for (let i = 0; i < (n || 14); i++) {
-    const c = document.createElement('span'); c.className = 'gxConfetti';
-    c.style.background = colors[i % colors.length];
-    c.style.left = (18 + Math.random() * 64) + '%';
-    c.style.setProperty('--dx', Math.round((Math.random() - 0.5) * 90) + 'px');
-    c.style.animationDelay = (Math.random() * 0.35) + 's';
-    stage.appendChild(c);
-    setTimeout(() => c.remove(), 2400);
-  }
-}
-async function runGachaFx(stage, capsule, grade, fakeout) {
-  const gi = RARITY_ORDER.indexOf(grade);
-  onChargeStart();
-  if (capsule) capsule.classList.add('charging');
-  await gxWait(GACHA_FX_CFG.chargeMs);
-  const stopAt = fakeout ? Math.max(1, gi - 1) : gi;
-  for (let s = 1; s <= stopAt; s++) {
-    if (gxSeq && gxSeq.skip) break;
-    gxSetGrade(stage, RARITY_ORDER[s]);
-    onRankUp(RARITY_ORDER[s]);
-    gxFlash(stage, RARITY_ORDER[s]);
-    await gxWait(GACHA_FX_CFG.rankupStepMs);
-  }
-  if (grade === 'SSR') {
-    if (fakeout) {
-      if (!(gxSeq && gxSeq.skip)) await gxWait(250);
-      const bo = document.createElement('span'); bo.className = 'gxBlackout'; stage.appendChild(bo);
-      if (capsule) capsule.classList.add('glitching');
-      onFakeoutGlitch();
-      await new Promise(r => setTimeout(r, GACHA_FX_CFG.blackoutMs));
-      bo.remove();
-      const crack = document.createElement('span'); crack.className = 'gxCrackFx'; stage.appendChild(crack);
-      gxSetGrade(stage, 'SSR');
-      onSsrBreak();
-      gxConfetti(stage, 10);
-      await gxWait(500);
-      crack.remove();
-    } else if (gxSeq && gxSeq.skip) {
-      // Skip-piercing: SSR always gets its cut-in moment.
-      gxSetGrade(stage, 'SSR');
-      onSsrBreak();
-      gxFlash(stage, 'SSR');
-      await new Promise(r => setTimeout(r, 420));
-    } else {
-      gxSetGrade(stage, 'SSR');
-    }
-  }
-  gxBurstCapsule(stage, capsule, grade);
-  await gxWait(480);
-}
-function gxFrameHtml(grade, inner) {
-  return `<span class="gxFrame frame-${grade}">${(grade === 'SSR' || grade === 'LR') ? '<span class="gxHalo"></span>' : ''}${inner}</span>`;
 }
 async function pullGacha(){
   if (gachaSpinning || !acctGacha || acctGacha.tickets < 1) return;
@@ -3241,7 +3091,8 @@ async function pullGacha(){
   try {
     const d = await friendPost('/api/gacha/pull', { type: gachaMachine });
     const grade = d.drop ? (d.rarity || perkRarity(d.drop)) : 'N';
-    if (!noanim) {
+    const outcome = d.allOwned ? 'complete' : !d.drop ? 'miss' : d.duplicate ? 'duplicate' : 'new';
+    if (!noanim && outcome !== 'complete') {
       nameEl.innerHTML = gxStageHtml();
       const stage = nameEl.querySelector('.gxStage');
       gxSeq = { skip: false };
@@ -3249,16 +3100,16 @@ async function pullGacha(){
       if (gachaNameSpinTimer) clearInterval(gachaNameSpinTimer);
       gachaNameSpinTimer = setInterval(() => { subEl.textContent = names_shuffle(); }, 70);
       function names_shuffle() { const ns = Object.values(PERK_NAMES); return ns[Math.floor(Math.random() * ns.length)]; }
-      await runGachaFx(stage, grade, grade === 'SSR' && Math.random() < GACHA_FX_CFG.fakeoutChance);
+      await runGachaFx(stage, grade, outcome === 'new' && (grade === 'SSR' || grade === 'LR') && Math.random() < GACHA_FX_CFG.fakeoutChance, outcome, gachaMachine);
       if (gachaNameSpinTimer) clearInterval(gachaNameSpinTimer);
       gachaNameSpinTimer = null;
       gxSeq = null;
       if (skipBtn) skipBtn.style.display = 'none';
       nameEl.innerHTML = '';
-    } else {
+    } else if (outcome !== 'complete') {
       await new Promise(r => setTimeout(r, 60));
     }
-    acctGacha = { tickets: d.tickets, pity: d.pity, rate: Math.min(100, 8 + d.pity * 4), unowned: d.unowned != null ? d.unowned : acctGacha.unowned - (d.drop && !d.duplicate ? 1 : 0), total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
+    acctGacha = { ...acctGacha, tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, guaranteeIn: d.guaranteeIn != null ? d.guaranteeIn : acctGacha.guaranteeIn, rarityWeights: d.rarityWeights || acctGacha.rarityWeights || null, unowned: d.unowned != null ? d.unowned : acctGacha.unowned - (d.drop && !d.duplicate ? 1 : 0), total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
     if (d.allOwned) {
       nameEl.textContent = 'コンプリート！';
       subEl.textContent = '演出を全部集めました';
@@ -3272,8 +3123,12 @@ async function pullGacha(){
         nameEl.innerHTML = gxFrameHtml(grade, `<span class="gxResultEyebrow">NEW EFFECT UNLOCKED</span><b class="gxResultName">${escapeHtml(nm)}</b><span class="gxResultType">${slotLabel}</span><span class="rarityChip" data-r="${grade}">${grade}</span>`);
         subEl.innerHTML = `演出「${escapeHtml(nm)}」をゲット！ <button class="pstate" id="gachaPreviewBtn">演出を見る</button>`;
       }
-      playSfx('ron');
-      if (grade === 'SSR') { const fr = nameEl.querySelector('.gxFrame'); if (fr) gxConfetti(fr, 12); }
+      if (!d.duplicate) {
+        playSfx('ron');
+        if (grade === 'SSR' || grade === 'LR') { const fr = nameEl.querySelector('.gxFrame'); if (fr) gxConfetti(fr, 12); }
+      } else {
+        playSfx('ui');
+      }
       const pv = $('gachaPreviewBtn');
       if (pv) pv.onclick = () => { closeGacha(); previewPerk(d.drop.startsWith('ron_') ? 'ron' : 'tsumo', d.drop); };
     } else {
@@ -3305,23 +3160,27 @@ async function pullGacha10(){
   try {
     const d = await friendPost('/api/gacha/pull10', { type: gachaMachine });
     const results = d.results || [];
-    const grades = results.filter(r => r.drop).map(r => r.rarity || perkRarity(r.drop));
+    const newCount = results.filter(r => r.drop && !r.duplicate).length;
+    const dupCount = results.filter(r => r.drop && r.duplicate).length;
+    const outcome = newCount > 0 ? 'new' : dupCount > 0 ? 'duplicate' : 'miss';
+    const visualResults = newCount > 0 ? results.filter(r => r.drop && !r.duplicate) : results.filter(r => r.drop && r.duplicate);
+    const grades = visualResults.map(r => r.rarity || perkRarity(r.drop));
     const grade = grades.length ? grades.reduce((a, b) => RARITY_ORDER.indexOf(b) > RARITY_ORDER.indexOf(a) ? b : a) : 'N';
     if (!noanim) {
       nameEl.innerHTML = gxStageHtml();
       const stage = nameEl.querySelector('.gxStage');
       gxSeq = { skip: false };
       const skipBtn = $('gachaSkipBtn'); if (skipBtn) skipBtn.style.display = '';
-      await runGachaFx(stage, grade, grade === 'SSR' && Math.random() < GACHA_FX_CFG.fakeoutChance);
+      await runGachaFx(stage, grade, outcome === 'new' && (grade === 'SSR' || grade === 'LR') && Math.random() < GACHA_FX_CFG.fakeoutChance, outcome, gachaMachine);
       gxSeq = null;
       if (skipBtn) skipBtn.style.display = 'none';
     } else {
       await new Promise(r => setTimeout(r, 60));
     }
-    acctGacha = { tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, unowned: d.unowned != null ? d.unowned : acctGacha.unowned, total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
+    acctGacha = { ...acctGacha, tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, guaranteeIn: d.guaranteeIn != null ? d.guaranteeIn : acctGacha.guaranteeIn, rarityWeights: d.rarityWeights || acctGacha.rarityWeights || null, unowned: d.unowned != null ? d.unowned : acctGacha.unowned, total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
     // Result grid; an SSR may hide behind a fake R tile and upgrade.
-    const ssrIdx = results.findIndex(r => r.drop && (r.rarity || perkRarity(r.drop)) === 'SSR');
-    const upgrade = ssrIdx >= 0 && !noanim && Math.random() < GACHA_FX_CFG.upgradeChance;
+    const ssrIdx = results.findIndex(r => r.drop && !r.duplicate && ((r.rarity || perkRarity(r.drop)) === 'SSR' || (r.rarity || perkRarity(r.drop)) === 'LR'));
+    const upgrade = ssrIdx >= 0 && !noanim && outcome === 'new' && Math.random() < GACHA_FX_CFG.upgradeChance;
     nameEl.innerHTML = '<div class="gxGrid">' + results.map((r, i) => {
       const delay = `style="--gx-delay:${Math.min(i * 55, 495)}ms"`;
       if (!r.drop) return `<div class="gxTile miss" ${delay}><small class="gxTileType">NO DROP</small><b>はずれ</b></div>`;
@@ -3330,8 +3189,6 @@ async function pullGacha10(){
       const slotLabel = r.drop.startsWith('ron_') ? 'RON' : 'TSUMO';
       return `<div class="gxTile frame-${g}${r.duplicate ? ' dup' : ''}" ${delay}><small class="gxTileType">${slotLabel}</small><b>${escapeHtml(PERK_NAMES[r.drop] || r.drop)}</b><span class="rarityChip" data-r="${g}">${g}</span>${r.duplicate ? '<small class="gxDupTag">所持済み</small>' : ''}</div>`;
     }).join('') + '</div>';
-    const newCount = results.filter(r => r.drop && !r.duplicate).length;
-    const dupCount = results.filter(r => r.drop && r.duplicate).length;
     subEl.textContent = newCount ? `演出を ${newCount} 種ゲット！${dupCount ? `（被り ${dupCount}）` : ''}` : dupCount ? `全部被りでした…（所持済み ${dupCount}）` : '全部はずれ…でも確率が上がりました';
     if (newCount) playSfx('ron');
     if (upgrade) {
@@ -3341,11 +3198,10 @@ async function pullGacha10(){
         tile.classList.add('gxUpgradeShake');
         await new Promise(r => setTimeout(r, 580));
         const r0 = results[ssrIdx];
-        tile.className = 'gxTile frame-SSR';
+        const revealGrade = r0.rarity || perkRarity(r0.drop);
+        tile.className = 'gxTile frame-' + revealGrade;
         const slotLabel = r0.drop.startsWith('ron_') ? 'RON' : 'TSUMO';
-        tile.innerHTML = `<small class="gxTileType">${slotLabel}</small><b>${escapeHtml(PERK_NAMES[r0.drop] || r0.drop)}</b><span class="rarityChip" data-r="SSR">SSR</span>${r0.duplicate ? '<small class="gxDupTag">所持済み</small>' : ''}`;
-        if (r0.duplicate) tile.classList.add('dup');
-        onSsrBreak();
+        tile.innerHTML = `<small class="gxTileType">${slotLabel}</small><b>${escapeHtml(PERK_NAMES[r0.drop] || r0.drop)}</b><span class="rarityChip" data-r="${revealGrade}">${revealGrade}</span>`;
         gxConfetti(tile, 8);
       }
     }
@@ -4586,73 +4442,6 @@ async function nextHand(){
 <script>
 
 
-/* ===== NEXUS GACHA REBUILD: RELIC GATE MOTION ===== */
-function gxStageHtml() {
-  return '<span class="gxStage nxGate" data-grade="N" aria-label="NEXUSゲート演出">' +
-    '<span class="nxGateBackdrop"></span><span class="nxGateRays"></span>' +
-    '<span class="nxGateRing ring4"></span><span class="nxGateRing ring2"></span><span class="nxGateRing"></span><span class="nxGateRing ring3"></span>' +
-    '<span class="nxGateOrbit"></span><span class="nxGateArc"></span><span class="nxGateArc arc2"></span>' +
-    '<span class="nxGateTunnel"></span>' +
-    '<span class="nxGateCore"><i class="nxGateGlyph">N</i></span>' +
-    '<span class="nxGateSweep"></span><span class="nxGateShockwave"></span><span class="nxGateBeam"></span>' +
-    '<span class="nxGateFloor"></span><span class="nxGateLabel">NEXUS GATE // STANDBY</span></span>';
-}
-function gxSetGrade(stage, grade) {
-  if (!stage) return;
-  stage.dataset.grade = RARITY_ORDER.includes(grade) ? grade : 'N';
-  const labels = { N:'SIGNAL STABLE', R:'ENERGY DETECTED', SR:'CORE OVERLOAD', SSR:'LIMIT BREAK', LR:'LEGEND BREAK' };
-  const label = stage.querySelector('.nxGateLabel');
-  if (label) label.textContent = 'NEXUS GATE // ' + (labels[stage.dataset.grade] || 'SYNC');
-  stage.classList.remove('nxGateSurge','nxGateOverload');
-  if (stage.dataset.grade === 'SR') stage.classList.add('nxGateSurge');
-  if (stage.dataset.grade === 'SSR' || stage.dataset.grade === 'LR') stage.classList.add('nxGateOverload');
-  stage.setAttribute('aria-label', (labels[stage.dataset.grade] || 'N') + ' rarity reveal');
-}
-function gxFlash(stage, grade) {
-  if (!stage) return;
-  const flash = document.createElement('span');
-  flash.className = 'nxGateFlash';
-  flash.style.opacity = grade === 'N' ? '.55' : (grade === 'SSR' || grade === 'LR') ? '1' : '.8';
-  stage.appendChild(flash);
-  setTimeout(() => flash.remove(), 720);
-}
-function gxBurstCapsule(stage, capsule, grade) {
-  if (!stage) return;
-  stage.classList.add('nxGateOpen');
-  const count = grade === 'LR' ? 76 : grade === 'SSR' ? 52 : grade === 'SR' ? 34 : grade === 'R' ? 22 : 12;
-  const spread = grade === 'LR' ? 232 : grade === 'SSR' ? 188 : grade === 'SR' ? 156 : 126;
-  for (let i = 0; i < count; i++) {
-    const shard = document.createElement('span');
-    shard.className = 'nxGateShard';
-    const angle = Math.PI * 2 * i / count + (Math.random() - .5) * .2;
-    const dist = spread * (.65 + Math.random() * .55);
-    shard.style.setProperty('--nx-dx', Math.round(Math.cos(angle) * dist) + 'px');
-    shard.style.setProperty('--nx-dy', Math.round(Math.sin(angle) * dist) + 'px');
-    shard.style.setProperty('--nx-rot', Math.round(Math.random() * 900 - 450) + 'deg');
-    if (grade === 'N') shard.style.opacity = '.45';
-    stage.appendChild(shard);
-    setTimeout(() => shard.remove(), 1250);
-  }
-  gxFlash(stage, grade);
-  gxConfetti(stage, grade === 'LR' ? 46 : grade === 'SSR' ? 34 : grade === 'SR' ? 20 : grade === 'R' ? 10 : 4);
-  if (grade !== 'N') playSfx('thump');
-}
-function gxConfetti(stage, n) {
-  if (!stage) return;
-  const total = Math.min(30, Math.max(1, Number(n) || 12));
-  for (let i = 0; i < total; i++) {
-    const particle = document.createElement('span');
-    particle.className = 'nxGateParticle';
-    const angle = Math.PI * 2 * i / total + Math.random() * .35;
-    const dist = 48 + Math.random() * 92;
-    particle.style.setProperty('--nx-dx', Math.round(Math.cos(angle) * dist) + 'px');
-    particle.style.setProperty('--nx-dy', Math.round(Math.sin(angle) * dist - 22) + 'px');
-    particle.style.animationDelay = (Math.random() * .18) + 's';
-    if (i % 4 === 0) particle.style.background = '#ffffff';
-    stage.appendChild(particle);
-    setTimeout(() => particle.remove(), 1400);
-  }
-}
 /* ==== GACHA FX v3: SUPERNOVA — full-screen cinematic engine.
    Replaces the RELIC GATE sequence. Grade colors, hooks (onChargeStart /
    onRankUp / onFakeoutGlitch / onSsrBreak), the gxSeq skip flag and the
@@ -4665,14 +4454,22 @@ const SV_COLORS = {
   SSR: ['#ffffff', '#ffd94d', '#ff5da2', '#5dc8ff', '#6dff8a', '#b45dff'],
   LR:  ['#ffffff', '#ffe97a', '#ffb84d', '#ff5d5d', '#ff5da2', '#5dc8ff', '#6dff8a', '#b45dff']
 };
-function svRunFx(grade, fakeout) {
+function svRunFx(grade, fakeout, outcome, calm, machine, theme) {
+  const fxOutcome = outcome === 'miss' || outcome === 'duplicate' ? outcome : 'new';
+  const calmMode = !!calm;
+  const machineType = machine === 'ron' || machine === 'tsumo' ? machine : 'limited';
   const finalGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
   const gi = RARITY_ORDER.indexOf(finalGrade);
   return new Promise(resolve => {
     let done = false, raf = 0, parts = [], burstCount = 0;
     const ov = document.createElement('div');
     ov.className = 'svOverlay';
+    ov.dataset.outcome = fxOutcome;
+    ov.dataset.machine = machineType;
+    if (theme) ov.dataset.theme = theme;
+    if (calmMode) ov.classList.add('svCalm');
     ov.innerHTML = '<canvas class="svCanvas"></canvas><span class="svAurora"></span><span class="svRays"></span>' +
+      '<span class="svRonSlash"></span><span class="svTsumoBloom"></span><span class="svLimitedFlare"></span>' +
       '<span class="svRing r1"></span><span class="svRing r2"></span><span class="svCore" data-grade="N"></span>' +
       '<div class="svTier" data-grade="N"></div><span class="svBars"></span><span class="svBlack"></span>' +
       '<button class="svSkip" type="button">SKIP ▸</button>';
@@ -4700,21 +4497,33 @@ function svRunFx(grade, fakeout) {
         parts.push({ k: 'c', x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r, a, r, sp: 2.2 + Math.random() * 2.6, s: 1 + Math.random() * 2.2, hue: 190 + Math.random() * 40 });
       }
     }
-    function spawnBurst(g) {
+    function spawnBurst(g, scale) {
       const colors = SV_COLORS[g];
-      const n = g === 'LR' ? 400 : g === 'SSR' ? 300 : g === 'SR' ? 210 : g === 'R' ? 130 : 70;
+      const multiplier = Math.max(0.25, Math.min(1, Number(scale) || 1));
+      const base = g === 'LR' ? 400 : g === 'SSR' ? 300 : g === 'SR' ? 210 : g === 'R' ? 130 : 70;
+      const n = Math.max(12, Math.round(base * multiplier));
       burstCount = n;
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.pow(Math.random(), 1.6) * 11;
         parts.push({ k: 'b', x: CX, y: CY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.2, s: 1 + Math.random() * 3.4, life: 1, decay: 0.006 + Math.random() * 0.012, c: colors[i % colors.length] });
       }
       if (g === 'SR' || g === 'SSR' || g === 'LR') {
-        for (let side = 0; side < 2; side++) for (let i = 0; i < 45; i++) {
+        for (let side = 0; side < 2; side++) for (let i = 0; i < Math.round(45 * multiplier); i++) {
           parts.push({ k: 'f', x: side ? W - 8 : 8, y: H + 6, vx: (side ? -1 : 1) * (1 + Math.random() * 4.5), vy: -(9 + Math.random() * 6.5), s: 3 + Math.random() * 4, life: 1, decay: 0.004 + Math.random() * 0.006, rot: Math.random() * 6.3, vr: (Math.random() - .5) * .3, c: (SV_COLORS[g] || SV_COLORS.SSR)[i % (SV_COLORS[g] || SV_COLORS.SSR).length] });
         }
       }
-      if (g === 'SSR' || g === 'LR') for (let i = 0; i < (g === 'LR' ? 100 : 70); i++) parts.push({ k: 'r', x: Math.random() * W, y: -10 - Math.random() * H * 0.4, vx: (Math.random() - .5) * .6, vy: 1 + Math.random() * 2.2, s: 1 + Math.random() * 2.4, life: 1, decay: 0.002, c: (SV_COLORS[g] || SV_COLORS.SSR)[i % (SV_COLORS[g] || SV_COLORS.SSR).length] });
+      if (g === 'SSR' || g === 'LR') for (let i = 0; i < Math.round((g === 'LR' ? 100 : 70) * multiplier); i++) parts.push({ k: 'r', x: Math.random() * W, y: -10 - Math.random() * H * 0.4, vx: (Math.random() - .5) * .6, vy: 1 + Math.random() * 2.2, s: 1 + Math.random() * 2.4, life: 1, decay: 0.002, c: (SV_COLORS[g] || SV_COLORS.SSR)[i % (SV_COLORS[g] || SV_COLORS.SSR).length] });
     }
+    function spawnSoftParticles(n, g) {
+      const colors = SV_COLORS[g] || SV_COLORS.N;
+      burstCount = n;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 0.25 + Math.random() * 1.6;
+        parts.push({ k: 'b', x: CX, y: CY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.25, s: 0.7 + Math.random() * 1.1, life: 0.55, decay: 0.018, c: colors[i % colors.length] });
+      }
+    }
+
     function frame() {
       if (done) return;
       if (ctx) {
@@ -4754,8 +4563,8 @@ function svRunFx(grade, fakeout) {
       }
       raf = requestAnimationFrame(frame);
     }
-    function fxFlash(strong) {
-      const f = document.createElement('span'); f.className = 'svFlashFx';
+    function fxFlash(strong, soft) {
+      const f = document.createElement('span'); f.className = 'svFlashFx' + (soft ? ' svFlashSoft' : '');
       if (!strong) f.style.animationDuration = '.32s';
       ov.appendChild(f); setTimeout(() => f.remove(), 560);
     }
@@ -4780,69 +4589,133 @@ function svRunFx(grade, fakeout) {
     }
     (async () => {
       try {
-        onChargeStart();
-        spawnConverge(90);
-        frame();
-        core.style.transform = 'scale(1)';
-        await gxWait(SV_CFG.convergeMs);
-        mode = 'charge';
-        core.classList.add('svCharging');
-        const stopAt = fakeout ? Math.max(1, gi - 1) : gi;
-        for (let st = 1; st <= stopAt; st++) {
-          if (skipped()) break;
-          const g = RARITY_ORDER[st];
-          setTier(g, true);
-          onRankUp(g);
-          fxShock(SV_COLORS[g][1], 0);
-          await gxWait((g === 'SSR' || g === 'LR') ? SV_CFG.rankStepSsrMs : SV_CFG.rankStepMs);
-        }
-        if ((finalGrade === 'SSR' || finalGrade === 'LR') && fakeout && !skipped()) {
-          ov.classList.add('svGlitch');
-          tier.textContent = 'SIGNAL LOST';
-          onFakeoutGlitch();
-          await new Promise(r => setTimeout(r, 240));
-          black.classList.add('svOn');
-          await new Promise(r => setTimeout(r, SV_CFG.fakeoutBlackMs));
-          black.classList.remove('svOn');
-          ov.classList.remove('svGlitch');
-          setTier(finalGrade, true);
-          onSsrBreak();
+        if (fxOutcome === 'miss' || fxOutcome === 'duplicate') {
+          // Misses and duplicates use a quiet resonance cue, never the full burst.
+          spawnConverge(fxOutcome === 'duplicate' ? 34 : 16);
+          frame();
+          core.style.transform = 'scale(.82)';
+          await gxWait(fxOutcome === 'duplicate' ? 420 : 320);
+          setTier(finalGrade, false);
+          tier.textContent = fxOutcome === 'duplicate' ? 'DUPLICATE' : 'NO DROP';
+          ov.classList.add('svSoftReveal');
+          spawnSoftParticles(fxOutcome === 'duplicate' ? 28 : 10, finalGrade);
+          playSfx('ui');
+          await gxWait(skipped() ? 120 : 420);
         } else {
-          setTier(finalGrade, finalGrade === 'SSR' || finalGrade === 'LR');
-          if (finalGrade === 'SSR' || finalGrade === 'LR') onSsrBreak();
+          onChargeStart();
+          spawnConverge(calmMode ? 48 : 90);
+          frame();
+          core.style.transform = 'scale(1)';
+          await gxWait(SV_CFG.convergeMs);
+          mode = 'charge';
+          core.classList.add('svCharging');
+          const stopAt = fakeout ? Math.max(1, gi - 1) : gi;
+          for (let st = 1; st <= stopAt; st++) {
+            if (skipped()) break;
+            const g = RARITY_ORDER[st];
+            setTier(g, true);
+            onRankUp(g);
+            if (!calmMode) fxShock(SV_COLORS[g][1], 0);
+            await gxWait((g === 'SSR' || g === 'LR') ? SV_CFG.rankStepSsrMs : SV_CFG.rankStepMs);
+          }
+          if ((finalGrade === 'SSR' || finalGrade === 'LR') && fakeout && !skipped()) {
+            if (!calmMode) ov.classList.add('svGlitch');
+            tier.textContent = 'SIGNAL LOST';
+            onFakeoutGlitch();
+            await new Promise(r => setTimeout(r, calmMode ? 360 : 240));
+            black.classList.add('svOn');
+            await new Promise(r => setTimeout(r, SV_CFG.fakeoutBlackMs));
+            black.classList.remove('svOn');
+            ov.classList.remove('svGlitch');
+            setTier(finalGrade, true);
+            onSsrBreak({ calm: calmMode });
+          } else {
+            setTier(finalGrade, finalGrade === 'SSR' || finalGrade === 'LR');
+            if (finalGrade === 'SSR' || finalGrade === 'LR') onSsrBreak({ calm: calmMode });
+          }
+          mode = 'burst';
+          ov.classList.add('svBurst');
+          core.style.display = 'none';
+          spawnBurst(finalGrade, calmMode ? 0.5 : 1);
+          fxFlash(true, calmMode);
+          if (!calmMode) {
+            fxShock(SV_COLORS[finalGrade][1], 0);
+            fxShock('#ffffff', 110);
+            if (finalGrade === 'SR' || finalGrade === 'SSR' || finalGrade === 'LR') fxShock(SV_COLORS[finalGrade][2], 220);
+          }
+          if (finalGrade === 'SSR' || finalGrade === 'LR') { aurora.classList.add('svOn'); rays.classList.add('svOn'); }
+          if (!calmMode) ov.classList.add('svShake');
+          if (!calmMode && navigator.vibrate) {
+            try { navigator.vibrate(finalGrade === 'LR' ? [50, 30, 60, 30, 120] : finalGrade === 'SSR' ? [40, 30, 90] : finalGrade === 'SR' ? [30, 20, 60] : [20, 15, 35]); } catch (_) {}
+          }
+          playSfx('thump');
+          if (finalGrade === 'SR' || finalGrade === 'SSR' || finalGrade === 'LR') playSfx('ron');
+          await gxWait(skipped() ? 340 : ((finalGrade === 'SSR' || finalGrade === 'LR') ? SV_CFG.holdSsrMs : SV_CFG.holdMs));
         }
-        // SUPERNOVA burst.
-        mode = 'burst';
-        core.style.display = 'none';
-        spawnBurst(finalGrade);
-        fxFlash(true);
-        fxShock(SV_COLORS[finalGrade][1], 0);
-        fxShock('#ffffff', 110);
-        if (finalGrade === 'SR' || finalGrade === 'SSR' || finalGrade === 'LR') fxShock(SV_COLORS[finalGrade][2], 220);
-        if (finalGrade === 'SSR' || finalGrade === 'LR') { aurora.classList.add('svOn'); rays.classList.add('svOn'); }
-        ov.classList.add('svShake');
-        if (navigator.vibrate) { try { navigator.vibrate(finalGrade === 'LR' ? [50, 30, 60, 30, 120] : finalGrade === 'SSR' ? [40, 30, 90] : finalGrade === 'SR' ? [30, 20, 60] : [20, 15, 35]); } catch (_) {} }
-        playSfx('thump');
-        if (finalGrade === 'SR' || finalGrade === 'SSR' || finalGrade === 'LR') playSfx('ron');
-        await gxWait(skipped() ? 340 : ((finalGrade === 'SSR' || finalGrade === 'LR') ? SV_CFG.holdSsrMs : SV_CFG.holdMs));
       } catch (_) { /* FX must never break the pull flow */ }
       cleanup();
     })();
   });
 }
-async function runGachaFx(stage, grade, fakeout) {
+function gxStageHtml() {
+  return '<span class="gxStage svStaticStage"><b>SUPERNOVA</b><small>WIN EFFECT SEQUENCE</small></span>';
+}
+function gxConfetti(target, amount) {
+  if (!target) return;
+  const count = Math.max(1, Math.min(14, Number(amount) || 6));
+  for (let i = 0; i < count; i++) {
+    const spark = document.createElement('span');
+    spark.className = 'gxResultSpark';
+    const angle = Math.PI * 2 * i / count + Math.random() * .25;
+    const distance = 26 + Math.random() * 48;
+    spark.style.setProperty('--gx-dx', Math.round(Math.cos(angle) * distance) + 'px');
+    spark.style.setProperty('--gx-dy', Math.round(Math.sin(angle) * distance) + 'px');
+    target.appendChild(spark);
+    setTimeout(() => spark.remove(), 1050);
+  }
+}
+async function runGachaFx(stage, grade, fakeout, outcome, machine) {
   const finalGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
+  const finalOutcome = outcome === 'miss' || outcome === 'duplicate' ? outcome : 'new';
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduceMotion) {
-    if (stage) { gxSetGrade(stage, finalGrade); gxBurstCapsule(stage, null, finalGrade); }
+    if (stage) {
+      stage.dataset.grade = finalGrade;
+      stage.textContent = finalOutcome === 'miss' ? 'NO DROP' : finalOutcome === 'duplicate' ? 'DUPLICATE' : 'SUPERNOVA';
+      stage.classList.add('svStaticStage');
+    }
     return;
   }
-  await svRunFx(finalGrade, fakeout);
+  const machineDef = currentMachineDef();
+  const machineType = machine === 'ron' || machine === 'tsumo' ? machine : 'limited';
+  await svRunFx(finalGrade, fakeout, finalOutcome, gachaCalmMotion, machineType, machineDef && machineDef.theme);
 }
 function gxFrameHtml(grade, inner) {
   const safeGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
   return '<span class="gxFrame frame-' + safeGrade + '">' +
-    (safeGrade === 'SSR' ? '<span class="gxHalo"></span>' : '') + inner + '</span>';
+    (safeGrade === 'SSR' || safeGrade === 'LR' ? '<span class="gxHalo"></span>' : '') + inner + '</span>';
+}
+let gachaCalmMotion = false;
+try { gachaCalmMotion = localStorage.getItem('mj_gacha_calm_fx') === '1'; } catch (_) {}
+function renderGachaMotionToggle() {
+  const button = $('gachaMotionToggle');
+  const label = $('gachaMotionLabel');
+  if (button) {
+    button.setAttribute('aria-pressed', gachaCalmMotion ? 'true' : 'false');
+    button.classList.toggle('isCalm', gachaCalmMotion);
+    button.title = gachaCalmMotion ? '控えめ演出が有効です' : '通常の演出です';
+  }
+  if (label) label.textContent = gachaCalmMotion ? '控えめ ON' : '通常';
+}
+function toggleGachaMotion() {
+  gachaCalmMotion = !gachaCalmMotion;
+  try { localStorage.setItem('mj_gacha_calm_fx', gachaCalmMotion ? '1' : '0'); } catch (_) {}
+  renderGachaMotionToggle();
+}
+{
+  const button = $('gachaMotionToggle');
+  if (button) button.onclick = toggleGachaMotion;
+  renderGachaMotionToggle();
 }
 
 </script>
@@ -4856,7 +4729,45 @@ function gxFrameHtml(grade, inner) {
 .svCore[data-grade="LR"]{--sv-c1:#ffffff;--sv-c2:#ffb84d;animation:svHue .7s linear infinite}
 .svCore[data-grade="LR"].svCharging{animation:svHue .7s linear infinite,svPulse .26s ease-in-out infinite alternate}
 .svTier[data-grade="LR"]{color:#fff;font-size:30px;background:linear-gradient(90deg,#ff5d5d,#ffb84d,#fff95d,#6dff8a,#5dc8ff,#b45dff,#ff5d5d);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 0 18px rgba(255,210,90,.85))}
-.nxGate[data-grade="LR"] .nxGateCore{box-shadow:0 0 36px #fff,0 0 96px #ffb84d,0 0 170px rgba(255,93,162,.9)!important}
+
+/* PHASE 2.5: outcome-aware SUPERNOVA, differentiated machines and calm mode */
+.gxMotionToggle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:86px;padding:9px 12px;border-radius:13px;border:1px solid rgba(85,214,245,.32);background:linear-gradient(145deg,rgba(13,49,61,.92),rgba(8,28,38,.96));color:#c9f4ff;font-size:10px;font-weight:700}
+.gxMotionToggle b{font-size:12px;color:#fff}
+.gxMotionToggle.isCalm{border-color:rgba(255,217,77,.65);background:linear-gradient(145deg,rgba(77,61,23,.8),rgba(35,31,20,.95))}
+.gxMotionToggle.isCalm b{color:#ffe9a8}
+.svStaticStage{display:flex;min-height:92px;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#bceefa;letter-spacing:.14em;font-weight:900}
+.svStaticStage small{font-size:9px;opacity:.7;letter-spacing:.18em}
+.gxResultSpark{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:#dffaff;box-shadow:0 0 10px #55d6f5;pointer-events:none;animation:gxResultSparkFly 1s ease-out forwards}
+@keyframes gxResultSparkFly{to{transform:translate(var(--gx-dx),var(--gx-dy)) scale(.15);opacity:0}}
+.svFlashFx.svFlashSoft{animation-name:svFlashSoftA}
+@keyframes svFlashSoftA{from{opacity:.18}to{opacity:0}}
+.svOverlay[data-machine="ron"] .svRing.r1{border-radius:24%;transform:rotate(28deg) scaleX(.72);border-width:3px}
+.svOverlay[data-machine="ron"] .svRonSlash{position:absolute;left:-18%;top:47%;width:136%;height:5px;z-index:5;opacity:0;transform:rotate(-24deg) scaleX(.1);transform-origin:center;background:linear-gradient(90deg,transparent,#dffaff 28%,#55d6f5 50%,#fff 55%,transparent 78%);filter:drop-shadow(0 0 10px #55d6f5);pointer-events:none}
+.svOverlay.svBurst[data-machine="ron"] .svRonSlash{animation:svRonSlashIn .52s cubic-bezier(.16,.8,.2,1) both}
+@keyframes svRonSlashIn{0%{opacity:0;transform:rotate(-24deg) scaleX(.08)}35%{opacity:1}100%{opacity:0;transform:rotate(-24deg) scaleX(1.18)}}
+.svOverlay[data-machine="tsumo"] .svRing.r1{width:230px;height:230px;margin:-115px 0 0 -115px;border-width:1px}
+.svOverlay[data-machine="tsumo"] .svRing.r2{width:310px;height:310px;margin:-155px 0 0 -155px;border-style:solid;opacity:.55}
+.svOverlay[data-machine="tsumo"] .svTsumoBloom{position:absolute;left:50%;top:46%;width:min(88vw,430px);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%) scale(.45);opacity:0;background:radial-gradient(circle,rgba(255,255,255,.32),rgba(85,214,245,.16) 34%,rgba(80,132,255,.08) 55%,transparent 72%);filter:blur(4px);pointer-events:none}
+.svOverlay.svBurst[data-machine="tsumo"] .svTsumoBloom{animation:svTsumoBloomIn 1.1s ease-out both}
+@keyframes svTsumoBloomIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}35%{opacity:.95}100%{opacity:0;transform:translate(-50%,-50%) scale(1.35)}}
+.svOverlay[data-machine="limited"] .svLimitedFlare{position:absolute;inset:-22%;opacity:0;pointer-events:none;background:conic-gradient(from 0deg,rgba(255,255,255,.16),transparent 18%,rgba(85,214,245,.15),transparent 42%,rgba(255,217,77,.12),transparent 70%);filter:blur(24px)}
+.svOverlay.svBurst[data-machine="limited"] .svLimitedFlare{opacity:.9;animation:svSpin 8s linear infinite}
+.svOverlay[data-theme="crimson"] .svCore{--sv-c2:#ff637b}
+.svOverlay[data-theme="azure"] .svCore{--sv-c2:#55d6f5}
+.svOverlay[data-theme="violet"] .svCore{--sv-c2:#b78bff}
+.svOverlay[data-theme="emerald"] .svCore{--sv-c2:#65e6ad}
+.svOverlay[data-theme="gold"] .svCore{--sv-c2:#ffd94d}
+.svOverlay[data-theme="rose"] .svCore{--sv-c2:#ff8fcb}
+.svOverlay[data-outcome="miss"] .svBars:before,.svOverlay[data-outcome="miss"] .svBars:after,.svOverlay[data-outcome="duplicate"] .svBars:before,.svOverlay[data-outcome="duplicate"] .svBars:after{height:3dvh;opacity:.35}
+.svOverlay[data-outcome="miss"] .svTier{color:#9ab5bd;font-size:15px;letter-spacing:.2em}
+.svOverlay[data-outcome="duplicate"] .svTier{color:#9de9f7;font-size:17px;letter-spacing:.17em}
+.svOverlay.svSoftReveal .svCore{box-shadow:0 0 18px var(--sv-c1),0 0 38px var(--sv-c2),inset 0 0 14px rgba(255,255,255,.45)}
+.svOverlay.svCalm .svBars:before,.svOverlay.svCalm .svBars:after{transition-duration:.32s}
+.svOverlay.svCalm .svBlack{transition-duration:.32s}
+.svOverlay.svCalm .svRing{opacity:.55}
+.svOverlay.svCalm .svAurora,.svOverlay.svCalm .svRays{opacity:.28!important}
+@media (max-width:520px){.gxMotionToggle{min-width:72px;padding:7px 8px}.gxMotionToggle span{font-size:9px}}
+@media (prefers-reduced-motion: reduce){.gxResultSpark{display:none}.svRonSlash,.svTsumoBloom,.svLimitedFlare{display:none!important}.svFlashFx{display:none!important}}
 </style>
 <div id="nameGate" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(4,12,16,.85);align-items:center;justify-content:center;padding:20px">
   <div style="background:#0e2231;border:1px solid #2b5873;border-radius:16px;padding:22px;max-width:340px;width:100%;color:#eaf6ff;text-align:center">
