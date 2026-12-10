@@ -2598,6 +2598,78 @@ function createDb(options) {
    * block. An equipped revoked title is unequipped (stored value and
    * session cache). Categories as in adminGrantTitle.
    */
+
+  /*
+   * Test-account cleanup (admin). Deploy smoke tests and manual
+   * checks create throwaway guest accounts (names like
+   * 'deploy-watch' / 'check') that clutter the player list.
+   * Candidates are strictly: guest (never formally registered),
+   * not admin, and a name that matches the known test patterns
+   * below. A real player who registered or was promoted can never
+   * match. Listing is read-only; cleanup re-checks the same
+   * predicate per account inside its transaction, so an account
+   * that stopped matching between list and delete is kept.
+   */
+  const TEST_ACCOUNT_PREDICATE = "is_guest = 1 AND is_admin = 0 AND (name IN ('deploy-watch', 'check', 'test', 'テスト') OR name LIKE 'deploy-%' OR TRIM(name) = '')";
+
+  async function adminListTestAccounts() {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    try {
+      const r = await exec(
+        'SELECT id, player_code, name, created_at, last_seen_at FROM accounts WHERE ' +
+        TEST_ACCOUNT_PREDICATE + ' ORDER BY created_at ASC LIMIT 500', []);
+      return {
+        ok: true,
+        accounts: r.rows.map(row => ({
+          id: row[0], player_code: row[1], name: row[2],
+          created_at: row[3], last_seen_at: row[4],
+        })),
+      };
+    } catch (e) {
+      return { ok: false, category: 'unavailable' };
+    }
+  }
+
+  async function adminCleanupTestAccounts(onlyIds) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const listed = await adminListTestAccounts();
+    if (!listed.ok) return listed;
+    let targets = listed.accounts;
+    if (Array.isArray(onlyIds) && onlyIds.length) {
+      const want = new Set(onlyIds.filter(x => typeof x === 'string'));
+      targets = targets.filter(a => want.has(a.id));
+    }
+    let deleted = 0;
+    const deletedCodes = [];
+    for (const acc of targets) {
+      const id = acc.id;
+      const steps = [
+        { sql: 'DELETE FROM sessions WHERE account_id = ?', args: [id] },
+        { sql: 'DELETE FROM account_perks WHERE account_id = ?', args: [id] },
+        { sql: 'DELETE FROM account_settings WHERE account_id = ?', args: [id] },
+        { sql: 'DELETE FROM account_title_overrides WHERE account_id = ?', args: [id] },
+        { sql: 'DELETE FROM account_gacha_state WHERE account_id = ?', args: [id] },
+        { sql: 'DELETE FROM stats WHERE account_id = ?', args: [id] },
+        { sql: 'DELETE FROM match_records WHERE account_id = ?', args: [id] },
+        { sql: 'DELETE FROM mail_recipients WHERE account_id = ?', args: [id] },
+        { sql: 'DELETE FROM friends WHERE account_id = ? OR friend_id = ?', args: [id, id] },
+        { sql: 'DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?', args: [id, id] },
+        { sql: 'UPDATE codes SET used_by = NULL, used_at = NULL WHERE used_by = ?', args: [id] },
+        { sql: 'DELETE FROM accounts WHERE id = ? AND ' + TEST_ACCOUNT_PREDICATE, args: [id] },
+      ];
+      const tx = await runTransaction(steps, results => {
+        if (results.every(r => r && r.ok)) return { action: 'commit', classification: 'ok' };
+        return { action: 'rollback', outcome: 'failed', why: 'step-failed' };
+      });
+      if (tx.outcome === 'committed') {
+        deleted += 1;
+        deletedCodes.push(acc.player_code);
+        cacheInvalidateAccount(id);
+      }
+    }
+    return { ok: true, deleted, candidates: targets.length, deletedCodes };
+  }
+
   async function adminRevokeTitle(accountId, titleId) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
     const title = titleById(titleId);
@@ -2623,7 +2695,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, exchangeGachaShards, adminListGachaMachines, adminCreateGachaMachine, adminUpdateGachaMachine, adminDeleteGachaMachine, getActiveGachaMachine, pullGachaMachine, pullGachaMachineMany, activeGachaMachines, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle, touchLastSeen, listRecentlyActive };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, exchangeGachaShards, adminListGachaMachines, adminCreateGachaMachine, adminUpdateGachaMachine, adminDeleteGachaMachine, getActiveGachaMachine, pullGachaMachine, pullGachaMachineMany, activeGachaMachines, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle, adminListTestAccounts, adminCleanupTestAccounts, touchLastSeen, listRecentlyActive };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -2685,6 +2757,8 @@ module.exports = {
   adminTitleCatalog: () => defaultDb.adminTitleCatalog(),
   adminGrantTitle: (accountId, titleId) => defaultDb.adminGrantTitle(accountId, titleId),
   adminRevokeTitle: (accountId, titleId) => defaultDb.adminRevokeTitle(accountId, titleId),
+  adminListTestAccounts: () => defaultDb.adminListTestAccounts(),
+  adminCleanupTestAccounts: (onlyIds) => defaultDb.adminCleanupTestAccounts(onlyIds),
   findAccountByPlayerCode: (code) => defaultDb.findAccountByPlayerCode(code),
   listMailbox: (accountId, limit, offset) => defaultDb.listMailbox(accountId, limit, offset),
   markMailboxRead: (accountId, mailId) => defaultDb.markMailboxRead(accountId, mailId),

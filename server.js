@@ -2315,6 +2315,22 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/api/admin/titles' && req.method === 'GET') {
         return sendJSON(res, 200, { ok: true, titles: accountDb.adminTitleCatalog() });
       }
+      if (url.pathname === '/api/admin/test-accounts' && req.method === 'GET') {
+        const r = await accountDb.adminListTestAccounts();
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, { ok: true, accounts: r.accounts, count: r.accounts.length });
+      }
+      if (url.pathname === '/api/admin/test-accounts/cleanup' && req.method === 'POST') {
+        // Deletes throwaway guest accounts matching the test-name
+        // predicate in db.js. Optional { ids: [...] } restricts the
+        // sweep to those accounts; the predicate is re-checked per
+        // account at delete time either way.
+        const b = await readBody(req);
+        const ids = b && Array.isArray(b.ids) ? b.ids.filter(x => typeof x === 'string').slice(0, 500) : null;
+        const r = await accountDb.adminCleanupTestAccounts(ids);
+        if (!r.ok) return adminFail(r);
+        return sendJSON(res, 200, { ok: true, deleted: r.deleted, candidates: r.candidates, deletedCodes: r.deletedCodes });
+      }
       const playerMatch = url.pathname.match(/^\/api\/admin\/players\/([A-Za-z0-9_-]+)(\/(revoke-sessions|reset-password|grant-perk|revoke-perk|grant-ticket|promote|promote-admin|demote-admin|grant-title|revoke-title))?$/);
       if (playerMatch) {
         const accountId = playerMatch[1];
