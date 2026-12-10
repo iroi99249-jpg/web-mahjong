@@ -2322,9 +2322,9 @@ const server = http.createServer(async (req, res) => {
       if (stateMember.accountId) touchAccountSeen(stateMember.accountId);
       return sendJSON(res, 200, publicState(room, pid));
     }
-    if (req.method === 'GET' && ICON_FILES[url.pathname]) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && ICON_FILES[url.pathname]) {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
-      return res.end(ICON_FILES[url.pathname]);
+      return res.end(req.method === 'HEAD' ? undefined : ICON_FILES[url.pathname]);
     }
     // static files (PHASE 1 / Ver.1.1.0: cache control, gzip, security headers)
     let filePath = url.pathname === '/' ? '/index.html' : url.pathname;
