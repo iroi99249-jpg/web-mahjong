@@ -244,8 +244,8 @@ const PERK_CATALOG = [
   { id: 'tsumo_snow', type: 'tsumo', name: 'スノー', rarity: 'N' },
   { id: 'tsumo_gold', type: 'tsumo', name: 'ゴールデン', rarity: 'R' },
   { id: 'tsumo_forest', type: 'tsumo', name: 'フォレスト', rarity: 'N' },
-  { id: 'ron_aurora', type: 'ron', name: 'オーロラ', rarity: 'SSR', limited: true },
-  { id: 'tsumo_galaxy', type: 'tsumo', name: 'ギャラクシー', rarity: 'SSR', limited: true },
+  { id: 'ron_aurora', type: 'ron', name: 'オーロラ', rarity: 'LR', limited: true },
+  { id: 'tsumo_galaxy', type: 'tsumo', name: 'ギャラクシー', rarity: 'LR', limited: true },
 ];
 const PERKS_BY_ID = new Map(PERK_CATALOG.map(p => [p.id, p]));
 
@@ -1357,7 +1357,7 @@ function createDb(options) {
         // the full catalog (duplicates allowed); only a ceiling pull
         // (rate >= 100) narrows it to unowned prizes, redistributing
         // the weights of tiers with nothing unowned left.
-        const RARITY_WEIGHTS = { N: 70, R: 20, SR: 8, SSR: 2 };
+        const RARITY_WEIGHTS = { N: 70, R: 20, SR: 8, SSR: 2, LR: 1 };
         const forceNew = rate >= 100 && unowned.length > 0;
         const pool = forceNew ? unowned : catalogPool;
         const rarityPools = Object.entries(RARITY_WEIGHTS)
@@ -1562,7 +1562,7 @@ function createDb(options) {
     const spendTicket = async () => { await exec('INSERT INTO account_settings (account_id, gacha_pity, gacha_tickets, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_tickets = excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, st.pity, st.tickets - 1, ts]); };
     try {
       if (win) {
-        const RARITY_WEIGHTS = { N: 70, R: 20, SR: 8, SSR: 2 };
+        const RARITY_WEIGHTS = { N: 70, R: 20, SR: 8, SSR: 2, LR: 1 };
         const forceNew = rate >= 100 && unowned.length > 0;
         const pool = forceNew ? unowned : poolPerks;
         const rarityPools = Object.entries(RARITY_WEIGHTS)

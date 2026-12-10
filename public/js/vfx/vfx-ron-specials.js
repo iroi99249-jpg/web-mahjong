@@ -470,32 +470,64 @@ function drawLimitedOverlay(s,t,fade,c,w,h,p) {
       for(let i=0;i<48;i++){const a=i/48*Math.PI*2, rr=radius+35+(i%4)*12;c.fillStyle=p[i%3];c.globalAlpha=fade*.8;c.fillRect(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr,2,2);}
 
     } else if (id==='ron_aurora') {
-      // Starfield with twinkle (index-seeded, no state).
-      for(let i=0;i<70;i++){const sx=((i*89)%100)/100*w, sy=((i*57)%62)/100*h, tw=.35+.65*Math.abs(Math.sin(t*.0012+i*1.7));
-        c.fillStyle=i%5?'#eafff7':'#cfe4ff'; c.globalAlpha=fade*tw*.85; c.beginPath(); c.arc(sx,sy,i%7===0?1.8:1.1,0,Math.PI*2); c.fill();}
-      // Aurora curtains: layered sine ribbons with vertical gradients.
+      const minWH=Math.min(w,h), low=s.lowPower;
+      // Starfield: more stars, a few with cross sparkles.
+      const starN=low?80:120;
+      for(let i=0;i<starN;i++){const sx=((i*89)%100)/100*w, sy=((i*57)%64)/100*h, tw=.3+.7*Math.abs(Math.sin(t*.0012+i*1.7));
+        c.fillStyle=i%5?'#eafff7':'#cfe4ff'; c.globalAlpha=fade*tw*.9; c.beginPath(); c.arc(sx,sy,i%7===0?1.9:1.1,0,Math.PI*2); c.fill();
+        if(i%29===0){c.strokeStyle='rgba(234,255,247,.7)'; c.lineWidth=1; c.beginPath(); c.moveTo(sx-6,sy); c.lineTo(sx+6,sy); c.moveTo(sx,sy-6); c.lineTo(sx,sy+6); c.stroke();}}
+      // Climax swell: curtains brighten as the corona builds.
+      const coronaQ=Math.max(0,Math.min(1,(t-2250)/650))*(t>3450?Math.max(0,1-(t-3450)/800):1);
+      const swell=1+coronaQ*.55;
+      // Aurora curtains: five finer bands with triple harmonics.
       const bands=[
-        {base:.06,amp:16,hgt:.34,col:'94,255,195',sp:.0009,ph:0},
-        {base:.13,amp:22,hgt:.40,col:'74,216,255',sp:.0007,ph:2.1},
-        {base:.20,amp:13,hgt:.30,col:'195,155,255',sp:.0011,ph:4.2},
-        {base:.27,amp:26,hgt:.36,col:'94,255,195',sp:.0006,ph:1.2}
+        {base:.03,amp:15,hgt:.36,col:'94,255,195',sp:.0009,ph:0},
+        {base:.10,amp:23,hgt:.44,col:'74,216,255',sp:.0007,ph:2.1},
+        {base:.17,amp:13,hgt:.32,col:'195,155,255',sp:.0011,ph:4.2},
+        {base:.24,amp:27,hgt:.38,col:'94,255,195',sp:.0006,ph:1.2},
+        {base:.31,amp:18,hgt:.30,col:'255,140,220',sp:.0008,ph:5.3}
       ];
-      for(let bi=0;bi<bands.length;bi++){const B=bands[bi], shimmer=.72+.28*Math.sin(t*.0016+bi*1.9);
+      for(let bi=0;bi<bands.length;bi++){const B=bands[bi], shimmer=(.7+.3*Math.sin(t*.0016+bi*1.9))*swell;
+        const topY=x=>h*B.base+Math.sin(x*.006+t*B.sp+B.ph)*B.amp+Math.sin(x*.017-t*B.sp*1.7)*B.amp*.35+Math.sin(x*.041+t*B.sp*2.3)*B.amp*.14;
         c.beginPath();
-        for(let x=0;x<=w;x+=22){const y=h*B.base+Math.sin(x*.006+t*B.sp+B.ph)*B.amp+Math.sin(x*.017-t*B.sp*1.7)*B.amp*.35; if(x===0)c.moveTo(x,y); else c.lineTo(x,y);}
-        for(let x=w;x>=0;x-=22){const y=h*(B.base+B.hgt)+Math.sin(x*.006+t*B.sp+B.ph)*B.amp+Math.sin(x*.017-t*B.sp*1.7)*B.amp*.35; c.lineTo(x,y);}
+        for(let x=0;x<=w;x+=11){const y=topY(x); if(x===0)c.moveTo(x,y); else c.lineTo(x,y);}
+        for(let x=w;x>=0;x-=11){const y=topY(x)+h*B.hgt; c.lineTo(x,y);}
         c.closePath();
         const g=c.createLinearGradient(0,h*B.base,0,h*(B.base+B.hgt));
-        g.addColorStop(0,'rgba('+B.col+','+(.36*shimmer)+')'); g.addColorStop(.55,'rgba('+B.col+','+(.15*shimmer)+')'); g.addColorStop(1,'rgba('+B.col+',0)');
-        c.fillStyle=g; c.globalAlpha=fade; c.fill();}
-      // Light rays fanning from the horizon glow.
+        g.addColorStop(0,'rgba('+B.col+','+Math.min(1,.5*shimmer)+')'); g.addColorStop(.5,'rgba('+B.col+','+(.22*shimmer)+')'); g.addColorStop(1,'rgba('+B.col+',0)');
+        c.fillStyle=g; c.globalAlpha=fade; c.fill();
+        // Ray striations: thin vertical light pillars inside the band.
+        c.fillStyle='rgba(235,255,248,'+(.10*shimmer)+')';
+        for(let x=(bi*7)%13;x<w;x+=13){const a=.4+.6*Math.abs(Math.sin(x*.021+t*.0013+bi*2.4)); if(a<.55)continue;
+          const y0=topY(x); c.globalAlpha=fade*a*.5; c.fillRect(x,y0,2.2,h*B.hgt*(.55+.35*Math.sin(x*.05+bi)));}
+        c.globalAlpha=fade;}
+      // Sweeping light columns from the horizon.
+      for(let i=0;i<3;i++){const bx=cx+Math.sin(t*.00021+i*2.1)*w*.3, bw2=minWH*(.16+.05*Math.sin(t*.0009+i));
+        const g3=c.createLinearGradient(bx-bw2,0,bx+bw2,0);
+        g3.addColorStop(0,'rgba(140,255,215,0)'); g3.addColorStop(.5,'rgba(140,255,215,.10)'); g3.addColorStop(1,'rgba(140,255,215,0)');
+        c.fillStyle=g3; c.globalAlpha=fade*(0.7+0.3*Math.sin(t*.0011+i*1.3)); c.fillRect(bx-bw2,0,bw2*2,h*.72);}
+      // Corona burst at the climax.
+      if(coronaQ>0){const cxTop=cx, cyTop=h*.1;
+        for(let i=0;i<26;i++){const a=i/26*Math.PI*2, L=minWH*(.16+.3*coronaQ)*(.7+.3*Math.sin(i*3.7));
+          c.strokeStyle=i%2?'rgba(160,255,220,.8)':'rgba(190,170,255,.8)'; c.lineWidth=2; c.globalAlpha=fade*coronaQ*(1-Math.abs(a-Math.PI)/Math.PI*.4);
+          c.beginPath(); c.moveTo(cxTop+Math.cos(a)*minWH*.03,cyTop+Math.sin(a)*minWH*.03); c.lineTo(cxTop+Math.cos(a)*L,cyTop+Math.sin(a)*L*.7); c.stroke();}
+        glow(c,cxTop,cyTop,minWH*.3,'rgb(190,255,225)',.3*coronaQ*fade);}
+      // Horizon glow + its shimmering reflection below.
       const pulse=.5+.5*Math.sin(t*.0022);
-      glow(c,cx,h*.62,Math.min(w,h)*(.34+pulse*.1),'rgb(94,255,195)',.16*fade);
-      glow(c,cx,h*.62,Math.min(w,h)*.16,'rgb(234,255,247)',.22*fade);
-      for(let i=0;i<7;i++){const a=-Math.PI*.78+i*.11+Math.sin(t*.0006)*0.03, len=Math.min(w,h)*(.4+.08*Math.sin(t*.0013+i));
-        c.save(); c.translate(cx,h*.62); c.rotate(a); const g2=c.createLinearGradient(0,0,len,0);
-        g2.addColorStop(0,'rgba(234,255,247,.20)'); g2.addColorStop(1,'rgba(234,255,247,0)');
+      glow(c,cx,h*.64,minWH*(.36+pulse*.1),'rgb(94,255,195)',.17*fade*swell);
+      glow(c,cx,h*.64,minWH*.17,'rgb(234,255,247)',.24*fade);
+      const rg=c.createLinearGradient(0,h*.78,0,h*.99);
+      rg.addColorStop(0,'rgba(94,255,195,'+(.10*fade)+')'); rg.addColorStop(.5,'rgba(74,216,255,'+(.06*fade)+')'); rg.addColorStop(1,'rgba(94,255,195,0)');
+      c.fillStyle=rg; c.globalAlpha=1; c.fillRect(0,h*.78,w,h*.21);
+      for(let i=0;i<7;i++){const a=-Math.PI*.78+i*.11+Math.sin(t*.0006)*0.03, len=minWH*(.42+.08*Math.sin(t*.0013+i));
+        c.save(); c.translate(cx,h*.64); c.rotate(a); const g2=c.createLinearGradient(0,0,len,0);
+        g2.addColorStop(0,'rgba(234,255,247,.22)'); g2.addColorStop(1,'rgba(234,255,247,0)');
         c.fillStyle=g2; c.globalAlpha=fade; c.fillRect(0,-2.5,len,5); c.restore();}
+      // Rising ion sparkles.
+      const ionN=low?26:44;
+      for(let i=0;i<ionN;i++){const rise=((i*53)%100)/100, yy=h*.85-((t*.02*(0.6+(i%5)*.13)+i*47)%(h*.8)), xx=((i*71)%100)/100*w+Math.sin(t*.001+i*2.2)*14;
+        c.fillStyle=['#a8ffd9','#a8dcff','#e3c8ff'][i%3]; c.globalAlpha=fade*(.25+.55*Math.abs(Math.sin(t*.002+i)))*(0.4+rise*.6);
+        c.beginPath(); c.arc(xx,yy,1.4+(i%3)*.7,0,Math.PI*2); c.fill();}
     } else if (id==='tsumo_moon') {
       const radius=Math.min(w,h)*.19, phase=t*.0007;
       c.save();c.translate(cx,cy);c.rotate(-.35+Math.sin(phase)*.08);
@@ -522,29 +554,63 @@ function drawLimitedOverlay(s,t,fade,c,w,h,p) {
     } else if (id==='tsumo_forest') {
       for(let i=0;i<30;i++){const a=i*2.399+t*.00025,rr=Math.min(w,h)*(.1+(i%7)*.045),x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr*.72;c.save();c.translate(x,y);c.rotate(a+t*.0005);c.fillStyle=p[i%3];c.globalAlpha=fade*.75;c.beginPath();c.ellipse(0,0,5+(i%3),14,0,0,Math.PI*2);c.fill();c.restore();}
       for(let i=0;i<5;i++){const rr=Math.min(w,h)*(.12+i*.07);c.strokeStyle=p[i%3];c.globalAlpha=fade*.35;c.lineWidth=2;c.beginPath();c.arc(cx,cy,rr,t*.0002+i, t*.0002+i+Math.PI*.9);c.stroke();}} else if (id==='tsumo_galaxy') {
-      // Nebula clouds.
-      const nebPulse=.5+.5*Math.sin(t*.0011);
-      glow(c,cx-Math.min(w,h)*.22,cy-Math.min(w,h)*.14,Math.min(w,h)*.42,'rgb(122,92,255)',(.10+.05*nebPulse)*fade);
-      glow(c,cx+Math.min(w,h)*.24,cy+Math.min(w,h)*.1,Math.min(w,h)*.38,'rgb(255,107,213)',(.08+.04*(1-nebPulse))*fade);
-      glow(c,cx+Math.min(w,h)*.05,cy-Math.min(w,h)*.24,Math.min(w,h)*.3,'rgb(94,180,255)',.07*fade);
-      // Spiral arms: stars along a rotating logarithmic spiral.
-      const maxR=Math.min(w,h)*.46, rot=t*.00035, starN=s.lowPower?70:120;
-      for(let i=0;i<starN;i++){const f=i/starN, arm=(i%3)*(Math.PI*2/3), ang=arm+f*4.6+rot+((i*37)%11)*.012, rr=Math.pow(f,.78)*maxR;
+      const minWH=Math.min(w,h), low=s.lowPower;
+      // Background starfield.
+      for(let i=0;i<90;i++){const sx=((i*83)%100)/100*w, sy=((i*41)%100)/100*h, tw=.25+.75*Math.abs(Math.sin(t*.0009+i*2.9));
+        c.fillStyle=i%6?'#dfe9ff':'#ffe9f6'; c.globalAlpha=fade*tw*.7; c.beginPath(); c.arc(sx,sy,i%9===0?1.6:1,0,Math.PI*2); c.fill();}
+      // Nebula clouds drifting slowly around the core.
+      const nebPulse=.5+.5*Math.sin(t*.0011), orb=t*.00006;
+      const nebs=[
+        [-.22,-.14,.44,'122,92,255',.13], [.25,.11,.4,'255,107,213',.11], [.06,-.25,.32,'94,180,255',.09],
+        [-.27,.16,.3,'64,224,208',.07], [.28,-.2,.28,'255,183,92',.06], [0,.26,.34,'150,110,255',.08]
+      ];
+      for(let i=0;i<nebs.length;i++){const N=nebs[i], nx=cx+Math.cos(orb+i*1.7)*minWH*.03+minWH*N[0], ny=cy+Math.sin(orb*1.3+i)*minWH*.03+minWH*N[1];
+        glow(c,nx,ny,minWH*N[2],'rgb('+N[3]+')',(N[4]+.03*Math.sin(t*.0013+i*2.1))*fade);}
+      // Spiral arms: four arms, differential rotation, colour by radius.
+      const maxR=minWH*.47, rot=t*.00038, starN=low?180:320;
+      for(let i=0;i<starN;i++){const f=(i+0.5)/starN, arm=(i%4)*(Math.PI/2), ang=arm+f*4.9+rot*(1.3-f*.6)+((i*37)%11)*.012, rr=Math.pow(f,.76)*maxR;
         const x=cx+Math.cos(ang)*rr, y=cy+Math.sin(ang)*rr*.82, tw=.4+.6*Math.abs(Math.sin(t*.0016+i*2.3));
-        c.fillStyle=p[i%3]; c.globalAlpha=fade*tw*(1-f*.45); c.beginPath(); c.arc(x,y,2.3*(1-f)+.7,0,Math.PI*2); c.fill();}
-      // Bright core with a climax flare.
-      const corePulse=.5+.5*Math.sin(t*.003);
-      glow(c,cx,cy,Math.min(w,h)*(.2+corePulse*.05),'rgb(196,168,255)',.3*fade);
-      c.fillStyle='#ffffff'; c.globalAlpha=fade; c.shadowColor=p[0]; c.shadowBlur=30;
-      c.beginPath(); c.arc(cx,cy,5+corePulse*2.5,0,Math.PI*2); c.fill(); c.shadowBlur=0;
-      const flareQ=Math.max(0,Math.min(1,(t-1500)/700))*(t>3400?Math.max(0,1-(t-3400)/900):1);
-      if(flareQ>0){const L=Math.min(w,h)*.34*flareQ;
-        c.strokeStyle='rgba(255,255,255,.85)'; c.lineWidth=2; c.globalAlpha=fade*flareQ;
-        c.beginPath(); c.moveTo(cx-L,cy); c.lineTo(cx+L,cy); c.moveTo(cx,cy-L*.62); c.lineTo(cx,cy+L*.62); c.stroke();
-        c.save(); c.translate(cx,cy); c.rotate(.78); c.beginPath(); c.moveTo(-L*.6,0); c.lineTo(L*.6,0); c.stroke(); c.restore();}
+        c.fillStyle=f<.22?'#fff3d6':(f<.6?p[i%3]:'#9db8ff'); c.globalAlpha=fade*tw*(1-f*.4);
+        c.beginPath(); c.arc(x,y,2.5*(1-f)+.7,0,Math.PI*2); c.fill();
+        if(i%37===0) glow(c,x,y,9+6*(1-f),'rgb(255,240,210)',.12*fade);}
+      // Gas wisps riding the arms.
+      const wispN=low?14:26;
+      for(let i=0;i<wispN;i++){const f=.18+((i*29)%70)/100, arm=(i%4)*(Math.PI/2), ang=arm+f*4.9+rot*(1.3-f*.6)+.24, rr=Math.pow(f,.76)*maxR;
+        glow(c,cx+Math.cos(ang)*rr,cy+Math.sin(ang)*rr*.82,minWH*(.05+f*.05),i%2?'rgb(255,140,220)':'rgb(120,180,255)',.07*fade);}
+      // Photon ring + pulsing core + rotating diffraction spikes.
+      const corePulse=.5+.5*Math.sin(t*.003), coreR=minWH*(.028+corePulse*.008);
+      glow(c,cx,cy,minWH*(.22+corePulse*.05),'rgb(196,168,255)',.32*fade);
+      c.save(); c.translate(cx,cy);
+      c.strokeStyle='rgba(255,246,220,.95)'; c.lineWidth=2.4; c.shadowColor='#ffd9a0'; c.shadowBlur=18;
+      c.beginPath(); c.arc(0,0,coreR*1.9,0,Math.PI*2); c.stroke();
+      c.strokeStyle='rgba(170,200,255,.5)'; c.lineWidth=1.2; c.beginPath(); c.arc(0,0,coreR*2.7,0,Math.PI*2); c.stroke(); c.shadowBlur=0;
+      c.fillStyle='#ffffff'; c.globalAlpha=fade; c.shadowColor=p[0]; c.shadowBlur=32;
+      c.beginPath(); c.arc(0,0,coreR,0,Math.PI*2); c.fill(); c.shadowBlur=0;
+      const spikeL=minWH*(.3+.05*Math.sin(t*.0017));
+      c.rotate(t*.00012);
+      c.strokeStyle='rgba(255,255,255,.8)'; c.lineWidth=2;
+      c.beginPath(); c.moveTo(-spikeL,0); c.lineTo(spikeL,0); c.moveTo(0,-spikeL*.6); c.lineTo(0,spikeL*.6); c.stroke();
+      c.rotate(.78); c.strokeStyle='rgba(210,225,255,.5)';
+      c.beginPath(); c.moveTo(-spikeL*.55,0); c.lineTo(spikeL*.55,0); c.stroke();
+      c.restore();
+      // Orbiting comets with gradient tails.
+      for(let i=0;i<3;i++){const oa=t*.00024*(i%2?1:-1)+i*2.2, orr=minWH*(.3+i*.07), x=cx+Math.cos(oa)*orr, y=cy+Math.sin(oa)*orr*.82;
+        const va=oa+(i%2?Math.PI/2:-Math.PI/2);
+        c.save(); c.translate(x,y); c.rotate(Math.atan2(Math.sin(va)*.82,Math.cos(va)));
+        const g=c.createLinearGradient(0,0,-64,0); g.addColorStop(0,'rgba(220,245,255,.85)'); g.addColorStop(1,'rgba(220,245,255,0)');
+        c.fillStyle=g; c.beginPath(); c.ellipse(-32,0,32,3.6,0,0,Math.PI*2); c.fill();
+        c.fillStyle='#ffffff'; c.shadowColor=p[2]; c.shadowBlur=14; c.beginPath(); c.arc(0,0,3.2,0,Math.PI*2); c.fill(); c.restore();}
+      // Supernova climax: double shockwave + spark burst.
+      const snQ=Math.max(0,Math.min(1,(t-2350)/500))*(t>3400?Math.max(0,1-(t-3400)/900):1);
+      if(snQ>0){for(let ring=0;ring<2;ring++){const rq=Math.max(0,snQ-ring*.18); if(rq<=0)continue;
+          c.strokeStyle=ring?'rgba(170,200,255,.7)':'rgba(255,240,200,.9)'; c.lineWidth=3.5-ring; c.globalAlpha=fade*rq;
+          c.beginPath(); c.ellipse(cx,cy,rq*maxR*1.15,rq*maxR*.94,0,0,Math.PI*2); c.stroke();}
+        for(let i=0;i<40;i++){const a=i/40*Math.PI*2+((i*13)%7)*.05, d=snQ*maxR*(0.35+((i*29)%50)/100);
+          c.fillStyle=p[i%3]; c.globalAlpha=fade*(1-snQ*.5); c.beginPath(); c.arc(cx+Math.cos(a)*d,cy+Math.sin(a)*d*.82,1.6+(i%3),0,Math.PI*2); c.fill();}
+        glow(c,cx,cy,minWH*.4,'rgb(255,244,214)',.28*snQ*fade);}
       // Shooting stars.
-      for(let i=0;i<2;i++){const start=700+i*1700, q=Math.max(0,Math.min(1,(t-start)/650)); if(q<=0||q>=1)continue;
-        const x=w*(.16+i*.5)+q*w*.34, y=h*.1+q*h*.3;
+      for(let i=0;i<3;i++){const start=600+i*1350, q=Math.max(0,Math.min(1,(t-start)/650)); if(q<=0||q>=1)continue;
+        const x=w*(.12+i*.3)+q*w*.34, y=h*.08+q*h*.3;
         c.save(); c.translate(x,y); c.rotate(.62);
         const g=c.createLinearGradient(0,-110,0,14); g.addColorStop(0,'rgba(168,236,255,0)'); g.addColorStop(1,'#eaf7ff');
         c.fillStyle=g; c.beginPath(); c.ellipse(0,-42,5,58,0,0,Math.PI*2); c.fill();
