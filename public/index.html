@@ -491,11 +491,11 @@
                 </div>
               </div>
               <div class="gxDots" id="gachaDots" aria-hidden="true"></div>
+              <div class="gxShardRow"><span class="gxShardLabel">かけら <b id="gachaShards">0</b></span><button id="gachaExchangeBtn" class="gxRatesBtn" type="button">券に交換</button></div>
               <div class="gxChancePanel">
                 <div class="gxChanceHead"><span>現在の当選率</span><strong id="gachaChanceValue">—</strong></div>
                 <div class="gxChanceTrack"><span id="gachaChanceFill"></span></div>
                 <p class="muted gachaOddsPanel" id="gachaOdds"></p>
-                <div class="gxShardRow"><span class="gxShardLabel">かけら <b id="gachaShards">0</b></span><button id="gachaExchangeBtn" class="gxRatesBtn" type="button">券に交換</button></div>
               </div>
               <div class="gxRatesPanel" id="gachaRatesPanel" style="display:none">
                 <p class="muted gachaRarityNote">当選した場合のレアリティ配分（このガチャの全演出が対象）</p>
@@ -3896,7 +3896,7 @@ function toggleGachaMotion() {
 .gxSheetHead b{font-size:16px;color:#eafcff;letter-spacing:.06em}
 #gachaSheet #gachaResult{min-height:0!important;margin:0!important}
 #gachaSheetOk{margin-top:10px}
-.gxShardRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(85,214,245,.16)}
+.gxShardRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border:1px solid rgba(85,214,245,.22);border-radius:13px;background:rgba(5,23,31,.72)}
 .gxShardLabel{font-size:12px;font-weight:800;color:#cfeef7}
 .gxShardLabel b{color:#ffd94d;font-size:15px}
 #gachaExchangeBtn:disabled{opacity:.45}

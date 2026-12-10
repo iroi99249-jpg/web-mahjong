@@ -1614,7 +1614,7 @@ const server = http.createServer(async (req, res) => {
           title: titlesRes.ok ? titlesRes.equipped : (r.account.title || null),
           titles: titlesRes.ok ? titlesRes.titles : [],
           stats: titlesRes.ok ? titlesRes.stats : null,
-          gacha: gachaRes.ok ? { pity: gachaRes.pity, tickets: gachaRes.tickets, rate: gachaRes.rate, guaranteeIn: gachaRes.guaranteeIn, rarityWeights: gachaRes.rarityWeights || null, unowned: gachaRes.unowned, total: gachaRes.total, byType: gachaRes.byType || null, machines: gachaRes.machines || [] } : null,
+          gacha: gachaRes.ok ? { pity: gachaRes.pity, tickets: gachaRes.tickets, shards: gachaRes.shards || 0, shardValues: gachaRes.shardValues || null, shardExchange: gachaRes.shardExchange || 8, rate: gachaRes.rate, guaranteeIn: gachaRes.guaranteeIn, rarityWeights: gachaRes.rarityWeights || null, unowned: gachaRes.unowned, total: gachaRes.total, byType: gachaRes.byType || null, machines: gachaRes.machines || [] } : null,
         });
       }
       if (r.reason === 'unavailable' || r.reason === 'disabled') return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
