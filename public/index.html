@@ -2044,10 +2044,9 @@ async function pullGacha(){
   subEl.textContent = '';
   const noanim = document.body.classList.contains('noanim');
   try {
-    const d = await friendPost('/api/gacha/pull', { type: gachaMachine });
-    const grade = d.drop ? (d.rarity || perkRarity(d.drop)) : 'N';
-    const outcome = d.allOwned ? 'complete' : !d.drop ? 'miss' : d.duplicate ? 'duplicate' : 'new';
-    if (!noanim && outcome !== 'complete') {
+    const apiPromise = friendPost('/api/gacha/pull', { type: gachaMachine });
+    let d;
+    if (!noanim) {
       nameEl.innerHTML = gxStageHtml();
       const stage = nameEl.querySelector('.gxStage');
       gxSeq = { skip: false };
@@ -2055,15 +2054,25 @@ async function pullGacha(){
       if (gachaNameSpinTimer) clearInterval(gachaNameSpinTimer);
       gachaNameSpinTimer = setInterval(() => { subEl.textContent = names_shuffle(); }, 70);
       function names_shuffle() { const ns = Object.values(PERK_NAMES); return ns[Math.floor(Math.random() * ns.length)]; }
-      await runGachaFx(stage, grade, outcome === 'new' && (grade === 'SSR' || grade === 'LR') && Math.random() < GACHA_FX_CFG.fakeoutChance, outcome, gachaMachine);
+      const fxInfo = apiPromise.then(res => {
+        const grade = res.drop ? (res.rarity || perkRarity(res.drop)) : 'N';
+        const outcome = !res.drop ? 'miss' : res.duplicate ? 'duplicate' : 'new';
+        return { grade, outcome, fakeout: outcome === 'new' && (grade === 'SSR' || grade === 'LR') && Math.random() < GACHA_FX_CFG.fakeoutChance };
+      });
+      const fxDone = runGachaFxLive(stage, fxInfo, gachaMachine);
+      try { d = await apiPromise; } catch (e) { if (gxSeq) gxSeq.skip = true; await fxDone.catch(() => {}); throw e; }
+      await fxDone;
       if (gachaNameSpinTimer) clearInterval(gachaNameSpinTimer);
       gachaNameSpinTimer = null;
       gxSeq = null;
       if (skipBtn) skipBtn.style.display = 'none';
       nameEl.innerHTML = '';
-    } else if (outcome !== 'complete') {
+    } else {
+      d = await apiPromise;
       await new Promise(r => setTimeout(r, 60));
     }
+    const grade = d.drop ? (d.rarity || perkRarity(d.drop)) : 'N';
+    const outcome = d.allOwned ? 'complete' : !d.drop ? 'miss' : d.duplicate ? 'duplicate' : 'new';
     acctGacha = { ...acctGacha, tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, guaranteeIn: d.guaranteeIn != null ? d.guaranteeIn : acctGacha.guaranteeIn, rarityWeights: d.rarityWeights || acctGacha.rarityWeights || null, shards: d.shards != null ? d.shards : acctGacha.shards, unowned: d.unowned != null ? d.unowned : acctGacha.unowned - (d.drop && !d.duplicate ? 1 : 0), total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
     if (d.allOwned) {
       nameEl.textContent = 'コンプリート！';
@@ -2114,25 +2123,36 @@ async function pullGacha10(){
   subEl.textContent = '';
   const noanim = document.body.classList.contains('noanim');
   try {
-    const d = await friendPost('/api/gacha/pull10', { type: gachaMachine });
-    const results = d.results || [];
-    const newCount = results.filter(r => r.drop && !r.duplicate).length;
-    const dupCount = results.filter(r => r.drop && r.duplicate).length;
-    const outcome = newCount > 0 ? 'new' : dupCount > 0 ? 'duplicate' : 'miss';
-    const visualResults = newCount > 0 ? results.filter(r => r.drop && !r.duplicate) : results.filter(r => r.drop && r.duplicate);
-    const grades = visualResults.map(r => r.rarity || perkRarity(r.drop));
-    const grade = grades.length ? grades.reduce((a, b) => RARITY_ORDER.indexOf(b) > RARITY_ORDER.indexOf(a) ? b : a) : 'N';
+    const apiPromise = friendPost('/api/gacha/pull10', { type: gachaMachine });
+    let d;
     if (!noanim) {
       nameEl.innerHTML = gxStageHtml();
       const stage = nameEl.querySelector('.gxStage');
       gxSeq = { skip: false };
       const skipBtn = $('gachaSkipBtn'); if (skipBtn) skipBtn.style.display = '';
-      await runGachaFx(stage, grade, outcome === 'new' && (grade === 'SSR' || grade === 'LR') && Math.random() < GACHA_FX_CFG.fakeoutChance, outcome, gachaMachine);
+      const fxInfo = apiPromise.then(res => {
+        const rs = res.results || [];
+        const nc = rs.filter(r => r.drop && !r.duplicate).length;
+        const dc = rs.filter(r => r.drop && r.duplicate).length;
+        const oc = nc > 0 ? 'new' : dc > 0 ? 'duplicate' : 'miss';
+        const vis = nc > 0 ? rs.filter(r => r.drop && !r.duplicate) : rs.filter(r => r.drop && r.duplicate);
+        const gs = vis.map(r => r.rarity || perkRarity(r.drop));
+        const gr = gs.length ? gs.reduce((x, y) => RARITY_ORDER.indexOf(y) > RARITY_ORDER.indexOf(x) ? y : x) : 'N';
+        return { grade: gr, outcome: oc, fakeout: oc === 'new' && (gr === 'SSR' || gr === 'LR') && Math.random() < GACHA_FX_CFG.fakeoutChance };
+      });
+      const fxDone = runGachaFxLive(stage, fxInfo, gachaMachine);
+      try { d = await apiPromise; } catch (e) { if (gxSeq) gxSeq.skip = true; await fxDone.catch(() => {}); throw e; }
+      await fxDone;
       gxSeq = null;
       if (skipBtn) skipBtn.style.display = 'none';
     } else {
+      d = await apiPromise;
       await new Promise(r => setTimeout(r, 60));
     }
+    const results = d.results || [];
+    const newCount = results.filter(r => r.drop && !r.duplicate).length;
+    const dupCount = results.filter(r => r.drop && r.duplicate).length;
+    const outcome = newCount > 0 ? 'new' : dupCount > 0 ? 'duplicate' : 'miss';
     acctGacha = { ...acctGacha, tickets: d.tickets, pity: d.pity, rate: d.rate != null ? d.rate : acctGacha.rate, guaranteeIn: d.guaranteeIn != null ? d.guaranteeIn : acctGacha.guaranteeIn, rarityWeights: d.rarityWeights || acctGacha.rarityWeights || null, shards: d.shards != null ? d.shards : acctGacha.shards, unowned: d.unowned != null ? d.unowned : acctGacha.unowned, total: acctGacha.total, byType: d.byType || acctGacha.byType || null, machines: d.machines || acctGacha.machines || [] };
     // Result grid; an SSR may hide behind a fake R tile and upgrade.
     const ssrIdx = results.findIndex(r => r.drop && !r.duplicate && ((r.rarity || perkRarity(r.drop)) === 'SSR' || (r.rarity || perkRarity(r.drop)) === 'LR'));
@@ -3603,11 +3623,15 @@ function gxConfetti(target, amount) {
    Same contract as the SUPERNOVA engine it replaces: overlay + SKIP via
    gxSeq, miss/duplicate stay quiet, calm mode halves the spectacle. */
 function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
-  const fxOutcome = outcome === 'miss' || outcome === 'duplicate' ? outcome : 'new';
+  const live = !!(grade && typeof grade.then === 'function');
+  const livePromise = live ? grade : null;
+  if (livePromise && livePromise.catch) livePromise.catch(() => {}); // mark handled early; the driver awaits it later
+  let fxOutcome = live ? 'new' : (outcome === 'miss' || outcome === 'duplicate' ? outcome : 'new');
   const calmMode = !!calm;
   const machineType = machine === 'ron' || machine === 'tsumo' ? machine : 'limited';
-  const finalGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
-  const gi = RARITY_ORDER.indexOf(finalGrade);
+  let finalGrade = live ? 'N' : (RARITY_ORDER.includes(grade) ? grade : 'N');
+  let gi = RARITY_ORDER.indexOf(finalGrade);
+  let fakeoutFlag = !!fakeout;
   return new Promise(resolve => {
     let done = false, raf = 0, parts = [], burstCount = 0;
     const ov = document.createElement('div');
@@ -3633,7 +3657,6 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
     const skipped = () => !!(gxSeq && gxSeq.skip);
     ov.querySelector('.svSkip').onclick = () => { if (gxSeq) gxSeq.skip = true; };
     requestAnimationFrame(() => ov.classList.add('svIn'));
-    // ---- circle state ----
     const st = { mode: 'assemble', t0: performance.now(), gradeIdx: 0, flash: 0, burstAt: 0, pillar: 0, crack: false };
     let rot = 0, lastNow = performance.now();
     function col(g) { return (SV_COLORS[g] || SV_COLORS.N); }
@@ -3661,7 +3684,6 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
       const rings = 2 + st.gradeIdx + (st.mode === 'burst' ? 0 : 0);
       const burstGrow = st.mode === 'burst' ? Math.min(1, (now - st.burstAt) / 700) : 0;
       const alphaBase = st.mode === 'burst' ? 1 - burstGrow * 0.85 : 1;
-      // light pillar (summon moment)
       if (st.pillar > 0) {
         const pw = R * (0.55 + 0.2 * Math.sin(now * 0.02)) * st.pillar;
         const grad = ctx.createLinearGradient(CX - pw, 0, CX + pw, 0);
@@ -3688,7 +3710,6 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
         ctx.beginPath(); ctx.arc(0, 0, rr, r0, r0 + sweep * Math.PI * 2); ctx.stroke();
         ctx.shadowBlur = 0;
         if (sweep > 0.92) {
-          // rune ticks on the outer ring, polygon on inner rings
           if (i === 0) {
             ctx.globalAlpha = 0.75 * alphaBase; ctx.lineWidth = 2;
             for (let k = 0; k < 48; k++) { const a = r0 + k / 48 * Math.PI * 2, l = k % 4 === 0 ? 11 : 6; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (rr - l), Math.sin(a) * (rr - l)); ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); ctx.stroke(); }
@@ -3702,18 +3723,15 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
           }
         }
       }
-      // core
       const pulse = 1 + 0.1 * Math.sin(now * 0.006) + st.flash * 0.25;
       ctx.globalAlpha = alphaBase;
       const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.3 * pulse);
       cg.addColorStop(0, 'rgba(255,255,255,.95)'); cg.addColorStop(0.35, colors[1] || colors[0]); cg.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, R * 0.3 * pulse, 0, 6.3); ctx.fill();
-      // rank-up flash ring
       if (st.flash > 0.02) {
         ctx.globalAlpha = st.flash * 0.8; ctx.strokeStyle = colors[1] || '#fff'; ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(0, 0, R * (1 + (1 - st.flash) * 0.45), 0, 6.3); ctx.stroke();
       }
-      // fakeout cracks
       if (st.crack) {
         ctx.globalAlpha = 0.85; ctx.strokeStyle = '#eafcff'; ctx.lineWidth = 1.4;
         for (let k = 0; k < 5; k++) { let a = k * 1.31 + 0.4, px = 0, py = 0; ctx.beginPath(); ctx.moveTo(0, 0); for (let seg = 1; seg <= 3; seg++) { a += (seg % 2 ? 0.35 : -0.3); px = Math.cos(a) * R * 0.3 * seg; py = Math.sin(a) * R * 0.3 * seg; ctx.lineTo(px, py); } ctx.stroke(); }
@@ -3764,6 +3782,19 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
     raf = requestAnimationFrame(frame);
     (async () => {
       try {
+        if (live) {
+          // FX starts immediately; the draw result arrives while the circle assembles.
+          onChargeStart();
+          await gxWait(calmMode ? 700 : 1100);
+          st.mode = 'charge';
+          const res = await livePromise.catch(() => null);
+          if (!res) { cleanup(); return; }
+          finalGrade = RARITY_ORDER.includes(res.grade) ? res.grade : 'N';
+          gi = RARITY_ORDER.indexOf(finalGrade);
+          fakeoutFlag = !!res.fakeout;
+          fxOutcome = res.outcome === 'miss' || res.outcome === 'duplicate' ? res.outcome : 'new';
+          ov.dataset.outcome = fxOutcome;
+        }
         if (fxOutcome === 'miss' || fxOutcome === 'duplicate') {
           st.mode = 'charge';
           await gxWait(fxOutcome === 'duplicate' ? 460 : 340);
@@ -3773,10 +3804,12 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
           playSfx('ui');
           await gxWait(skipped() ? 120 : 420);
         } else {
-          onChargeStart();
-          await gxWait(calmMode ? 700 : 1100); // rings assemble
-          st.mode = 'charge';
-          const stopAt = fakeout ? Math.max(1, gi - 1) : gi;
+          if (!live) {
+            onChargeStart();
+            await gxWait(calmMode ? 700 : 1100);
+            st.mode = 'charge';
+          }
+          const stopAt = fakeoutFlag ? Math.max(1, gi - 1) : gi;
           for (let sIdx = 1; sIdx <= stopAt; sIdx++) {
             if (skipped()) break;
             const g = RARITY_ORDER[sIdx];
@@ -3785,7 +3818,7 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
             if (!calmMode) fxShock(SV_COLORS[g][1], 0);
             await gxWait((g === 'SSR' || g === 'LR') ? 650 : 470);
           }
-          if ((finalGrade === 'SSR' || finalGrade === 'LR') && fakeout && !calmMode && !skipped()) {
+          if ((finalGrade === 'SSR' || finalGrade === 'LR') && fakeoutFlag && !calmMode && !skipped()) {
             st.crack = true;
             ov.classList.add('svGlitch');
             tier.textContent = 'SIGNAL LOST';
@@ -3831,6 +3864,13 @@ async function runGachaFx(stage, grade, fakeout, outcome, machine) {
   const machineDef = currentMachineDef();
   const machineType = machine === 'ron' || machine === 'tsumo' ? machine : 'limited';
   await scRunFx(finalGrade, fakeout, finalOutcome, gachaCalmMotion, machineType, machineDef && machineDef.theme);
+}
+async function runGachaFxLive(stage, resultPromise, machine) {
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion) { await resultPromise.catch(() => null); return; }
+  const machineDef = currentMachineDef();
+  const machineType = machine === 'ron' || machine === 'tsumo' ? machine : 'limited';
+  await scRunFx(resultPromise, false, 'new', gachaCalmMotion, machineType, machineDef && machineDef.theme);
 }
 function gxFrameHtml(grade, inner) {
   const safeGrade = RARITY_ORDER.includes(grade) ? grade : 'N';
