@@ -577,9 +577,11 @@
       </div>
       <div id="acctFormal" style="display:none">
         <p class="muted">正式アカウント（ユーザー名：<span id="acctUsername"></span>）</p>
-        <button class="sub" id="logoutBtn">ログアウト</button>
-        <p class="muted" id="logoutMsg"></p>
       </div>
+      <div class="row">
+        <button class="sub" id="logoutBtn">ログアウト</button>
+      </div>
+      <p class="muted" id="logoutMsg"></p>
       <div class="row">
         <button class="sub" onclick="showHomePanel('stats')">戦績・対局履歴を見る</button>
       </div>
@@ -1194,6 +1196,7 @@ $('joinBtn').onclick = async () => {
 let acctPerks = null; // { catalog, perks, equipped } from /api/account/me (A5)
 let acctTitles = null; // { titles, equipped } from /api/account/me (Locker)
 let acctIsAdmin = false; // admin accounts (server-side ADMIN_PLAYER_CODES) may preview effects
+let acctIsGuest = false; // guest accounts cannot log back in after logout
 let lockerCat = 'fx';
 let lockerFxType = 'ron';
 function readLockerSortPreference(key, fallback, allowed) {
@@ -1404,7 +1407,7 @@ async function loadAccount(){
     const r = await fetch('/api/account/me', { cache: 'no-store' });
     if (!r.ok) {
       if (!nameGateDone) { nameGateDone = true; if (await bootstrapAccount()) return loadAccount(); }
-      $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; return; }
+      $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; acctIsGuest = false; return; }
     const d = await r.json();
     $('acctCode').textContent = d.player_code;
     myPlayerCode = d.player_code || '';
@@ -1421,6 +1424,7 @@ async function loadAccount(){
     const gi = $('gachaInfo');
     if (gi) gi.textContent = d.gacha ? (d.gacha.unowned > 0 ? `ガチャ券：${d.gacha.tickets} 枚（和了で1枚もらえます）。ホームの「ガチャ」から回せます` : `ガチャ券：${d.gacha.tickets} 枚（演出は全部集めました！）。ホームの「ガチャ」から回せます`) : '';
     acctIsAdmin = !!d.is_admin;
+    acctIsGuest = !!d.is_guest;
     renderPerks();
     renderTitles();
     renderGachaList();
@@ -1434,7 +1438,7 @@ async function loadAccount(){
     const titleName = acctTitles.equipped ? ((acctTitles.titles.find(t => t.id === acctTitles.equipped) || {}).name || '') : '';
     setStatusCard(d.name, `ID：${d.player_code}（${d.is_guest ? 'ゲスト' : (d.username || '正式')}）`, `${titleName ? `称号：${titleName}／` : ''}ロン：${fxName(acctPerks.equipped.ron)}／ツモ：${fxName(acctPerks.equipped.tsumo)}`);
     refreshMailboxBadge();
-  } catch(e) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; setMailBadge(0); }
+  } catch(e) { $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; acctIsGuest = false; setMailBadge(0); }
 }
 // ---------------- Persistent mailbox ----------------
 let mailboxItems = [];
@@ -2366,6 +2370,7 @@ $('loginBtn').onclick = async () => {
   } catch(e) { $('loginMsg').textContent = e.message; }
 };
 $('logoutBtn').onclick = async () => {
+  if (acctIsGuest && !confirm('ゲストアカウントはログアウトすると、もう戻れません。\n演出・称号・ガチャ券・フレンド・戦績などのデータは引き継げなくなります。\nデータを残したい場合は、先に正式アカウント登録をしてください。\n\n本当にログアウトしますか？')) return;
   try {
     await fetch('/api/account/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     nameGateDone = true; // do not immediately issue a fresh guest + name gate
