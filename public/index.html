@@ -3785,7 +3785,7 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
         if (live) {
           // FX starts immediately; the draw result arrives while the circle assembles.
           onChargeStart();
-          await gxWait(calmMode ? 700 : 1100);
+          await gxWait(calmMode ? 260 : 420);
           st.mode = 'charge';
           const res = await livePromise.catch(() => null);
           if (!res) { cleanup(); return; }
@@ -3797,12 +3797,12 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
         }
         if (fxOutcome === 'miss' || fxOutcome === 'duplicate') {
           st.mode = 'charge';
-          await gxWait(fxOutcome === 'duplicate' ? 460 : 340);
+          await gxWait(fxOutcome === 'duplicate' ? 220 : 180);
           setTier(finalGrade, false);
           tier.textContent = fxOutcome === 'duplicate' ? 'DUPLICATE' : 'NO DROP';
           spawnSoft(fxOutcome === 'duplicate' ? 26 : 10, finalGrade);
           playSfx('ui');
-          await gxWait(skipped() ? 120 : 420);
+          await gxWait(skipped() ? 80 : 180);
         } else {
           if (!live) {
             onChargeStart();
@@ -3816,16 +3816,16 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
             setTier(g, true); st.flash = 1;
             onRankUp(g);
             if (!calmMode) fxShock(SV_COLORS[g][1], 0);
-            await gxWait((g === 'SSR' || g === 'LR') ? 650 : 470);
+            await gxWait((g === 'SSR' || g === 'LR') ? 280 : 220);
           }
           if ((finalGrade === 'SSR' || finalGrade === 'LR') && fakeoutFlag && !calmMode && !skipped()) {
             st.crack = true;
             ov.classList.add('svGlitch');
             tier.textContent = 'SIGNAL LOST';
             onFakeoutGlitch();
-            await new Promise(r => setTimeout(r, 320));
+            await gxWait(160);
             black.classList.add('svOn');
-            await new Promise(r => setTimeout(r, 580));
+            await gxWait(220);
             black.classList.remove('svOn');
             ov.classList.remove('svGlitch');
             st.crack = false;
@@ -3842,7 +3842,7 @@ function scRunFx(grade, fakeout, outcome, calm, machine, theme) {
           if (!calmMode && navigator.vibrate) { try { navigator.vibrate(finalGrade === 'LR' ? [50, 30, 60, 30, 120] : finalGrade === 'SSR' ? [40, 30, 90] : finalGrade === 'SR' ? [30, 20, 60] : [20, 15, 35]); } catch (_) {} }
           playSfx('thump');
           if (finalGrade === 'SR' || finalGrade === 'SSR' || finalGrade === 'LR') playSfx('ron');
-          await gxWait(skipped() ? 380 : ((finalGrade === 'SSR' || finalGrade === 'LR') ? 1100 : 850));
+          await gxWait(skipped() ? 120 : ((finalGrade === 'SSR' || finalGrade === 'LR') ? 420 : 300));
         }
       } catch (_) { /* FX must never break the pull flow */ }
       cleanup();
