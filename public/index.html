@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>麻雀</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#050f1c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="麻雀">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <style>/* ---- NEXUSテーマ：ダークグリーン × 水色(#55D6F5) × ブルー × シルバー ---- */
   *{ box-sizing: border-box; }/* prevent double-tap zoom during fast play (pinch zoom stays) */
   html, body{ touch-action: manipulation; }button, input, select, textarea, a, label{ touch-action: manipulation; }body{ margin:0; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background:#04120d; color:#eaf6f8; display:flex; flex-direction:column; min-height:100dvh; }header{ padding:6px 12px; background:#061a13; border-bottom:1px solid rgba(85,214,245,.45); display:flex; justify-content:space-between; align-items:center; }header h1{ font-size:17px; margin:0; letter-spacing:2px; color:#dfe9ec; }header h1 .accent{ color:#55D6F5; }header #roomInfo{ color:#9fdcef; font-size:14px; }main{ max-width:980px; width:100%; margin:0 auto; padding:12px; flex:1; min-height:0; display:flex; flex-direction:column; }body{ padding-bottom: env(safe-area-inset-bottom); }.card{ background:#0a2018; border:1px solid rgba(199,208,214,.35); border-radius:10px; padding:16px; margin-bottom:16px; box-shadow:0 2px 10px rgba(0,0,0,.35); }.card h2, .card h3{ color:#d7f3fb; }input, select, button{ font-size:16px; padding:8px 10px; border-radius:6px; border:1px solid rgba(199,208,214,.55); }input, select{ background:#0d2a20; color:#eaf6f8; }button{ background:#55D6F5; color:#04202b; border:none; cursor:pointer; font-weight:bold; }button:disabled{ opacity:.45; cursor:default; }button.sub{ background:#1c2f2a; color:#d7e6ea; border:1px solid rgba(199,208,214,.55); }button.danger{ background:#d9534f; color:#fff; }.row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }.tile{ display:inline-flex; align-items:center; justify-content:center; width:38px; height:52px; background:linear-gradient(180deg,#fffef9 0%,#fdf6e0 52%,#f3e9cd 84%,#e7d9b8 100%); color:#20302a; border-radius:5px; border:1px solid #b3a888; box-shadow:inset 0 -4px 0 rgba(120,100,60,.22), inset 0 2px 0 #ffffff, inset 0 7px 6px -5px rgba(255,255,255,.95), inset 0 0 0 1px rgba(255,255,255,.35), 0 .16em 0 #cdbd97, 0 .34em .4em rgba(0,0,0,.45); font-size:17px; font-weight:bold; margin:1px; user-select:none; position:relative; }.tile svg{ width:96%; height:96%; display:block; }.faceTxt{ display:flex; flex-direction:column; align-items:center; line-height:1.02; font-family:"Hiragino Mincho ProN", "YuMincho", "Yu Mincho", serif; text-shadow:0 1px 0 rgba(255,255,255,.7), 0 -1px 1px rgba(30,30,20,.22); }.faceWrap{ position:relative; display:inline-flex; align-items:center; justify-content:center; width:100%; height:100%; }.souNum{ position:absolute; right:1%; bottom:0; font-size:.68em; font-weight:bold; color:#14532d; background:rgba(255,255,255,.9); border:1px solid rgba(20,83,45,.35); border-radius:3px; padding:0 2px; line-height:1.25; }.souNum.pin{ color:#1c46a8; border-color:rgba(28,70,168,.35); }.faceTxt .ftNum{ font-size:1.02em; color:#1d2f6e; }.faceTxt .ftSuit{ font-size:.72em; color:#c62f2f; }.faceTxt.honor{ font-size:1.12em; }.tile.red::after{ content:''; position:absolute; top:4%; right:5%; width:20%; height:14%; background:#d23c3c; border-radius:50%; box-shadow:0 0 0 1.5px #fff inset; }.tile.back{ background:radial-gradient(circle at 50% 36%, rgba(255,255,255,.28) 0 16%, rgba(255,255,255,0) 17%), linear-gradient(180deg,#14a05c,#0a5c36); border-color:#084a2c; box-shadow:inset 0 0 0 3px rgba(255,255,255,.14), inset 0 -3px 0 rgba(0,0,0,.25), 0 2px 3px rgba(0,0,0,.4); }.tile.small{ width:26px; height:36px; font-size:12px; }.tile.back{ background:linear-gradient(180deg, rgba(255,255,255,.17) 0%, rgba(255,255,255,0) 40%, rgba(0,0,0,.16) 54%, rgba(255,255,255,.08) 56%, rgba(0,0,0,.22) 100%), linear-gradient(180deg,#17a866,#0a5c36); color:#17573a; box-shadow:inset 0 0 0 2px rgba(255,255,255,.13), inset 0 -3px 0 rgba(0,0,0,.25), 0 .16em 0 #9c641f, 0 .34em .4em rgba(0,0,0,.45); }.tile.red{ color:#c0392b; }.tile.honor{ color:#14532d; }.tile.man{ color:#1d4ed8; }.tile.pin{ color:#be185d; }.tile.sou{ color:#15803d; }button.tile{ cursor:pointer; padding:0; }button.tile:hover{ transform:translateY(-6px); }button.tile:disabled{ cursor:default; }button.tile:disabled:hover{ transform:none; }.playerBox{ background:#0a2018; border:1px solid rgba(199,208,214,.25); border-radius:8px; padding:10px; margin-bottom:10px; }.playerBox.current{ outline:3px solid #55D6F5; }.playerBox.me{ background:#0f2f23; }.discards{ min-height:40px; }.muted{ color:#9db8ad; font-size:13px; }.big{ font-size:22px; font-weight:bold; letter-spacing:3px; }#log{ font-size:13px; color:#bfe9f5; white-space:pre-line; max-height:88px; overflow-y:auto; }.meld{ display:inline-block; margin-right:8px; background:#0003; border-radius:4px; padding:2px; }/* ---- 2D卓表示（PHASE 2.3: 3Dを廃止し2D専用に再構築） ---- */
@@ -240,6 +248,7 @@
 .titleBtn.primary span{ color:rgba(3,34,46,.75); }
 .titleBtn:disabled{ opacity:.5; }
 #titleMsg{ min-height:18px; font-size:13px; color:#ffd9d9; text-align:center; }
+#titleInstallBtn{ position:absolute; right:14px; bottom:calc(16px + env(safe-area-inset-bottom)); min-height:40px; padding:8px 14px; border-radius:999px; background:rgba(9,30,22,.62); border:1px solid rgba(85,214,245,.55); color:#d7f3fb; font-size:13px; }
 #titleSkipBtn{ background:none; border:none; color:rgba(215,243,251,.65); font-size:13px; text-decoration:underline; padding:6px; }
 #titleLoginForm{ position:absolute; left:50%; bottom:9%; transform:translateX(-50%); width:min(88vw,360px); box-sizing:border-box; padding:18px; border-radius:16px; background:rgba(7,26,19,.88); border:1px solid rgba(85,214,245,.55); box-shadow:0 0 18px rgba(85,214,245,.22), 0 18px 44px rgba(0,0,0,.5); cursor:default; }
 #titleLoginForm h2{ margin:0 0 12px; font-size:18px; text-align:center; color:#eaf6f8; }
@@ -1150,6 +1159,7 @@ body.noanim #titleTap{ animation:none; }
     <button id="titleLoginBack" onclick="titleBackToChoice()">もどる</button>
   </div>
   <div class="hudVersion">麻雀</div>
+  <button id="titleInstallBtn" style="display:none" onclick="titleInstall(event)">ホーム画面に追加</button>
 </div>
 <script src="/js/vfx/vfx-lightning.js"></script>
 <script src="/js/vfx/vfx-ron-specials.js"></script>
@@ -2539,6 +2549,20 @@ $('titleLoginPassword').addEventListener('keydown', e => { if (e.key === 'Enter'
 if (loadSavedSession()) { titleState = 'done'; hideTitle(); }
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+}
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const b = $('titleInstallBtn'); if (b) b.style.display = '';
+});
+async function titleInstall(ev){
+  if (ev) ev.stopPropagation();
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  try { await deferredInstallPrompt.userChoice; } catch(e) {}
+  deferredInstallPrompt = null;
+  const b = $('titleInstallBtn'); if (b) b.style.display = 'none';
 }
 async function tryResume(){
   const s = loadSavedSession();

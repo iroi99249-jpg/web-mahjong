@@ -4,8 +4,8 @@
  * Static files: network-first (always fresh when the server is up),
  * cache fallback when the network is slow, down, or returns 502/503/504.
  * API requests are never cached. */
-const CACHE = 'nexus-mahjong-v1';
-const ASSETS = ['/', '/js/vfx/vfx-lightning.js', '/js/vfx/vfx-ron-specials.js', '/js/vfx/vfx-tester.js'];
+const CACHE = 'nexus-mahjong-v2';
+const ASSETS = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/js/vfx/vfx-lightning.js', '/js/vfx/vfx-ron-specials.js', '/js/vfx/vfx-tester.js'];
 const NETWORK_TIMEOUT_MS = 2500;
 
 self.addEventListener('install', event => {

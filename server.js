@@ -16,6 +16,10 @@ const accountDb = require('./db');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const ICON_FILES = {};
+for (const [iconPath, iconB64] of Object.entries(require('./icons.js'))) {
+  ICON_FILES[iconPath] = Buffer.from(iconB64, 'base64');
+}
 // Anti-stall timeouts (milliseconds). Overridable via environment variables.
 function timeoutFromEnv(name, fallback) {
   const v = Number(process.env[name]);
@@ -2318,6 +2322,10 @@ const server = http.createServer(async (req, res) => {
       if (stateMember.accountId) touchAccountSeen(stateMember.accountId);
       return sendJSON(res, 200, publicState(room, pid));
     }
+    if (req.method === 'GET' && ICON_FILES[url.pathname]) {
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(ICON_FILES[url.pathname]);
+    }
     // static files (PHASE 1 / Ver.1.1.0: cache control, gzip, security headers)
     let filePath = url.pathname === '/' ? '/index.html' : url.pathname;
     filePath = path.normalize(path.join(PUBLIC_DIR, filePath));
@@ -2325,7 +2333,7 @@ const server = http.createServer(async (req, res) => {
     fs.stat(filePath, (statErr, stat) => {
       if (statErr || !stat.isFile()) { res.writeHead(404); return res.end('Not Found'); }
       const ext = path.extname(filePath);
-      const type = ext === '.html' ? 'text/html; charset=utf-8' : ext === '.js' ? 'text/javascript' : ext === '.css' ? 'text/css' : 'application/octet-stream';
+      const type = ext === '.html' ? 'text/html; charset=utf-8' : ext === '.js' ? 'text/javascript' : ext === '.css' ? 'text/css' : ext === '.png' ? 'image/png' : ext === '.webmanifest' ? 'application/manifest+json' : ext === '.ico' ? 'image/x-icon' : ext === '.svg' ? 'image/svg+xml' : 'application/octet-stream';
       const headers = {
         'Content-Type': type,
         'Cache-Control': 'no-cache',
