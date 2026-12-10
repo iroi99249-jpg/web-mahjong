@@ -1275,7 +1275,7 @@ async function loadStats(){
   showStatsCat(statsCat);
   $('statsMsg').textContent = '';
   try {
-    const r = await fetch('/api/account/stats');
+    const r = await fetch('/api/account/stats', { cache: 'no-store' });
     if (!r.ok) throw new Error('stats');
     renderStatsSummary(await r.json());
   } catch (e) {
@@ -1308,7 +1308,7 @@ function renderStatsSummary(d){
 }
 async function loadHistoryPage(append){
   try {
-    const r = await fetch('/api/account/history?limit=20&offset=' + statsHistoryOffset);
+    const r = await fetch('/api/account/history?limit=20&offset=' + statsHistoryOffset, { cache: 'no-store' });
     if (!r.ok) throw new Error('history');
     renderStatsHistory(await r.json(), append);
   } catch (e) {
@@ -1396,7 +1396,7 @@ function showNameGate(){
 }
 async function loadAccount(){
   try {
-    const r = await fetch('/api/account/me');
+    const r = await fetch('/api/account/me', { cache: 'no-store' });
     if (!r.ok) {
       if (!nameGateDone) { nameGateDone = true; if (await bootstrapAccount()) return loadAccount(); }
       $('accountCard').style.display = 'none'; $('acctUnavailable').style.display = ''; $('lockerBody').style.display = 'none'; $('lockerUnavailable').style.display = ''; setStatusCard('ゲスト', 'ID：—', 'アカウント未設定'); acctPerks = null; acctTitles = null; acctIsAdmin = false; return; }
@@ -1446,7 +1446,7 @@ function setMailBadge(count) {
 }
 async function refreshMailboxBadge() {
   try {
-    const r = await fetch('/api/mailbox?limit=1');
+    const r = await fetch('/api/mailbox?limit=1', { cache: 'no-store' });
     if (!r.ok) { setMailBadge(0); return; }
     const d = await r.json();
     setMailBadge(d.unreadCount || 0);
@@ -1583,7 +1583,7 @@ async function loadMailbox(reset) {
     $('mailDetail').style.display = 'none';
   }
   try {
-    const r = await fetch('/api/mailbox?limit=20&offset=' + mailboxOffset);
+    const r = await fetch('/api/mailbox?limit=20&offset=' + mailboxOffset, { cache: 'no-store' });
     if (r.status === 401 || r.status === 503) {
       $('mailUnavailable').style.display = '';
       $('mailList').innerHTML = '';
@@ -2195,7 +2195,7 @@ function renderFriends(){
 }
 async function loadFriends(){
   try {
-    const r = await fetch('/api/friends');
+    const r = await fetch('/api/friends', { cache: 'no-store' });
     if (!r.ok) { friendsData = null; $('friendsBody').style.display = 'none'; $('friendUnavailable').style.display = ''; renderFriends(); return; }
     friendsData = await r.json();
     $('friendsBody').style.display = '';

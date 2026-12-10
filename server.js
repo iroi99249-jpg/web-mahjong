@@ -1226,7 +1226,7 @@ function readBody(req) {
 }
 function sendJSON(res, status, obj, headers) {
   const body = JSON.stringify(obj);
-  res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, headers || {}));
+  res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, headers || {}));
   res.end(body);
 }
 function findRoom(reqBody) { return rooms.get((reqBody.code || '').toUpperCase()); }
