@@ -257,12 +257,35 @@
 #titleLoginSubmit{ width:100%; min-height:50px; font-size:17px; font-weight:bold; border:none; border-radius:12px; color:#03222e; background:linear-gradient(180deg, #9deeff 0%, #55D6F5 52%, #3fb2dd 53%, #1f7ea8 100%); }
 #titleLoginSubmit:disabled{ opacity:.5; }
 #titleLoginBack{ width:100%; margin-top:10px; padding:8px; background:none; border:none; color:rgba(215,243,251,.75); font-size:14px; }
+#loadingScreen{ position:fixed; inset:0; z-index:160; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px; background:radial-gradient(65% 32% at 50% 61%, rgba(255,190,90,.22), rgba(255,190,90,0) 70%), linear-gradient(180deg, #050f1c 0%, #082b36 36%, #0d4a34 58%, #09331f 76%, #03150b 100%); transition:opacity .4s ease; }
+#loadingScreen.hide{ opacity:0; pointer-events:none; }
+#loadingLogo{ font-size:clamp(56px, 18vw, 92px); font-weight:bold; letter-spacing:6px; color:#eef7f9; text-shadow:0 0 22px rgba(85,214,245,.35), 0 2px 0 rgba(0,0,0,.4); }
+.loadTiles{ display:flex; gap:12px; }
+.loadTile{ width:44px; height:60px; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:bold; font-family:"Hiragino Mincho ProN", "YuMincho", "Yu Mincho", serif; color:#20302a; background:linear-gradient(180deg,#fffef9 0%,#fdf6e0 52%,#f3e9cd 84%,#e7d9b8 100%); border:1px solid #b3a888; border-radius:7px; box-shadow:inset 0 -4px 0 rgba(120,100,60,.22), 0 6px 14px rgba(0,0,0,.45); animation:loadBounce 1.05s ease-in-out infinite; }
+.loadTile.t2{ animation-delay:.16s; color:#15803d; }
+.loadTile.t3{ animation-delay:.32s; color:#c62f2f; }
+@keyframes loadBounce{ 0%,100%{ transform:translateY(0); } 38%{ transform:translateY(-16px); } 62%{ transform:translateY(0); } }
+.loadBar{ width:min(64vw,300px); height:6px; border-radius:999px; background:rgba(255,255,255,.12); overflow:hidden; }
+.loadBarFill{ width:38%; height:100%; border-radius:999px; background:linear-gradient(90deg, rgba(85,214,245,0), #55D6F5, rgba(85,214,245,0)); animation:loadSlide 1.25s ease-in-out infinite; }
+@keyframes loadSlide{ 0%{ transform:translateX(-110%); } 100%{ transform:translateX(280%); } }
+#loadingMsg{ font-size:15px; letter-spacing:3px; color:#d7f3fb; }
+#loadingTip{ max-width:min(84vw,420px); text-align:center; font-size:13px; line-height:1.7; color:rgba(215,243,251,.62); padding:0 16px; min-height:44px; }
+body.noanim #loadingScreen{ transition:none; }
+body.noanim .loadTile, body.noanim .loadBarFill{ animation:none; }
+@media (prefers-reduced-motion: reduce){ #loadingScreen{ transition:none; } .loadTile, .loadBarFill{ animation:none; } }
 body.noanim #titleScreen{ transition:none; }
 body.noanim #titleTap{ animation:none; }
 @media (prefers-reduced-motion: reduce){ #titleScreen{ transition:none; } #titleTap{ animation:none; } }
 </style>
 </head>
 <body>
+<div id="loadingScreen" aria-label="読み込み中">
+  <div id="loadingLogo">麻雀</div>
+  <div class="loadTiles" aria-hidden="true"><div class="loadTile t1">東</div><div class="loadTile t2">發</div><div class="loadTile t3">中</div></div>
+  <div class="loadBar" aria-hidden="true"><div class="loadBarFill"></div></div>
+  <div id="loadingMsg">読み込み中…</div>
+  <div id="loadingTip"></div>
+</div>
 <header><h1>麻雀</h1><span id="roomInfo"></span></header>
 <main>
   <!-- ホーム -->
@@ -2550,6 +2573,39 @@ if (loadSavedSession()) { titleState = 'done'; hideTitle(); }
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 }
+// ---------------- loading screen ----------------
+const LOADING_TIPS = [
+  '和了するとガチャ券が1枚もらえる。ホームの「ガチャ」から回せるよ',
+  '演出はロッカーで装備できる。和了した人の演出が全員に表示される',
+  '初心者向けのアシストモードは設定からONにできる。おすすめ捨て牌を教えてくれる',
+  'リーチ後に見逃した牌ではロンできない（フリテン）。捨て牌には注意',
+  'フレンドはプレイヤーコード（8文字）で申請できる。アカウント画面で確認しよう',
+  'ドラ表示牌の次の牌がドラ。赤い5もドラとして数える',
+  '3人対戦では萬子は一と九だけ。チーはできない',
+  'ゲストのまま遊べるけど、正式登録すると別の端末でも同じアカウントで遊べる'
+];
+let loadingTipTimer = null;
+let loadingMsgTimers = [];
+function startLoading(){
+  const tipEl = $('loadingTip');
+  let i = Math.floor(Math.random() * LOADING_TIPS.length);
+  const showTip = () => { if (tipEl) tipEl.textContent = '💡 ' + LOADING_TIPS[i++ % LOADING_TIPS.length]; };
+  showTip();
+  loadingTipTimer = setInterval(showTip, 3600);
+  loadingMsgTimers = [
+    setTimeout(() => { const m = $('loadingMsg'); if (m) m.textContent = 'サーバーを起こしています…'; }, 8000),
+    setTimeout(() => { const m = $('loadingMsg'); if (m) m.textContent = 'もう少しお待ちください…'; }, 25000)
+  ];
+}
+function hideLoading(){
+  if (loadingTipTimer) { clearInterval(loadingTipTimer); loadingTipTimer = null; }
+  loadingMsgTimers.forEach(clearTimeout); loadingMsgTimers = [];
+  const el = $('loadingScreen');
+  if (!el || el.classList.contains('hide')) return;
+  el.classList.add('hide');
+  setTimeout(() => { el.style.display = 'none'; }, 450);
+}
+startLoading();
 let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
@@ -2576,7 +2632,8 @@ async function tryResume(){
     /* network errors keep the saved session for the next load */
   }
 }
-tryResume();
+const resumePromise = tryResume();
+Promise.allSettled([firstAccountLoad, resumePromise, new Promise(r => setTimeout(r, 700))]).then(hideLoading);
 $('startBtn').onclick = async () => {
   try { await api('/api/start', { code, playerId, epoch: myEpoch }); poll(); }
   catch(e){ $('lobbyError').textContent = e.message; }
