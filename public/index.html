@@ -372,7 +372,7 @@
               </section>
               <p class="muted" id="lockerMsg"></p>
               <p class="muted" id="gachaInfo"></p>
-              <p class="muted">装備した演出は、和了したときに同じ対局の全員に表示されます。新しい演出は、和了したときのガチャか、特別コード（「コード」のページ）で解放できます。</p>
+              <p class="muted">装備した演出は、和了したときに同じ対局の全員に表示されます。新しい演出は、和了で集まるガチャ券で回すガチャか、特別コード（「コード」のページ）で解放できます。</p>
             </div>
             <div id="lockerPageTitle" style="display:none">
               <div id="lockerTitles"></div>
@@ -513,7 +513,7 @@
             </div>
           </div>
           <div class="gxPullDock">
-            <button class="gachaBig" id="gachaPullBtn"><span>カプセルを開封する</span><small>1 TICKET</small></button>
+            <button class="gachaBig" id="gachaPullBtn"><span>ガチャを引く</span><small>1 TICKET</small></button>
             <button class="gachaBig gxPull10" id="gachaPull10Btn"><span>10連チャレンジ</span><small>10 TICKETS</small></button>
           </div>
           <p class="muted" id="gachaMsg"></p>
@@ -669,14 +669,14 @@
           <label>添付報酬
             <select id="adminMailRewardType" onchange="updateAdminMailReward()">
               <option value="none">報酬なし</option>
-              <option value="gacha_ticket">ガチャチケット</option>
+              <option value="gacha_ticket">ガチャ券</option>
               <option value="perk">特別演出</option>
             </select>
           </label>
           <label id="adminMailRewardValueWrap" style="display:none">報酬内容
             <select id="adminMailRewardValue"></select>
           </label>
-          <label id="adminMailTicketWrap" style="display:none">チケット枚数（1〜100）
+          <label id="adminMailTicketWrap" style="display:none">ガチャ券の枚数（1〜100）
             <input id="adminMailTicketCount" type="number" min="1" max="100" value="1" inputmode="numeric">
           </label>
           <label>受取期限（任意）
@@ -1026,7 +1026,7 @@
               <div class="helpSectionTitle"><span>05</span><h3>演出・称号・ガチャ</h3></div>
         <div class="helpActionGrid">
           <article class="helpAction"><span class="helpActionIcon">演</span><strong>ロッカー</strong><p>ロン演出・ツモ演出・称号を確認して装備できます。</p></article>
-          <article class="helpAction"><span class="helpActionIcon">券</span><strong>ガチャ</strong><p>対局で和了するとガチャ券を1枚獲得。特別演出を集められます。</p></article>
+          <article class="helpAction"><span class="helpActionIcon">券</span><strong>ガチャ</strong><p>対局で和了するとガチャ券を1枚獲得。特別演出を集められます。すでに持っている演出が被ると「かけら」に変わり、8個集めるとガチャ券1枚と交換できます。</p></article>
           <article class="helpAction"><span class="helpActionIcon">鍵</span><strong>特別コード</strong><p>ロッカーの「コード」から入力すると、対応する演出や称号が解放されます。</p></article>
           <article class="helpAction"><span class="helpActionIcon">称</span><strong>称号</strong><p>解放した称号を装備すると、対局中の名前の横に表示されます。</p></article>
         </div>
@@ -1419,7 +1419,7 @@ async function loadAccount(){
     acctGacha = d.gacha || null;
     renderGacha();
     const gi = $('gachaInfo');
-    if (gi) gi.textContent = d.gacha ? (d.gacha.unowned > 0 ? `ガチャ券：${d.gacha.tickets} 枚（和了で1枚もらえます）。ホームの「ガチャ」から回せます` : 'ガチャ：演出を全部集めました！') : '';
+    if (gi) gi.textContent = d.gacha ? (d.gacha.unowned > 0 ? `ガチャ券：${d.gacha.tickets} 枚（和了で1枚もらえます）。ホームの「ガチャ」から回せます` : `ガチャ券：${d.gacha.tickets} 枚（演出は全部集めました！）。ホームの「ガチャ」から回せます`) : '';
     acctIsAdmin = !!d.is_admin;
     renderPerks();
     renderTitles();
@@ -1536,7 +1536,7 @@ function mailDate(value) {
   catch (e) { return '日時不明'; }
 }
 function mailRewardName(reward) {
-  if (reward.type === 'gacha_ticket') return 'ガチャチケット × ' + Number(reward.count || 0);
+  if (reward.type === 'gacha_ticket') return 'ガチャ券 × ' + Number(reward.count || 0);
   if (reward.type === 'perk') return reward.name || ((acctPerks && acctPerks.catalog.find(p => p.id === reward.perk_id) || {}).name) || '特別演出';
   if (reward.type === 'title') return reward.name || '称号';
   return '報酬';
@@ -2376,7 +2376,7 @@ function enterLobby(){
   $('homeView').style.display = 'none';
   $('lobbyView').style.display = '';
   if (nameDefaultedNote) {
-    $('lobbyNote').textContent = 'その名前は使えないため、アカウントは仮の名前で作られました。次にホームを開いたとき、アカウント欄から変更できます。';
+    $('lobbyNote').textContent = 'その名前は使えないため、アカウントは仮の名前で作られました。アカウント画面から変更できます。';
     $('lobbyNote').style.display = '';
     nameDefaultedNote = false;
   } else {
@@ -3908,7 +3908,7 @@ function toggleGachaMotion() {
     <input id="nameGateInput" maxlength="16" placeholder="名前（16文字まで）" autocomplete="off" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #2b5873;background:#081722;color:#fff;font-size:16px">
     <div id="nameGateError" style="color:#ff9c9c;font-size:12px;min-height:16px;margin:8px 0 4px"></div>
     <button id="nameGateBtn" style="width:100%;padding:12px;border-radius:10px;border:none;background:#ffd94d;color:#231a00;font-weight:800;font-size:15px">この名前ではじめる</button>
-    <p style="font-size:11px;color:#9db8c6;margin:10px 0 0">名前はあとから設定画面でも変えられます</p>
+    <p style="font-size:11px;color:#9db8c6;margin:10px 0 0">名前はあとからアカウント画面で変えられます</p>
   </div>
 </div>
 </body>
