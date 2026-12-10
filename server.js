@@ -445,6 +445,7 @@ function scorePoints(han, fu, isDealer, isTsumo, yakuman) {
 
 // ---------------------------------------------------------------- rooms / game flow
 const rooms = new Map();
+const activityRooms = new Map(); // Discord Activity instanceId -> room code
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function newCode() {
   let code;
@@ -1267,14 +1268,23 @@ function parseCookies(req) {
   return out;
 }
 
-function sessionCookieHeader(token) {
-  return SESSION_COOKIE + '=' + token + '; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=' + SESSION_COOKIE_MAX_AGE;
+const DISCORD_ACTIVITY_ORIGIN = 'https://1580641635635691563.discordsays.com';
+function isDiscordActivityRequest(req) {
+  const o = req && req.headers && (req.headers.origin || req.headers.referer);
+  return typeof o === 'string' && o.startsWith(DISCORD_ACTIVITY_ORIGIN);
+}
+function sessionCookieHeader(token, req) {
+  // Inside the Discord Activity iframe the session cookie must be
+  // SameSite=None + Partitioned or the browser will not store/send it.
+  const attrs = isDiscordActivityRequest(req) ? 'SameSite=None; Partitioned' : 'SameSite=Lax';
+  return SESSION_COOKIE + '=' + token + '; HttpOnly; Secure; ' + attrs + '; Path=/; Max-Age=' + SESSION_COOKIE_MAX_AGE;
 }
 
 function accountOriginAllowed(req) {
   const o = req.headers && req.headers.origin;
   if (typeof o !== 'string' || !o) return false;
   if (ACCOUNT_ORIGINS.includes(o)) return true;
+  if (o === DISCORD_ACTIVITY_ORIGIN) return true;
   try {
     const u = new URL(o);
     return (u.hostname === 'localhost' || u.hostname === '127.0.0.1') && (u.protocol === 'http:' || u.protocol === 'https:');
@@ -1446,7 +1456,7 @@ async function ensureAccount(req, displayName) {
     if (!st.configured || st.mode !== 'ok') return { account: null, setCookie: null };
     if (!guestIssueAllowed(clientIpKey(req))) return { account: null, setCookie: null };
     const g = await accountDb.createGuestAccount(displayName);
-    if (g.ok) { touchAccountSeen(g.account.id); return { account: g.account, setCookie: sessionCookieHeader(g.token), nameDefaulted: g.nameDefaulted === true }; }
+    if (g.ok) { touchAccountSeen(g.account.id); return { account: g.account, setCookie: sessionCookieHeader(g.token, req), nameDefaulted: g.nameDefaulted === true }; }
     return { account: null, setCookie: null };
   } catch (e) {
     return { account: null, setCookie: null };
@@ -1483,6 +1493,38 @@ const server = http.createServer(async (req, res) => {
       const joinedBody = { code: room.code, playerId: p.id, epoch: p.epoch };
       if (acc.nameDefaulted) joinedBody.nameDefaulted = true;
       return sendJSON(res, 200, joinedBody, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
+    }
+    if (url.pathname === '/api/activity/room' && req.method === 'POST') {
+      // Discord Activity: everyone launching the same instance lands in
+      // the same room. First caller creates it, later callers join.
+      const b = await readBody(req);
+      const instanceId = String(b.instanceId || '');
+      if (!/^[A-Za-z0-9_-]{8,128}$/.test(instanceId)) return sendJSON(res, 400, { error: 'instanceIdが不正です' });
+      const name = String(b.name || 'プレイヤー').slice(0, 16);
+      let room = rooms.get(activityRooms.get(instanceId) || '');
+      if (room && room.phase !== 'lobby') {
+        return sendJSON(res, 409, { error: 'すでに対局が始まっています', code: room.code });
+      }
+      if (room && room.members.length >= room.numPlayers) {
+        return sendJSON(res, 409, { error: '満員です', code: room.code });
+      }
+      if (!room) {
+        room = createRoom(name, 4, 'east');
+        room.activityInstanceId = instanceId;
+        activityRooms.set(instanceId, room.code);
+        const acc = await ensureAccount(req, room.members[0].name);
+        if (acc.account) { room.members[0].accountId = acc.account.id; room.members[0].name = acc.account.name; room.members[0].fx = acc.account.equipped || { ron: null, tsumo: null }; room.members[0].title = titleNameOf(acc.account.title); }
+        const body = { code: room.code, playerId: room.members[0].id, epoch: room.members[0].epoch, created: true };
+        if (acc.nameDefaulted) body.nameDefaulted = true;
+        return sendJSON(res, 200, body, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
+      }
+      const p = newPlayer(name, false);
+      const acc = await ensureAccount(req, p.name);
+      if (acc.account) { p.accountId = acc.account.id; p.name = acc.account.name; p.fx = acc.account.equipped || { ron: null, tsumo: null }; p.title = titleNameOf(acc.account.title); }
+      room.members.push(p);
+      const body = { code: room.code, playerId: p.id, epoch: p.epoch, created: false };
+      if (acc.nameDefaulted) body.nameDefaulted = true;
+      return sendJSON(res, 200, body, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
     }
     if (url.pathname === '/api/start' && req.method === 'POST') {
       const b = await readBody(req);
@@ -1796,13 +1838,13 @@ const server = http.createServer(async (req, res) => {
       loginClearFails(usernameKey);
       return sendJSON(res, 200, {
         ok: true, player_code: r.account.playerCode, name: r.account.name, is_guest: r.account.isGuest, username: r.account.username,
-      }, { 'Set-Cookie': sessionCookieHeader(r.token) });
+      }, { 'Set-Cookie': sessionCookieHeader(r.token, req) });
     }
     if (url.pathname === '/api/account/logout' && req.method === 'POST') {
       if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
       const token = parseCookies(req)[SESSION_COOKIE];
       if (token) await accountDb.logoutSession(token);
-      return sendJSON(res, 200, { ok: true }, { 'Set-Cookie': SESSION_COOKIE + '=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0' });
+      return sendJSON(res, 200, { ok: true }, { 'Set-Cookie': SESSION_COOKIE + '=; HttpOnly; Secure; ' + (isDiscordActivityRequest(req) ? 'SameSite=None; Partitioned' : 'SameSite=Lax') + '; Path=/; Max-Age=0' });
     }
     if (url.pathname === '/api/account/redeem' && req.method === 'POST') {
       // Cookie-authenticated mutation: strict Origin check first.
@@ -2339,7 +2381,7 @@ const server = http.createServer(async (req, res) => {
         'Cache-Control': 'no-cache',
         'Last-Modified': stat.mtime.toUTCString(),
         'X-Content-Type-Options': 'nosniff',
-        'X-Frame-Options': 'DENY',
+        'Content-Security-Policy': "frame-ancestors 'self' https://discord.com https://*.discordsays.com",
         'Referrer-Policy': 'same-origin',
       };
       const ims = req.headers['if-modified-since'];

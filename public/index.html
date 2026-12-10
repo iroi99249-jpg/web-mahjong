@@ -2469,6 +2469,54 @@ $('logoutBtn').onclick = async () => {
   } catch(e) { $('logoutMsg').textContent = 'ログアウトできませんでした'; }
 };
 firstAccountLoad = loadAccount();
+// ---------------- Discord Activity ----------------
+const DISCORD_CLIENT_ID = '1580641635635691563';
+const discordParams = new URLSearchParams(location.search);
+const discordInstanceId = discordParams.get('instance_id');
+const inDiscordActivity = !!discordParams.get('frame_id') && !!discordInstanceId;
+let discordReady = false;
+function discordPost(payload){
+  try {
+    const origin = document.referrer ? new URL(document.referrer).origin : '*';
+    window.parent.postMessage(payload, origin);
+  } catch(e) {}
+}
+function discordSetActivity(state){
+  if (!inDiscordActivity || !discordReady) return;
+  discordPost([1, {
+    cmd: 'SET_ACTIVITY',
+    args: { activity: { type: 0, details: 'オンライン対戦', state, timestamps: { start: Date.now() } } },
+    nonce: Math.random().toString(36).slice(2) + Date.now().toString(36)
+  }]);
+}
+if (inDiscordActivity) {
+  window.addEventListener('message', e => {
+    const d = e.data;
+    if (Array.isArray(d) && d[0] === 1 && d[1] && d[1].evt === 'READY') {
+      discordReady = true;
+      discordSetActivity('ロビーで待機中');
+    }
+  });
+  discordPost([0, { v: 1, encoding: 'json', client_id: DISCORD_CLIENT_ID, frame_id: discordParams.get('frame_id'), sdk_version: '2.4.0' }]);
+}
+async function joinActivityRoom(){
+  showLoading();
+  try {
+    const r = await fetch('/api/activity/room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instanceId: discordInstanceId, name: 'プレイヤー' }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || '部屋に入れませんでした');
+    code = d.code; playerId = d.playerId; myEpoch = d.epoch;
+    if (d.nameDefaulted) nameDefaultedNote = true;
+    saveSession();
+    hideLoading();
+    enterLobby();
+    discordSetActivity('ロビーで待機中');
+  } catch(e) {
+    hideLoading();
+    showHomePanel('menu');
+    showHomeError(e.message);
+  }
+}
 // ---------------- title screen ----------------
 let titleState = 'tap'; // tap | busy | choice | login | done
 function hideTitle(){
@@ -2488,8 +2536,9 @@ function showTitle(){
 }
 function enterFromTitle(){
   titleState = 'done';
-  showHomePanel('menu');
   hideTitle();
+  if (inDiscordActivity) joinActivityRoom();
+  else showHomePanel('menu');
 }
 async function titleTap(){
   if (titleState !== 'tap') return;
@@ -2505,6 +2554,7 @@ async function titleTap(){
   if (accountKnown === true || accountKnown === 'down') {
     titleState = 'done';
     hideTitle();
+    if (inDiscordActivity) joinActivityRoom();
   } else {
     titleState = 'choice';
     $('titleTap').style.display = 'none';
@@ -2574,7 +2624,7 @@ function titleSkip(){
 }
 $('titleLoginPassword').addEventListener('keydown', e => { if (e.key === 'Enter') titleLogin(); });
 if (loadSavedSession()) { titleState = 'done'; hideTitle(); }
-if ('serviceWorker' in navigator) {
+if (!inDiscordActivity && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 }
 // ---------------- loading screen ----------------
