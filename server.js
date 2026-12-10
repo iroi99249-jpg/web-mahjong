@@ -16,6 +16,74 @@ const accountDb = require('./db');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
+// Discord Activity CSP blocks inline scripts and inline event handlers.
+// index.html stays the single source file; at startup the server extracts
+// its inline script blocks to /js/main.js and /js/sub.js and rewrites
+// onclick="fn('arg')" attributes into data-act attributes dispatched by
+// the delegated listener in main.js. Everyone gets the transformed page.
+function transformHandlers(html) {
+  const parseArgs = argsStr => {
+    const trimmed = argsStr.trim();
+    if (!trimmed) return [];
+    return trimmed.split(',').map(a => {
+      a = a.trim();
+      if (a === 'event') return '__event__';
+      const q = a.match(/^'([^']*)'$/);
+      return q ? q[1] : a;
+    });
+  };
+  const attrs = (q, name, args, extra) => {
+    let out = 'data-act=' + q + name + q;
+    if (args.length > 0) out += ' data-arg=' + q + args[0] + q;
+    if (args.length > 1) out += ' data-arg2=' + q + args[1] + q;
+    if (extra) out += extra;
+    return out;
+  };
+  html = html.replace(/onclick=(\\?")if\(event\.target===this\)(\w+)\(\)\1/g,
+    (m, q, fn) => attrs(q, fn, [], ' data-self=' + q + '1' + q));
+  html = html.replace(/onclick=(\\?")(\w+)\(([^)]*)\)\1/g,
+    (m, q, fn, args) => attrs(q, fn, parseArgs(args)));
+  html = html.replace(/onchange=(\\?")if \(soundOn\) playTurn\(\)\1/g,
+    (m, q) => 'data-act-change=' + q + 'playTurnIfSound' + q);
+  html = html.replace(/onchange=(\\?")(\w+)\(([^)]*)\)\1/g,
+    (m, q, fn) => 'data-act-change=' + q + fn + q);
+  html = html.replace(/oninput=(\\?")(\w+)\('([^']*)', Number\(this\.value\)\)\1/g,
+    (m, q, fn, arg) => 'data-act-input=' + q + fn + q + ' data-arg=' + q + arg + q);
+  return html;
+}
+const INDEX_PATH = path.join(PUBLIC_DIR, 'index.html');
+const INDEX_MTIME = fs.statSync(INDEX_PATH).mtime;
+const INDEX_RAW = fs.readFileSync(INDEX_PATH, 'utf8');
+const EXTRACTED_SCRIPTS = [];
+const INDEX_SERVED = transformHandlers(INDEX_RAW).replace(/<script>([\s\S]*?)<\/script>/g, (m, code) => {
+  EXTRACTED_SCRIPTS.push(code);
+  return '<script src="/js/' + (EXTRACTED_SCRIPTS.length === 1 ? 'main' : 'sub') + '.js"></script>';
+});
+function serveTransformed(req, res, bodyText, contentType) {
+  const headers = {
+    'Content-Type': contentType,
+    'Cache-Control': 'no-cache',
+    'Last-Modified': INDEX_MTIME.toUTCString(),
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "frame-ancestors 'self' https://discord.com https://*.discordsays.com",
+    'Referrer-Policy': 'same-origin',
+  };
+  const ims = req.headers['if-modified-since'];
+  if (ims && Date.parse(ims) >= Math.floor(INDEX_MTIME.getTime() / 1000) * 1000) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  let body = Buffer.from(bodyText, 'utf8');
+  if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || '')) && body.length >= 1024) {
+    body = zlib.gzipSync(body);
+    headers['Content-Encoding'] = 'gzip';
+    headers['Vary'] = 'Accept-Encoding';
+  }
+  headers['Content-Length'] = body.length;
+  res.writeHead(200, headers);
+  if (req.method === 'HEAD') return res.end();
+  return res.end(body);
+}
 const ICON_FILES = {};
 for (const [iconPath, iconB64] of Object.entries(require('./icons.js'))) {
   ICON_FILES[iconPath] = Buffer.from(iconB64, 'base64');
@@ -2363,6 +2431,15 @@ const server = http.createServer(async (req, res) => {
       touchMember(stateMember);
       if (stateMember.accountId) touchAccountSeen(stateMember.accountId);
       return sendJSON(res, 200, publicState(room, pid));
+    }
+    if ((req.method === 'GET' || req.method === 'HEAD') && (url.pathname === '/' || url.pathname === '/index.html')) {
+      return serveTransformed(req, res, INDEX_SERVED, 'text/html; charset=utf-8');
+    }
+    if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname === '/js/main.js') {
+      return serveTransformed(req, res, EXTRACTED_SCRIPTS[0] || '', 'text/javascript');
+    }
+    if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname === '/js/sub.js') {
+      return serveTransformed(req, res, EXTRACTED_SCRIPTS[1] || '', 'text/javascript');
     }
     if ((req.method === 'GET' || req.method === 'HEAD') && ICON_FILES[url.pathname]) {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });

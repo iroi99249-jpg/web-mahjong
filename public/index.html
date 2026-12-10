@@ -3690,6 +3690,44 @@ async function nextHand(){
   try { await api('/api/next', { code, playerId, epoch: myEpoch }); poll(); }
   catch(e){ playSfx('error'); alert(e.message); }
 }
+// ---------------- CSP-safe event delegation ----------------
+// Discord Activity CSP blocks inline scripts and inline handlers, so the
+// server rewrites onclick="fn('arg')" into data-act attributes when it
+// serves this page, and this delegated listener dispatches them.
+function playTurnIfSound(){ if (soundOn) playTurn(); }
+function parseActArg(v){
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
+  return v;
+}
+function dispatchAct(el, event, kind){
+  const fn = window[el.getAttribute('data-act' + kind)];
+  if (typeof fn !== 'function') return;
+  if (el.hasAttribute('data-self') && event.target !== el) return;
+  const args = [];
+  for (const attr of ['data-arg', 'data-arg2']) {
+    if (!el.hasAttribute(attr)) continue;
+    const v = el.getAttribute(attr);
+    args.push(v === '__event__' ? event : parseActArg(v));
+  }
+  if (kind === '-change') args.push(el.value);
+  if (kind === '-input') args.push(Number(el.value));
+  args.push(event);
+  fn.apply(el, args);
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest ? e.target.closest('[data-act]') : null;
+  if (el) dispatchAct(el, e, '');
+});
+document.addEventListener('change', e => {
+  const el = e.target.closest ? e.target.closest('[data-act-change]') : null;
+  if (el) dispatchAct(el, e, '-change');
+});
+document.addEventListener('input', e => {
+  const el = e.target.closest ? e.target.closest('[data-act-input]') : null;
+  if (el) dispatchAct(el, e, '-input');
+});
 </script>
 <script src="/js/vfx/vfx-tester.js"></script>
 
