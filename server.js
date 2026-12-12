@@ -531,6 +531,7 @@ function createRoom(hostName, numPlayers, length) {
     phase: 'lobby', // lobby | playing | finished
     members: [newPlayer(hostName, false)], // lobby members (humans), seat order = join order then CPUs
     endVotes: new Set(), // playerIds voting to end the game early
+    spectators: new Map(), // spectatorId -> { id, name, lastSeen }
     game: null,
     createdAt: Date.now(),
   };
@@ -1232,14 +1233,24 @@ function epochStale(member, epoch) {
 function touchMember(member) { if (member) member.lastSeen = Date.now(); }
 
 // ---------------------------------------------------------------- API
-function publicState(room, playerId) {
+function pruneSpectators(room) {
+  if (!room.spectators) room.spectators = new Map();
+  const cutoff = Date.now() - 30000;
+  for (const [id, sp] of room.spectators) if ((sp.lastSeen || 0) < cutoff) room.spectators.delete(id);
+}
+function publicState(room, playerId, spectator) {
   const g = room.game;
-  const mySeat = g ? g.seats.findIndex(s => s.id === playerId) : room.members.findIndex(m => m.id === playerId);
+  pruneSpectators(room);
+  // Spectators watch from seat 0's side of the table with every hand
+  // face-up; in the lobby they hold no seat at all.
+  const mySeat = spectator ? (g ? 0 : -1) : (g ? g.seats.findIndex(s => s.id === playerId) : room.members.findIndex(m => m.id === playerId));
   const base = {
     code: room.code, phase: room.phase, numPlayers: room.numPlayers, length: room.length,
     members: room.members.map(m => ({ name: m.name, title: m.title || null, isHost: m === room.members[0] })),
-    isHost: room.members.length > 0 && room.members[0].id === playerId,
+    isHost: !spectator && room.members.length > 0 && room.members[0].id === playerId,
     mySeat,
+    spectator: !!spectator,
+    spectators: [...room.spectators.values()].map(sp => sp.name),
   };
   // One-shot notice that the winning member earned a gacha ticket.
   const meMember = room.members.find(m => m.id === playerId);
@@ -1261,8 +1272,8 @@ function publicState(room, playerId) {
       seat: i, name: p.name, title: p.title || null, isCPU: p.isCPU, away: !p.isCPU && seatAway(room, i),
       wind: winds[(i - g.dealer + room.numPlayers) % room.numPlayers],
       handCount: p.hand.length,
-      hand: i === mySeat ? p.hand : null, // only own hand is visible
-      drawnId: i === mySeat && p.drawn ? p.drawn.id : null,
+      hand: (spectator || i === mySeat) ? p.hand : null, // own hand; spectators see all
+      drawnId: (spectator || i === mySeat) && p.drawn ? p.drawn.id : null,
       melds: p.melds, discards: p.discards, riichi: p.riichi,
       isDealer: i === g.dealer, isCurrent: i === g.current,
     })),
@@ -1275,7 +1286,7 @@ function publicState(room, playerId) {
     },
   };
   const me = g.players[mySeat];
-  if (me && g.phase === 'playing') {
+  if (!spectator && me && g.phase === 'playing') {
     base.game.myTurn = !g.pending && g.current === mySeat;
     if (base.game.myTurn) {
       base.game.canTsumo = isWinningCounts(countsOf(me.hand), me.melds.length) && !!evaluateHand(room, mySeat, null, true);
@@ -1594,6 +1605,31 @@ const server = http.createServer(async (req, res) => {
       if (acc.nameDefaulted) body.nameDefaulted = true;
       return sendJSON(res, 200, body, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
     }
+    if (url.pathname === '/api/health' && req.method === 'GET') {
+      return sendJSON(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/spectate' && req.method === 'POST') {
+      // Spectating: watch a room (any phase) with every hand face-up.
+      // Spectators are not members: they hold no seat, cannot act, and
+      // never affect progression, votes or records. No guest account is
+      // issued for spectating; a signed-in account only lends its name.
+      const b = await readBody(req);
+      const room = findRoom(b);
+      if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      pruneSpectators(room);
+      if (room.spectators.size >= 20) return sendJSON(res, 400, { error: '観戦者がいっぱいです' });
+      let name = String(b.name || '観戦者').slice(0, 16) || '観戦者';
+      try {
+        const token = parseCookies(req)[SESSION_COOKIE];
+        if (token) {
+          const r = await accountDb.getAccountBySession(token);
+          if (r.ok && r.account && r.account.name) name = r.account.name;
+        }
+      } catch (e) { /* name is cosmetic; spectating never depends on accounts */ }
+      const spectator = { id: crypto.randomUUID(), name, lastSeen: Date.now() };
+      room.spectators.set(spectator.id, spectator);
+      return sendJSON(res, 200, { code: room.code, spectatorId: spectator.id });
+    }
     if (url.pathname === '/api/start' && req.method === 'POST') {
       const b = await readBody(req);
       const room = findRoom(b);
@@ -1610,6 +1646,7 @@ const server = http.createServer(async (req, res) => {
       const room = findRoom(b);
       if (!room || !room.game) return sendJSON(res, 404, { error: '部屋が見つかりません' });
       const nextMember = room.members.find(m => m.id === b.playerId);
+      if (!nextMember) return sendJSON(res, 403, { error: 'この部屋のメンバーではありません' });
       if (epochStale(nextMember, b.epoch)) return sendJSON(res, 403, { error: '別の画面で再開されたため、この画面からは操作できません' });
       if (room.game.phase !== 'handEnd') return sendJSON(res, 400, { error: '局が終わっていません' });
       touchMember(nextMember);
@@ -1640,6 +1677,10 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       const room = findRoom(b);
       if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
+      if (b.spectatorId && room.spectators && room.spectators.has(b.spectatorId)) {
+        room.spectators.delete(b.spectatorId);
+        return sendJSON(res, 200, { ok: true });
+      }
       const idx = room.members.findIndex(m => m.id === b.playerId);
       if (idx === -1) return sendJSON(res, 404, { error: 'メンバーが見つかりません' });
       if (epochStale(room.members[idx], b.epoch)) return sendJSON(res, 403, { error: '別の画面で再開されたため、この画面からは操作できません' });
@@ -2438,6 +2479,11 @@ const server = http.createServer(async (req, res) => {
       const room = rooms.get((url.searchParams.get('code') || '').toUpperCase());
       if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
       const pid = url.searchParams.get('playerId') || '';
+      const specId = url.searchParams.get('spectatorId') || '';
+      if (specId && room.spectators && room.spectators.has(specId)) {
+        room.spectators.get(specId).lastSeen = Date.now();
+        return sendJSON(res, 200, publicState(room, specId, true));
+      }
       // Only current members may read state. Members are the humans in
       // the room; CPU seats are server-driven and never poll, so this
       // check cannot reject a legitimate client.
