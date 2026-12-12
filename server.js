@@ -1846,6 +1846,26 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(res, 200, { ok: true, alreadyClaimed: !!r.alreadyClaimed, rewards: r.rewards || [] });
     }
 
+    if (url.pathname === '/api/mailbox/delete' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) {
+        if (auth.reason === 'unavailable' || auth.reason === 'disabled') return sendJSON(res, 503, { error: 'メールボックスは一時停止中です', code: 'account-unavailable' });
+        return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      }
+      const b = await readBody(req);
+      const r = await accountDb.deleteMailbox(auth.account.id, typeof b.id === 'string' ? b.id : '');
+      if (!r.ok) {
+        if (r.category === 'not-found') return sendJSON(res, 404, { error: 'メールが見つかりません', code: 'not-found' });
+        if (r.category === 'unclaimed') return sendJSON(res, 409, { error: '未受取の報酬があるメールは削除できません。先に報酬を受け取ってください', code: 'unclaimed' });
+        if (r.category === 'invalid-id') return sendJSON(res, 400, { error: 'メールIDが不正です', code: 'invalid-id' });
+        return sendJSON(res, 503, { error: 'メールを削除できませんでした', code: 'account-unavailable' });
+      }
+      return sendJSON(res, 200, { ok: true, deleted: true });
+    }
+
     // PHASE 3-2: the caller's own match statistics and history. The
     // account id always comes from the session cookie; there is
     // deliberately no parameter that could name another account.

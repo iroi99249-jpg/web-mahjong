@@ -1724,6 +1724,20 @@ function createDb(options) {
     } catch (e) { return { ok: false, category: 'unavailable' }; }
   }
 
+  async function deleteMailbox(accountId, mailId) {
+    // Only mail whose reward is already claimed (or that has no reward,
+    // or whose claim window expired) can be deleted, so an unclaimed
+    // reward can never be thrown away by accident.
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    if (typeof mailId !== 'string' || !/^[0-9a-f-]{36}$/i.test(mailId)) return { ok: false, category: 'invalid-id' };
+    try {
+      const r = await exec("DELETE FROM mail_recipients WHERE mail_id = ? AND account_id = ? AND (claimed_at IS NOT NULL OR EXISTS (SELECT 1 FROM mail_messages m WHERE m.id = mail_recipients.mail_id AND (m.rewards_json = '[]' OR (m.expires_at IS NOT NULL AND m.expires_at <= ?))))", [mailId, accountId, now()]);
+      if (r.affected > 0) return { ok: true, deleted: true };
+      const chk = await exec('SELECT COUNT(*) FROM mail_recipients WHERE mail_id = ? AND account_id = ?', [mailId, accountId]);
+      return chk.rows[0] && chk.rows[0][0] > 0 ? { ok: false, category: 'unclaimed' } : { ok: false, category: 'not-found' };
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+  }
+
   async function claimMailbox(accountId, mailId) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
     if (typeof mailId !== 'string' || !/^[0-9a-f-]{36}$/i.test(mailId)) return { ok: false, category: 'invalid-id' };
@@ -2695,7 +2709,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, exchangeGachaShards, adminListGachaMachines, adminCreateGachaMachine, adminUpdateGachaMachine, adminDeleteGachaMachine, getActiveGachaMachine, pullGachaMachine, pullGachaMachineMany, activeGachaMachines, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle, adminListTestAccounts, adminCleanupTestAccounts, touchLastSeen, listRecentlyActive };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, exchangeGachaShards, adminListGachaMachines, adminCreateGachaMachine, adminUpdateGachaMachine, adminDeleteGachaMachine, getActiveGachaMachine, pullGachaMachine, pullGachaMachineMany, activeGachaMachines, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, deleteMailbox, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle, adminListTestAccounts, adminCleanupTestAccounts, touchLastSeen, listRecentlyActive };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -2764,6 +2778,7 @@ module.exports = {
   markMailboxRead: (accountId, mailId) => defaultDb.markMailboxRead(accountId, mailId),
   claimMailbox: (accountId, mailId) => defaultDb.claimMailbox(accountId, mailId),
   claimMailboxAll: (accountId, limit) => defaultDb.claimMailboxAll(accountId, limit),
+  deleteMailbox: (accountId, mailId) => defaultDb.deleteMailbox(accountId, mailId),
   adminSendMail: (input) => defaultDb.adminSendMail(input),
   adminListMail: (limit, offset) => defaultDb.adminListMail(limit, offset),
   adminMailRecipientsCount: (input) => defaultDb.adminMailRecipientsCount(input),
