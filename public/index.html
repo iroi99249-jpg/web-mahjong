@@ -2410,7 +2410,7 @@ function renderFriends(){
   $('friendIncomingWrap').style.display = inc.length ? '' : 'none';
   $('friendIncoming').innerHTML = inc.map(f => `<div class="perkRow"><span class="pname">${nameLine(f)}</span><span class="prow"><button class="pstate" data-faccept="${escapeHtml(f.player_code)}">承認</button><button class="pstate" data-fdecline="${escapeHtml(f.player_code)}">断る</button></span></div>`).join('');
   const list = friendsData.friends || [];
-  $('friendList').innerHTML = list.length ? list.map(f => `<div class="perkRow"><span class="pname">${nameLine(f)}<span class="pdesc">${friendStatusText(f)}</span></span><span class="prow">${f.status === 'lobby' && f.roomCode ? `<button class="pstate" data-fjoin="${escapeHtml(f.roomCode)}">部屋に参加</button>` : ''}<button class="pstate" data-fremove="${escapeHtml(f.player_code)}">削除</button></span></div>`).join('') : '<p class="muted">まだフレンドがいません</p>';
+  $('friendList').innerHTML = list.length ? list.map(f => `<div class="perkRow"><span class="pname">${nameLine(f)}<span class="pdesc">${friendStatusText(f)}</span></span><span class="prow">${f.status === 'lobby' && f.roomCode ? `<button class="pstate" data-fjoin="${escapeHtml(f.roomCode)}">部屋に参加</button>` : f.status === 'playing' && f.roomCode ? `<button class="pstate" data-fspectate="${escapeHtml(f.roomCode)}">観戦</button>` : ''}<button class="pstate" data-fremove="${escapeHtml(f.player_code)}">削除</button></span></div>`).join('') : '<p class="muted">まだフレンドがいません</p>';
   const out = friendsData.outgoing || [];
   $('friendOutgoingWrap').style.display = out.length ? '' : 'none';
   $('friendOutgoing').innerHTML = out.map(f => `<div class="perkRow"><span class="pname">${nameLine(f)}</span><span class="prow"><span class="pstate muted">承認待ち</span></span></div>`).join('');
@@ -2418,6 +2418,7 @@ function renderFriends(){
   $('friendIncoming').querySelectorAll('button[data-fdecline]').forEach(b => { b.onclick = () => respondFriend(b.getAttribute('data-fdecline'), false); });
   $('friendList').querySelectorAll('button[data-fremove]').forEach(b => { b.onclick = () => removeFriend(b.getAttribute('data-fremove')); });
   $('friendList').querySelectorAll('button[data-fjoin]').forEach(b => { b.onclick = () => { closeFriends(); $('joinCode').value = b.getAttribute('data-fjoin'); $('joinBtn').onclick(); }; });
+  $('friendList').querySelectorAll('button[data-fspectate]').forEach(b => { b.onclick = () => { closeFriends(); $('joinCode').value = b.getAttribute('data-fspectate'); $('spectateBtn').onclick(); }; });
 }
 async function loadFriends(){
   try {

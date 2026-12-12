@@ -1056,7 +1056,7 @@ function friendPresence(friendAccountId) {
     const m = room.members.find(x => x.accountId === friendAccountId);
     if (m) {
       if (room.phase === 'lobby') return { status: 'lobby', roomCode: room.code };
-      if (room.phase === 'playing') return { status: 'playing', roomCode: null };
+      if (room.phase === 'playing' || room.phase === 'finished') return { status: 'playing', roomCode: room.code };
     }
   }
   const seen = accountLastSeen.get(friendAccountId) || 0;
