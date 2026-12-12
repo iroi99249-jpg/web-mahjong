@@ -3368,6 +3368,7 @@ function render(){
   if (g.phase === 'handEnd' && g.result){
     const r = g.result;
     let html = `<div class="big">${escapeHtml(r.message||'')}</div>`;
+    if (r.winners && r.winners.length > 1) html += r.winners.map(w => `<div>${escapeHtml(w.name)}：${w.yakuman ? '役満' : `${w.hanTotal}翻${w.fu}符`} ${w.total}点</div>`).join('');
     if (r.han) html += r.yakuman
       ? `<div>${r.han.map(h=>escapeHtml(h.name)).join(' / ')} ＝ ${r.yakuman === 1 ? '役満' : r.yakuman === 2 ? 'ダブル役満' : `役満×${r.yakuman}`}</div>`
       : `<div>${r.han.map(h=>`${escapeHtml(h.name)} ${h.han}翻`).join(' / ')} ＝ ${r.hanTotal}翻${r.fu}符</div>`;
@@ -3384,7 +3385,11 @@ function render(){
     const endKey = g.scores.join(',') + '|' + (state.isHost ? 'H' : 'G');
     if (endKey !== lastEndKey){
       lastEndKey = endKey;
-      let html = `<div class="big">対局終了</div>` + (g.result && g.result.type === 'vote' ? '<div>投票により対局を終了しました</div>' : '') + order.map((o,i)=>`<div>${i+1}位：${escapeHtml(o[1])} ${o[0]}点</div>`).join('');
+      const umaTable = state.numPlayers === 3 ? [15, 0, -15] : [20, 10, -10, -20];
+      const oka = state.numPlayers === 3 ? 15 : 20;
+      const baseScore = state.numPlayers === 3 ? 35000 : 25000;
+      const finalPt = (score, rank) => ((score - baseScore) / 1000 + (umaTable[rank] || 0) + (rank === 0 ? oka : 0)).toFixed(1);
+      let html = `<div class="big">対局終了</div>` + (g.result && g.result.type === 'vote' ? '<div>投票により対局を終了しました</div>' : '') + order.map((o,i)=>`<div>${i+1}位：${escapeHtml(o[1])} ${o[0]}点（${finalPt(o[0], i) >= 0 ? '+' : ''}${finalPt(o[0], i)}）</div>`).join('') + '<div class="muted">括弧内はウマ・オカ込みの最終ポイント</div>';
       html += '<div class="endActions">';
       if (state.isHost) html += '<button class="endBtn" onclick="rematch()">もう一度対局</button>';
       html += '<button class="endBtn sub" onclick="goHome()">ホームへ戻る</button>';
@@ -3398,7 +3403,8 @@ function render(){
   const bar = [];
   if (g.myTurn){
     if (g.canTsumo) bar.push(`<button class="danger" onclick="doAction('tsumo')">ツモ</button>`);
-    if (g.canKan) bar.push(`<button onclick="doAction('kan')">カン</button>`);
+    for (const ko of (g.kanOptions || [])) bar.push(`<button onclick="doKan('${ko.kind}', ${ko.t})">${ko.kind === 'kakan' ? '加槓' : '暗槓'} ${tileNameOf(ko.t)}</button>`);
+    if (g.canKyushu) bar.push(`<button class="sub" onclick="doAction('kyushu')">九種九牌</button>`);
     if (g.canRiichi) bar.push(`<button onclick="armRiichi()" ${riichiArmed?'disabled':''}>${riichiArmed?'リーチ宣言中：切る牌を選んでください':'リーチ'}</button>`);
     if (!g.canRiichi) riichiArmed = false;
     if (!g.myTurn) confirmSel = null;
@@ -3413,7 +3419,15 @@ function render(){
     }
     cb.push(`<span>${tileHTML(g.pendingForMe.tile,true)} に対して：</span>`);
     const names = { ron:'ロン', pon:'ポン', chi:'チー', kan:'カン' };
-    for (const opt of g.pendingForMe.options) cb.push(`<button class="${opt==='ron'?'danger':''}${callAdvice && callAdvice.action===opt ? ' assistBtn' : ''}" onclick="doAction('${opt}')">${names[opt]}</button>`);
+    for (const opt of g.pendingForMe.options) {
+      if (opt === 'chi' && g.pendingForMe.chiOptions && g.pendingForMe.chiOptions.length > 1) {
+        g.pendingForMe.chiOptions.forEach((pat, pi) => {
+          cb.push(`<button class="${callAdvice && callAdvice.action==='chi' ? 'assistBtn' : ''}" onclick="doChi(${pi})">チー ${pat.map(t => tileNameOf(t)).join('')}</button>`);
+        });
+      } else {
+        cb.push(`<button class="${opt==='ron'?'danger':''}${callAdvice && callAdvice.action===opt ? ' assistBtn' : ''}" onclick="doAction('${opt}')">${names[opt]}</button>`);
+      }
+    }
     cb.push(`<button class="sub${callAdvice && callAdvice.action==='pass' ? ' assistBtn' : ''}" onclick="doAction('pass')">パス</button>`);
     if (g.pendingSecondsRemaining != null) cb.push(`<span class="muted">あと${g.pendingSecondsRemaining}秒で自動で見送ります</span>`);
   }
@@ -3777,10 +3791,12 @@ if (document.addEventListener) {
   document.addEventListener('pointercancel', e => swipeDragEnd(false, e));
   document.addEventListener('click', e => { if (Date.now() < swipeSuppressClickUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
-async function doAction(action){
-  try { await api('/api/action', { code, playerId, epoch: myEpoch, action }); poll(); }
+async function doAction(action, extra){
+  try { await api('/api/action', Object.assign({ code, playerId, epoch: myEpoch, action }, extra || {})); poll(); }
   catch(e){ playSfx('error'); alert(e.message); }
 }
+function doKan(kind, t){ doAction('kan', { kanKind: kind, tileType: t }); }
+function doChi(pattern){ doAction('chi', { pattern }); }
 async function nextHand(){
   try { await api('/api/next', { code, playerId, epoch: myEpoch }); poll(); }
   catch(e){ playSfx('error'); alert(e.message); }

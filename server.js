@@ -262,7 +262,7 @@ function decomposeClosed(counts, needSets) {
   return results;
 }
 
-function evaluateHand(room, seat, winTile, isTsumo) {
+function evaluateHand(room, seat, winTile, isTsumo, opts) {
   const g = room.game;
   const p = g.players[seat];
   const counts = countsOf(p.hand);
@@ -270,7 +270,7 @@ function evaluateHand(room, seat, winTile, isTsumo) {
   const closed = p.melds.every(m => !m.open);
   const allTiles = p.hand.concat(p.melds.flatMap(m => m.tiles),
     winTile != null && !isTsumo ? [{ t: winTile, red: false }] : []);
-  const roundWind = g.handNumber <= room.numPlayers ? 27 : 28;
+  const roundWind = 27 + Math.min(3, Math.floor((g.handNumber - 1) / room.numPlayers));
   const seatWind = 27 + ((seat - g.dealer + room.numPlayers) % room.numPlayers);
   const isYakuhaiType = t => t >= 31 || t === roundWind || t === seatWind;
   const meldSets = p.melds.map(m => m.type === 'chi'
@@ -304,6 +304,7 @@ function evaluateHand(room, seat, winTile, isTsumo) {
   if (isTsumo && p.drawnRinshan) common.push({ name: '嶺上開花', han: 1 });
   if (isTsumo && !p.drawnRinshan && g.wall && g.wall.length === 0) common.push({ name: '海底摸月', han: 1 });
   if (!isTsumo && g.lastDiscard && g.lastDiscard.final) common.push({ name: '河底撈魚', han: 1 });
+  if (!isTsumo && opts && opts.chankan) common.push({ name: '槍槓', han: 1 });
 
   // candidates: { hanList, isChiitoi }
   const candidates = [];
@@ -316,6 +317,12 @@ function evaluateHand(room, seat, winTile, isTsumo) {
   const th = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
   const isKokushi = p.melds.length === 0 && totalTiles === 14 && th.every(t => counts[t] >= 1);
 
+  const isFirstDrawTsumo = isTsumo && !g.anyCall && g.turnCount != null && g.turnCount <= room.numPlayers && g.turnCount >= 1
+    && p.melds.length === 0 && (!p.discards || p.discards.length === 0);
+  if (isFirstDrawTsumo && totalTiles === 14 && isWinningCounts(counts, 0)) {
+    const name = seat === g.dealer ? '天和' : '地和';
+    return { hanList: [{ name, han: 13 }], han: 13, fu: 30, yakuman: 1, isDealer: seat === g.dealer };
+  }
   if (isKokushi) {
     let yaku = 1;
     if (effWinTile != null) {
@@ -407,11 +414,21 @@ function evaluateHand(room, seat, winTile, isTsumo) {
     if (concealedTrips === 3) list.push({ name: '三暗刻', han: 2 });
     if (dragonTrips === 2 && dec.pair >= 31) list.push({ name: '小三元', han: 2 });
     if (kanCount === 3) list.push({ name: '三槓子', han: 2 });
-    // pinfu: closed, all sequences, pair is not a yakuhai pair.
-    // (Wait shape / fu details stay simplified: fu is fixed at 30.)
-    if (closed && allSets.every(s => s.kind === 'seq') && !isYakuhaiType(dec.pair)) {
-      list.push({ name: 'ピンフ', han: 1 });
+    // Wait kinds this decomposition can represent for the winning tile.
+    const waitKinds = new Set();
+    if (effWinTile != null) {
+      if (dec.pair === effWinTile) waitKinds.add('tanki');
+      for (const s of dec.sets) {
+        if (s.kind === 'trip' && s.t === effWinTile) waitKinds.add('shanpon');
+        if (s.kind === 'seq' && effWinTile >= s.t && effWinTile <= s.t + 2) {
+          if (effWinTile === s.t + 1) waitKinds.add('kanchan');
+          else if ((rankOf(s.t) === 1 && effWinTile === s.t + 2) || (rankOf(s.t) === 7 && effWinTile === s.t)) waitKinds.add('penchan');
+          else waitKinds.add('ryanmen');
+        }
+      }
     }
+    const pinfuShape = closed && allSets.every(s => s.kind === 'seq') && !isYakuhaiType(dec.pair);
+    const pinfuPossible = pinfuShape && waitKinds.has('ryanmen');
     // iipeikou / ryanpeikou: identical sequences inside the closed hand, menzen only
     if (closed) {
       const seqCount = {};
@@ -452,7 +469,41 @@ function evaluateHand(room, seat, winTile, isTsumo) {
     }
     if (isTanyao) list.push({ name: '断ヤオ九', han: 1 });
     if (suitHan) list.push(suitHan);
-    candidates.push({ hanList: list, isChiitoi: false });
+    // Fu for this decomposition. Triplet/kan fu, pair fu, wait fu,
+    // menzen-ron +10, tsumo +2 (pinfu tsumo stays 20).
+    const tripFu = (t, open, kan) => {
+      const base = isTerminalOrHonor(t) ? 4 : 2;
+      return base * (open ? 1 : 2) * (kan ? 4 : 1);
+    };
+    let meldFu = 0;
+    for (const m of p.melds) {
+      if (m.type === 'chi') continue;
+      meldFu += tripFu(m.tiles[0].t, !!m.open, m.type === 'kan');
+    }
+    let closedFu = 0;
+    for (const s of dec.sets) {
+      if (s.kind !== 'trip') continue;
+      const openByRon = !isTsumo && winTile != null && s.t === winTile && counts[winTile] < 4;
+      closedFu += tripFu(s.t, openByRon, false);
+    }
+    const pairFu = dec.pair === roundWind && dec.pair === seatWind ? 4
+      : isYakuhaiType(dec.pair) ? 2 : 0;
+    const calcFu = (waitFu, isPinfu) => {
+      if (isPinfu && isTsumo) return 20;
+      let fu = 20 + meldFu + closedFu + pairFu + waitFu;
+      if (!isTsumo && closed) fu += 10;
+      if (isTsumo) fu += 2;
+      fu = Math.ceil(fu / 10) * 10;
+      if (fu < 30) fu = 30; // open ron pinfu shape etc.
+      return fu;
+    };
+    const maxWaitFu = (waitKinds.has('tanki') || waitKinds.has('kanchan') || waitKinds.has('penchan')) ? 2 : 0;
+    if (pinfuPossible) {
+      candidates.push({ hanList: [...list, { name: 'ピンフ', han: 1 }], isChiitoi: false, fu: calcFu(0, true) });
+      if (maxWaitFu > 0) candidates.push({ hanList: list, isChiitoi: false, fu: calcFu(maxWaitFu, false) });
+    } else {
+      candidates.push({ hanList: list, isChiitoi: false, fu: calcFu(maxWaitFu, false) });
+    }
   }
 
   if (!candidates.length) return null;
@@ -460,8 +511,11 @@ function evaluateHand(room, seat, winTile, isTsumo) {
   for (const cand of candidates) {
     const n = cand.hanList.reduce((a, h) => a + h.han, 0);
     const y = cand.yakuman || 0;
-    if (!best || y > best.yakuman || (y === best.yakuman && n > best.hanCount)) {
-      best = { hanList: cand.hanList, hanCount: n, isChiitoi: cand.isChiitoi, yakuman: y };
+    const fu = cand.isChiitoi ? 25 : (cand.fu || 30);
+    const base = y > 0 ? 8000 * y : n >= 13 ? 8000 : n >= 11 ? 6000 : n >= 8 ? 4000
+      : n >= 6 ? 3000 : n >= 5 ? 2000 : Math.min(fu * Math.pow(2, 2 + n), 2000);
+    if (!best || base > best.base || (base === best.base && n > best.hanCount)) {
+      best = { hanList: cand.hanList, hanCount: n, isChiitoi: cand.isChiitoi, yakuman: y, fu, base };
     }
   }
   if (best.yakuman > 0) {
@@ -478,8 +532,7 @@ function evaluateHand(room, seat, winTile, isTsumo) {
     if (ura.length) dora += countDoraWith(room, p, ura);
   }
   if (dora > 0) { han.push({ name: 'ドラ', han: dora }); hanCount += dora; }
-  const fu = best.isChiitoi ? 25 : 30;
-  return { hanList: han, han: hanCount, fu, yakuman: 0, isDealer: seat === g.dealer };
+  return { hanList: han, han: hanCount, fu: best.fu, yakuman: 0, isDealer: seat === g.dealer };
 }
 function countDoraWith(room, p, inds) {
   let n = 0;
@@ -584,9 +637,10 @@ function armPendingTimer(room) {
 // when identifiable, otherwise the least useful tile in hand (same heuristic
 // the CPU uses). Riichi is never declared automatically.
 function chooseAutoDiscardTile(p) {
-  if (p.drawn && p.hand.some(t => t.id === p.drawn.id)) return p.drawn;
+  if (p.drawn && p.hand.some(t => t.id === p.drawn.id) && !(p.noDiscard && p.noDiscard.includes(p.drawn.t))) return p.drawn;
   let best = null;
   for (const tile of p.hand) {
+    if (p.noDiscard && p.noDiscard.includes(tile.t)) continue;
     const use = tileUsefulness(p, tile);
     if (!best || use < best.use) best = { tile, use };
   }
@@ -766,11 +820,14 @@ function startGame(room) {
 function startHand(room) {
   const g = room.game;
   g.wall = buildWall(room.numPlayers);
-  g.doraIndicators = [g.wall.pop()];
-  g.uraIndicators = [g.wall.pop(), g.wall.pop(), g.wall.pop(), g.wall.pop(), g.wall.pop()];
+  g.deadWall = g.wall.splice(0, 14); // 王牌
+  g.doraIndicators = [g.deadWall.pop()];
+  g.uraIndicators = [g.deadWall.pop()];
+  g.turnCount = 0; g.kanCountTotal = 0; g.pendingKanDora = 0;
   g.players = g.seats.map((s, i) => ({
     seat: i, name: s.name, title: s.title || null, isCPU: s.isCPU, hand: [], melds: [], discards: [],
     riichi: false, doubleRiichi: false, ippatsu: false, furiten: false, drawn: null, drawnRinshan: false,
+    tempFuriten: false, riichiFuriten: false, noDiscard: [], calledAway: false, paoFrom: null, kanCount: 0,
   }));
   for (let r = 0; r < 13; r++) for (let i = 0; i < room.numPlayers; i++) g.players[i].hand.push(g.wall.pop());
   for (const p of g.players) sortHand(p);
@@ -785,13 +842,31 @@ function startHand(room) {
 
 function drawForCurrent(room, isFirst, fromKan) {
   const g = room.game;
-  if (g.wall.length === 0) { exhaustHand(room); return false; }
   const p = g.players[g.current];
-  const tile = g.wall.pop();
+  let tile;
+  if (fromKan) {
+    tile = g.deadWall.pop();
+    if (g.wall.length > 0) g.deadWall.push(g.wall.pop()); // replenish dead wall
+  } else {
+    if (g.wall.length === 0) { exhaustHand(room); return false; }
+    tile = g.wall.pop();
+    g.turnCount = (g.turnCount || 0) + 1;
+    p.tempFuriten = false; // 同巡フリテンは自分のツモで解消
+    p.noDiscard = [];
+  }
   p.hand.push(tile); p.drawn = tile; p.drawnRinshan = !!fromKan;
   sortHand(p);
   return true;
 }
+function revealKanDora(room) {
+  const g = room.game;
+  while (g.pendingKanDora > 0 && g.deadWall.length > 1) {
+    g.doraIndicators.push(g.deadWall.pop());
+    g.uraIndicators.push(g.deadWall.pop());
+    g.pendingKanDora--;
+  }
+}
+function clearIppatsu(room) { for (const q of room.game.players) q.ippatsu = false; }
 
 function nextSeat(room, seat) { return (seat + 1) % room.numPlayers; }
 
@@ -801,6 +876,8 @@ function doDiscard(room, seat, tileId, declareRiichi) {
   const idx = p.hand.findIndex(t => t.id === tileId);
   if (idx === -1) return { error: 'その牌は手牌にありません' };
   if (p.riichi && p.drawn && tileId !== p.drawn.id) return { error: 'リーチ中はツモった牌しか捨てられません' };
+  const discardTileObj = p.hand[idx];
+  if (p.noDiscard && p.noDiscard.includes(discardTileObj.t)) return { error: '喰い替えはできません' };
   if (declareRiichi && !p.riichi) {
     if (g.scores[seat] < 1000) return { error: '1000点未満ではリーチできません' };
     if (p.melds.some(m => m.open)) return { error: '鳴いているとリーチできません' };
@@ -818,18 +895,19 @@ function doDiscard(room, seat, tileId, declareRiichi) {
   }
   const [tile] = p.hand.splice(idx, 1);
   p.drawn = null; p.drawnRinshan = false;
+  p.noDiscard = [];
   p.discards.push(tile);
   sortHand(p);
   // `final` marks the discard made after the very last draw of the wall:
   // a ron on it is 河底撈魚 (houtei)
-  g.lastDiscard = { tile, fromSeat: seat, final: g.wall.length === 0 };
+  g.lastDiscard = { tile, fromSeat: seat, final: g.wall.length === 0, riichiDeclare: !!declareRiichi && p.riichi };
   // build call window
   const candidates = {};
   for (let i = 0; i < room.numPlayers; i++) {
     if (i === seat) continue;
     const q = g.players[i];
     const opts = [];
-    const furiten = q.discards.some(d => d.t === tile.t);
+    const furiten = q.tempFuriten || q.riichiFuriten || q.discards.some(d => d.t === tile.t);
     // Offer ron only when the hand actually wins: winning shape AND at
     // least one yaku. Use the exact same evaluation as doRon so the ron
     // button never appears for a yaku-less hand and a real ron never fails.
@@ -846,10 +924,20 @@ function doDiscard(room, seat, tileId, declareRiichi) {
     }
     if (opts.length) candidates[i] = opts;
   }
+  // Abortive-draw conditions checked after this discard (ron has priority).
+  let abortive = null;
+  if (!g.anyCall && room.numPlayers === 4
+      && g.players.every(q => q.discards.length === 1)
+      && g.players.every(q => q.discards[0].t === g.players[0].discards[0].t)
+      && g.players[0].discards[0].t >= 27 && g.players[0].discards[0].t <= 30) abortive = '四風連打';
+  if (room.numPlayers === 4 && g.players.every(q => q.riichi)) abortive = '四家立直';
+  if (g.kanCountTotal >= 4 && g.players.filter(q => q.kanCount > 0).length >= 2) abortive = '四槓散了';
   if (Object.keys(candidates).length === 0) {
+    revealKanDora(room);
+    if (abortive) { abortiveDraw(room, abortive); return { ok: true }; }
     advanceTurn(room);
   } else {
-    g.pending = { tile, fromSeat: seat, candidates, responses: {} };
+    g.pending = { tile, fromSeat: seat, candidates, responses: {}, abortive };
     armPendingTimer(room);
     // CPU seats and away humans decide immediately
     for (const s of Object.keys(candidates)) {
@@ -899,13 +987,27 @@ function maybeResolvePending(room) {
   for (const s of candSeats) {
     if (!g.players[s].isCPU && !(s in pend.responses)) return;
   }
-  // ron has top priority (first ron in turn order from discarder)
-  let ronSeat = -1;
-  for (let k = 1; k < room.numPlayers; k++) {
-    const s = (pend.fromSeat + k) % room.numPlayers;
-    if (pend.responses[s] === 'ron') { ronSeat = s; break; }
+  // Passing a ron makes furiten: 同巡 (until own draw), or permanent
+  // after riichi.
+  for (const s of candSeats) {
+    if (pend.candidates[s].includes('ron') && pend.responses[s] !== 'ron') {
+      const q = g.players[s];
+      if (q.riichi) q.riichiFuriten = true; else q.tempFuriten = true;
+    }
   }
-  if (ronSeat !== -1) { g.pending = null; doRon(room, ronSeat, pend.tile, pend.fromSeat); return; }
+  const ronSeats = candSeats.filter(s => pend.responses[s] === 'ron')
+    .sort((a, b) => ((a - pend.fromSeat + room.numPlayers) % room.numPlayers)
+      - ((b - pend.fromSeat + room.numPlayers) % room.numPlayers));
+  if (pend.kind === 'chankan') {
+    g.pending = null;
+    if (ronSeats.length) { doRon(room, ronSeats, pend.tile, pend.fromSeat, { chankan: true }); return; }
+    completeKan(room, pend.fromSeat, pend.kanKind, pend.kanTileType);
+    return;
+  }
+  if (ronSeats.length >= 3) { g.pending = null; abortiveDraw(room, '三家和'); return; }
+  if (ronSeats.length) { g.pending = null; doRon(room, ronSeats, pend.tile, pend.fromSeat); return; }
+  revealKanDora(room);
+  if (pend.abortive) { g.pending = null; abortiveDraw(room, pend.abortive); return; }
   // pon / kan next
   for (let k = 1; k < room.numPlayers; k++) {
     const s = (pend.fromSeat + k) % room.numPlayers;
@@ -937,6 +1039,8 @@ function doCall(room, seat, kind, pend) {
   // replacement tile — treat it as a pass (never offered in the first place)
   if (kind === 'kan' && g.wall.length === 0) { g.pending = null; advanceTurn(room); return; }
   g.anyCall = true; // any call breaks double-riichi eligibility for everyone
+  clearIppatsu(room); // 鳴きで一発消し
+  g.players[pend.fromSeat].calledAway = true;
   removeFromDiscards(g, pend);
   if (kind === 'pon') {
     const taken = [];
@@ -946,23 +1050,135 @@ function doCall(room, seat, kind, pend) {
     const taken = [];
     for (let i = 0; i < 3; i++) { const idx = p.hand.findIndex(t => t.t === pend.tile.t); taken.push(p.hand.splice(idx, 1)[0]); }
     p.melds.push({ type: 'kan', tiles: [...taken, pend.tile], open: true, from: pend.fromSeat });
+    p.kanCount++; g.kanCountTotal++;
+    g.pendingKanDora++; // 大明槓のドラは打牌後にめくる
   } else if (kind === 'chi') {
     const opts = chiOptions(p, pend.tile.t);
-    const use = opts[0];
+    const use = opts[Math.min(pend.pattern || 0, opts.length - 1)] || opts[0];
     const taken = use.map(tt => { const idx = p.hand.findIndex(t => t.t === tt); return p.hand.splice(idx, 1)[0]; });
     p.melds.push({ type: 'chi', tiles: [...taken, pend.tile].sort((a, b) => a.t - b.t), open: true, from: pend.fromSeat });
+  }
+  // 喰い替え禁止: the called tile type, and for chi also the suji tile
+  p.noDiscard = [pend.tile.t];
+  if (kind === 'chi') {
+    const used = p.melds[p.melds.length - 1].tiles.map(x => x.t).sort((a, b) => a - b);
+    if (used[0] === pend.tile.t && rankOf(pend.tile.t) <= 6) p.noDiscard.push(pend.tile.t + 3);
+    if (used[2] === pend.tile.t && rankOf(pend.tile.t) >= 4) p.noDiscard.push(pend.tile.t - 3);
+  }
+  // 包: feeding the third dragon / fourth wind meld
+  const dragonMelds = p.melds.filter(m => m.type !== 'chi' && m.tiles[0].t >= 31).length;
+  const windMelds = p.melds.filter(m => m.type !== 'chi' && m.tiles[0].t >= 27 && m.tiles[0].t <= 30).length;
+  if ((dragonMelds === 3 && pend.tile.t >= 31) || (windMelds === 4 && pend.tile.t >= 27 && pend.tile.t <= 30)) {
+    p.paoFrom = pend.fromSeat;
   }
   sortHand(p);
   g.log.push(`${p.name} が ${kind === 'pon' ? 'ポン' : kind === 'kan' ? 'カン' : 'チー'}`);
   g.current = seat;
   if (kind === 'kan') {
-    g.doraIndicators.push(g.wall.pop());
     if (!drawForCurrent(room, false, true)) return;
   }
   armTurnTimer(room);
   runCPULoop(room);
 }
 
+function waitsOfHand(p, handTiles, meldCount) {
+  const c = countsOf(handTiles);
+  const waits = [];
+  for (let t = 0; t < 34; t++) {
+    if (c[t] >= 4) continue;
+    c[t]++;
+    if (isWinningCounts(c, meldCount)) waits.push(t);
+    c[t]--;
+  }
+  return waits;
+}
+function kanOptions(room, seat) {
+  const g = room.game;
+  const p = g.players[seat];
+  const opts = [];
+  if (g.wall.length === 0) return opts;
+  const c = countsOf(p.hand);
+  for (let t = 0; t < 34; t++) {
+    if (c[t] !== 4) continue;
+    if (p.riichi) {
+      // リーチ後の暗槓は待ちが変わらない場合のみ
+      const before = waitsOfHand(p, p.hand.filter(x => !p.drawn || x.id !== p.drawn.id), p.melds.length);
+      const afterHand = p.hand.filter(x => x.t !== t);
+      const after = waitsOfHand(p, afterHand, p.melds.length + 1);
+      if (before.join(',') !== after.join(',')) continue;
+    }
+    opts.push({ kind: 'ankan', t });
+  }
+  if (!p.riichi) {
+    for (const m of p.melds) {
+      if (m.type === 'pon' && c[m.tiles[0].t] >= 1) opts.push({ kind: 'kakan', t: m.tiles[0].t });
+    }
+  }
+  return opts;
+}
+function declareKan(room, seat, kind, tileType) {
+  const g = room.game;
+  const p = g.players[seat];
+  const valid = kanOptions(room, seat).some(o => o.kind === kind && o.t === tileType);
+  if (!valid) return { error: 'カンできません' };
+  // 槍槓 window: kakan can be robbed by anyone; ankan only by kokushi.
+  const candidates = {};
+  for (let i = 0; i < room.numPlayers; i++) {
+    if (i === seat) continue;
+    const q = g.players[i];
+    if (q.tempFuriten || q.riichiFuriten || q.discards.some(d => d.t === tileType)) continue;
+    const ev = evaluateHand(room, i, tileType, false, { chankan: true });
+    if (!ev) continue;
+    if (kind === 'ankan' && !ev.hanList.some(h => h.name === '国士無双')) continue;
+    candidates[i] = ['ron'];
+  }
+  if (!Object.keys(candidates).length) {
+    completeKan(room, seat, kind, tileType);
+    return { ok: true };
+  }
+  g.pending = { kind: 'chankan', tile: { id: -1, t: tileType, red: false }, fromSeat: seat,
+    candidates, responses: {}, kanKind: kind, kanTileType: tileType };
+  armPendingTimer(room);
+  for (const s of Object.keys(candidates)) {
+    const si = Number(s);
+    if (seatAuto(room, si)) g.pending.responses[si] = 'ron';
+  }
+  maybeResolvePending(room);
+  return { ok: true };
+}
+function completeKan(room, seat, kind, tileType) {
+  const g = room.game;
+  const p = g.players[seat];
+  clearIppatsu(room);
+  g.anyCall = true;
+  if (kind === 'ankan') {
+    const taken = [];
+    for (let i = 0; i < 4; i++) { const idx = p.hand.findIndex(x => x.t === tileType); taken.push(p.hand.splice(idx, 1)[0]); }
+    p.melds.push({ type: 'kan', tiles: taken, open: false, from: seat });
+    g.doraIndicators.push(g.deadWall.pop());
+    g.uraIndicators.push(g.deadWall.pop());
+  } else {
+    const meld = p.melds.find(m => m.type === 'pon' && m.tiles[0].t === tileType);
+    const idx = p.hand.findIndex(x => x.t === tileType);
+    meld.tiles.push(p.hand.splice(idx, 1)[0]);
+    meld.type = 'kan';
+    g.pendingKanDora++; // 加槓のドラは打牌後にめくる
+  }
+  p.kanCount++; g.kanCountTotal++;
+  sortHand(p);
+  g.log.push(`${p.name} がカン`);
+  g.current = seat;
+  if (!drawForCurrent(room, false, true)) return;
+  armTurnTimer(room);
+  runCPULoop(room);
+}
+function canKyushu(room, seat) {
+  const g = room.game;
+  const p = g.players[seat];
+  if (g.anyCall || p.discards.length > 0 || p.melds.length > 0) return false;
+  const kinds = new Set(p.hand.filter(x => isTerminalOrHonor(x.t)).map(x => x.t));
+  return kinds.size >= 9;
+}
 function advanceTurn(room) {
   const g = room.game;
   g.current = nextSeat(room, g.current);
@@ -975,24 +1191,50 @@ function yakumanLabel(y) {
   if (!y) return null;
   return y === 1 ? '役満' : y === 2 ? 'ダブル役満' : `役満×${y}`;
 }
-function doRon(room, seat, tile, fromSeat) {
+function isPaoYakuman(ev) {
+  return ev && ev.yakuman > 0 && ev.hanList.some(h => h.name === '大三元' || h.name === '大四喜');
+}
+function doRon(room, seats, tile, fromSeat, opts) {
   const g = room.game;
-  const ev = evaluateHand(room, seat, tile.t, false);
-  const p = g.players[seat];
-  p.hand.push(tile); sortHand(p);
-  if (!ev) { // should be unreachable now that ron is offered via evaluateHand
-    console.error(`[ron] evaluation failed for seat ${seat} in room ${room.code} (tile t=${tile.t}, from seat ${fromSeat}); advancing turn to avoid a stuck game`);
-    p.hand = p.hand.filter(t => t.id !== tile.id);
-    advanceTurn(room); return;
+  if (!Array.isArray(seats)) seats = [seats];
+  // リーチ宣言牌へのロンはリーチ不成立: the stick comes back.
+  if (g.lastDiscard && g.lastDiscard.riichiDeclare && g.lastDiscard.fromSeat === fromSeat && !(opts && opts.chankan)) {
+    g.scores[fromSeat] += 1000;
+    g.riichiSticks = Math.max(0, g.riichiSticks - 1);
+    g.players[fromSeat].riichi = false;
+    g.lastDiscard.riichiDeclare = false;
   }
-  const pts = scorePoints(ev.han, ev.fu, ev.isDealer, false, ev.yakuman || 0);
-  let total = pts.total + g.honba * 300;
-  g.scores[seat] += total + g.riichiSticks * 1000;
-  g.scores[fromSeat] -= total;
+  const winners = [];
+  seats.forEach((seat, wi) => {
+    const ev = evaluateHand(room, seat, tile.t, false, opts);
+    const p = g.players[seat];
+    if (!ev) return;
+    p.hand.push(tile); sortHand(p);
+    const pts = scorePoints(ev.han, ev.fu, ev.isDealer, false, ev.yakuman || 0);
+    let total = pts.total + g.honba * 300;
+    const pao = isPaoYakuman(ev) && p.paoFrom != null && p.paoFrom !== seat ? p.paoFrom : null;
+    if (pao != null && pao !== fromSeat) {
+      const half = ceil100(total / 2);
+      g.scores[pao] -= half;
+      g.scores[fromSeat] -= (total - half);
+    } else {
+      g.scores[fromSeat] -= total;
+    }
+    g.scores[seat] += total;
+    if (wi === 0) { // 本場・供託は上家取り
+      g.scores[seat] += g.riichiSticks * 1000;
+    }
+    winners.push({ seat, name: p.name, han: ev.hanList, hanTotal: ev.han, fu: ev.fu,
+      yakuman: ev.yakuman || 0, points: pts.label, total, hand: p.hand.slice() });
+  });
   g.riichiSticks = 0;
+  if (!winners.length) { advanceTurn(room); return; }
+  const w0 = winners[0];
   endHand(room, {
-    type: 'ron', winner: seat, loser: fromSeat, winTile: tile, han: ev.hanList, hanTotal: ev.han, fu: ev.fu, yakuman: ev.yakuman || 0,
-    points: pts.label, total, hand: p.hand, message: `${p.name} のロン ${yakumanLabel(ev.yakuman) || `${ev.han}翻${ev.fu}符`} ${total}点`,
+    type: 'ron', winner: w0.seat, winners, loser: fromSeat, winTile: tile,
+    han: w0.han, hanTotal: w0.hanTotal, fu: w0.fu, yakuman: w0.yakuman,
+    points: w0.points, total: w0.total, hand: w0.hand,
+    message: winners.map(w => `${w.name} のロン ${yakumanLabel(w.yakuman) || `${w.hanTotal}翻${w.fu}符`} ${w.total}点`).join(' / '),
   });
 }
 function doTsumo(room, seat) {
@@ -1001,16 +1243,27 @@ function doTsumo(room, seat) {
   const ev = evaluateHand(room, seat, null, true);
   if (!ev) return { error: 'アガリ形ではありません' };
   const pts = scorePoints(ev.han, ev.fu, ev.isDealer, true, ev.yakuman || 0);
-  let total = pts.total + g.honba * 100; // honba: 100 per player on tsumo (simplified total adds honba*numPlayers below)
-  total = pts.total + g.honba * 100 * room.numPlayers;
-  for (let i = 0; i < room.numPlayers; i++) {
-    if (i === seat) continue;
-    let pay;
-    if (ev.isDealer) pay = pts.all;
-    else pay = (i === g.dealer) ? pts.oya : pts.ko;
-    pay += g.honba * 100;
-    g.scores[i] -= pay;
-    g.scores[seat] += pay;
+  let total = pts.total + g.honba * 100 * room.numPlayers;
+  const pao = isPaoYakuman(ev) && p.paoFrom != null && p.paoFrom !== seat ? p.paoFrom : null;
+  if (pao != null) {
+    const payAll = pts.total + g.honba * 300;
+    g.scores[pao] -= payAll;
+    g.scores[seat] += payAll;
+    total = payAll;
+  } else {
+    // 4-player payment shares; in 3-player the missing north share is
+    // split between the two payers (ツモ損なし).
+    const shares = [];
+    for (let i = 0; i < room.numPlayers; i++) {
+      if (i === seat) continue;
+      shares.push({ i, pay: (ev.isDealer ? pts.all : (i === g.dealer ? pts.oya : pts.ko)) + g.honba * 100 });
+    }
+    if (room.numPlayers === 3) {
+      const missing = (ev.isDealer ? pts.all : pts.ko) + g.honba * 100;
+      shares.forEach(s => { s.pay += Math.ceil(missing / 2 / 100) * 100; });
+      total = shares.reduce((a, s) => a + s.pay, 0);
+    }
+    for (const s of shares) { g.scores[s.i] -= s.pay; g.scores[seat] += s.pay; }
   }
   g.scores[seat] += g.riichiSticks * 1000;
   g.riichiSticks = 0;
@@ -1020,8 +1273,40 @@ function doTsumo(room, seat) {
   });
   return { ok: true };
 }
+function abortiveDraw(room, name) {
+  const g = room.game;
+  endHand(room, {
+    type: 'abortive', winner: null, abortive: name,
+    message: `途中流局（${name}）`,
+  }, true);
+}
 function exhaustHand(room) {
   const g = room.game;
+  // 流し満貫: every discard is terminal/honor and none was called away.
+  const nagashi = g.players.map((p, i) =>
+    (p.discards.length > 0 && !p.calledAway && p.discards.every(d => isTerminalOrHonor(d.t))) ? i : -1
+  ).filter(i => i >= 0);
+  if (nagashi.length) {
+    for (const seat of nagashi) {
+      const isDealer = seat === g.dealer;
+      const pts = scorePoints(5, 30, isDealer, true, 0);
+      const shares = [];
+      for (let i = 0; i < room.numPlayers; i++) {
+        if (i === seat) continue;
+        shares.push({ i, pay: isDealer ? pts.all : (i === g.dealer ? pts.oya : pts.ko) });
+      }
+      if (room.numPlayers === 3) {
+        const missing = isDealer ? pts.all : pts.ko;
+        shares.forEach(s => { s.pay += Math.ceil(missing / 2 / 100) * 100; });
+      }
+      for (const s of shares) { g.scores[s.i] -= s.pay; g.scores[seat] += s.pay; }
+    }
+    endHand(room, {
+      type: 'nagashi', winner: nagashi[0], winners: nagashi.map(seat => ({ seat, name: g.players[seat].name })),
+      message: `流し満貫（${nagashi.map(i => g.players[i].name).join('、')}）`,
+    }, nagashi.includes(g.dealer));
+    return;
+  }
   const tenpaiSeats = g.players.map((p, i) => isTenpai(p) ? i : -1).filter(i => i >= 0);
   // 3000 points split (simplified, also used for 3 players)
   if (tenpaiSeats.length > 0 && tenpaiSeats.length < room.numPlayers) {
@@ -1083,6 +1368,20 @@ function endHand(room, result, dealerTenpai) {
   // participant's client plays the same effect. Only the perk id is
   // added — never an account id or any other account information.
   result.fx = null;
+  const winnerSeats = result.winners && result.winners.length
+    ? result.winners.map(w => w.seat)
+    : (result.winner != null ? [result.winner] : []);
+  for (const ws of winnerSeats) {
+    if (result.type !== 'ron' && result.type !== 'tsumo' && result.type !== 'nagashi') break;
+    const mm = g.seats ? g.seats[ws] : null;
+    if (mm && mm.accountId && accountDb.grantGachaTicket && ws !== result.winner) {
+      accountDb.grantGachaTicket(mm.accountId).then(r => { if (r && r.ok) mm.ticketPlus = true; }).catch(() => {});
+    }
+    if (g.matchStats && g.matchStats[ws] && ws !== result.winner) {
+      g.matchStats[ws].agari++;
+      if (result.type === 'ron') g.matchStats[ws].ron++;
+    }
+  }
   if (result.winner != null && (result.type === 'ron' || result.type === 'tsumo')) {
     result.fx = resolveWinFx(room, result.winner, result.type);
     // Lifetime win counters for locker achievement titles. Fire and
@@ -1118,22 +1417,51 @@ function endHand(room, result, dealerTenpai) {
   g.phase = 'handEnd';
   g.turnStartedAt = null; g.turnDeadline = null;
   g.log.push(result.message);
-  const dealerWon = result.winner === g.dealer;
+  const dealerWon = winnerSeats.includes(g.dealer);
   result.dealerRepeat = dealerWon || dealerTenpai === true;
+}
+function finishGame(room) {
+  const g = room.game;
+  if (g.riichiSticks > 0) {
+    let top = 0;
+    for (let i = 1; i < room.numPlayers; i++) if (g.scores[i] > g.scores[top]) top = i;
+    g.scores[top] += g.riichiSticks * 1000;
+    g.riichiSticks = 0;
+  }
+  room.phase = 'finished'; g.phase = 'finished';
+  g.log.push('対局終了');
+  recordMatchResult(room);
 }
 function nextHand(room) {
   const g = room.game;
   if (!g.result) return;
-  if (!g.result.dealerRepeat) { g.dealer = nextSeat(room, g.dealer); g.handNumber++; g.honba = 0; }
-  else g.honba++;
-  if (g.handNumber > totalHands(room)) {
-    // A5-FX: keep the final hand's result in the finished state so a
-    // client that missed the handEnd state (polling gap, backgrounded
-    // tab) can still show the win effect from the finished state.
-    room.phase = 'finished'; g.phase = 'finished';
-    g.log.push('対局終了');
-    recordMatchResult(room);
-    return;
+  const isDraw = g.result.type === 'ryuukyoku' || g.result.type === 'abortive';
+  const wasAllLast = g.handNumber >= totalHands(room) + (g.extensionHands || 0);
+  if (!g.result.dealerRepeat) {
+    g.dealer = nextSeat(room, g.dealer);
+    g.handNumber++;
+    g.honba = isDraw ? g.honba + 1 : 0;
+  } else {
+    g.honba++;
+  }
+  // 飛び終了
+  if (g.scores.some(s => s < 0)) { finishGame(room); return; }
+  const returnScore = room.numPlayers === 3 ? 40000 : 30000;
+  const topScore = Math.max(...g.scores);
+  if (wasAllLast) {
+    // あがり止め・テンパイ止め: dealer repeats as top with return score
+    const dealerSeatBefore = g.result.dealerRepeat ? g.dealer : (g.dealer - 1 + room.numPlayers) % room.numPlayers;
+    if (g.result.dealerRepeat && g.scores[dealerSeatBefore] === topScore && topScore >= returnScore) {
+      finishGame(room);
+      return;
+    }
+    if (!g.result.dealerRepeat) {
+      if (topScore >= returnScore) { finishGame(room); return; }
+      if ((g.extensionHands || 0) < room.numPlayers * 2) {
+        g.extensionHands = (g.extensionHands || 0) + room.numPlayers; // 西入
+        g.log.push('延長戦に入ります');
+      } else { finishGame(room); return; }
+    }
   }
   g.result = null;
   g.phase = 'playing';
@@ -1178,19 +1506,14 @@ function cpuTakeTurn(room) {
     const ev = evaluateHand(room, seat, null, true);
     if (ev) { doTsumo(room, seat); return; }
   }
-  // ankan (closed kan) if four of a kind (never while in riichi, and never
-  // with an empty wall: no dora indicator / replacement tile exists)
-  const c = countsOf(p.hand);
-  for (let t = 0; t < 34 && !p.riichi && g.wall.length > 0; t++) {
-    if (c[t] === 4) {
-      const taken = [];
-      for (let i = 0; i < 4; i++) { const idx = p.hand.findIndex(x => x.t === t); taken.push(p.hand.splice(idx, 1)[0]); }
-      p.melds.push({ type: 'kan', tiles: taken, open: false, from: seat });
-      g.anyCall = true;
-      g.doraIndicators.push(g.wall.pop());
-      if (!drawForCurrent(room, false, true)) return;
-      break;
-    }
+  // kan (ankan/kakan) when available; declareKan handles the chankan
+  // window and the replacement draw, then re-enters the CPU loop.
+  const kOpts = kanOptions(room, seat);
+  if (kOpts.length && !p.riichi) {
+    // completeKan re-enters runCPULoop, which takes the discard; the
+    // chankan window resolves through pending. Either way we are done.
+    declareKan(room, seat, kOpts[0].kind, kOpts[0].t);
+    return;
   }
   // choose discard: if riichi, tsumogiri
   let discardTile;
@@ -1200,6 +1523,7 @@ function cpuTakeTurn(room) {
   } else {
     let best = null;
     for (const tile of p.hand) {
+      if (p.noDiscard && p.noDiscard.includes(tile.t)) continue; // 喰い替え禁止
       // try this discard: does it make tenpai with riichi possible?
       const idx = p.hand.findIndex(x => x.id === tile.id);
       const removed = p.hand.splice(idx, 1)[0];
@@ -1259,7 +1583,7 @@ function publicState(room, playerId, spectator) {
   const winds = ['東', '南', '西', '北'];
   base.game = {
     phase: g.phase, handNumber: g.handNumber, totalHands: totalHands(room),
-    roundWind: g.handNumber <= room.numPlayers ? '東' : '南',
+    roundWind: '東南西北'[Math.min(3, Math.floor((g.handNumber - 1) / room.numPlayers))],
     dealer: g.dealer, honba: g.honba, riichiSticks: g.riichiSticks,
     wallCount: g.wall.length, scores: g.scores,
     doraIndicators: g.doraIndicators,
@@ -1291,11 +1615,14 @@ function publicState(room, playerId, spectator) {
     if (base.game.myTurn) {
       base.game.canTsumo = isWinningCounts(countsOf(me.hand), me.melds.length) && !!evaluateHand(room, mySeat, null, true);
       base.game.canRiichi = !me.riichi && !me.melds.some(m => m.open) && g.scores[mySeat] >= 1000 && isTenpaiAfterDiscard(me);
-      const c = countsOf(me.hand);
-      base.game.canKan = !me.riichi && c.some(n => n === 4);
+      base.game.kanOptions = kanOptions(room, mySeat);
+      base.game.canKan = base.game.kanOptions.length > 0;
+      base.game.canKyushu = canKyushu(room, mySeat);
+      base.game.noDiscard = me.noDiscard || [];
     }
     if (g.pending && g.pending.candidates[mySeat] && !(mySeat in g.pending.responses)) {
-      base.game.pendingForMe = { tile: g.pending.tile, fromSeat: g.pending.fromSeat, options: g.pending.candidates[mySeat] };
+      base.game.pendingForMe = { tile: g.pending.tile, fromSeat: g.pending.fromSeat, options: g.pending.candidates[mySeat],
+        chiOptions: g.pending.candidates[mySeat].includes('chi') ? chiOptions(me, g.pending.tile.t) : [] };
     }
   }
   return base;
@@ -1709,27 +2036,21 @@ const server = http.createServer(async (req, res) => {
         if (g.current !== seat || g.pending) return sendJSON(res, 400, { error: 'ツモできません' });
         out = doTsumo(room, seat);
         if (out.error) return sendJSON(res, 400, out);
-      } else if (b.action === 'kan') {
-        if (g.current !== seat || g.pending) return sendJSON(res, 400, { error: 'カンできません' });
-        const p = g.players[seat];
-        if (p.riichi) return sendJSON(res, 400, { error: 'リーチ中はカンできません' });
-        if (g.wall.length === 0) return sendJSON(res, 400, { error: '山がないためカンできません' });
-        const c = countsOf(p.hand);
-        const t = c.findIndex(n => n === 4);
-        if (t === -1) return sendJSON(res, 400, { error: 'カンできる牌がありません' });
-        const taken = [];
-        for (let i = 0; i < 4; i++) { const idx = p.hand.findIndex(x => x.t === t); taken.push(p.hand.splice(idx, 1)[0]); }
-        p.melds.push({ type: 'kan', tiles: taken, open: false, from: seat });
-        g.anyCall = true;
-        g.doraIndicators.push(g.wall.pop());
-        if (!drawForCurrent(room, false, true)) return sendJSON(res, 200, { ok: true });
-        armTurnTimer(room);
-        runCPULoop(room);
+      } else if (b.action === 'kan' && (g.current !== seat || !g.pending || g.pending.kind === 'chankan') && g.current === seat && !g.pending) {
+        const opts = kanOptions(room, seat);
+        const chosen = opts.find(o => o.t === b.tileType && (!b.kanKind || o.kind === b.kanKind)) || opts[0];
+        if (!chosen) return sendJSON(res, 400, { error: 'カンできる牌がありません' });
+        out = declareKan(room, seat, chosen.kind, chosen.t);
+        if (out.error) return sendJSON(res, 400, out);
+      } else if (b.action === 'kyushu') {
+        if (g.current !== seat || g.pending || !canKyushu(room, seat)) return sendJSON(res, 400, { error: '九種九牌は宣言できません' });
+        abortiveDraw(room, '九種九牌');
       } else if (['ron', 'pon', 'chi', 'kan', 'pass'].includes(b.action)) {
         const pend = g.pending;
         if (!pend || !pend.candidates[seat]) return sendJSON(res, 400, { error: 'そのアクションはできません' });
         if (!pend.candidates[seat].includes(b.action) && b.action !== 'pass') return sendJSON(res, 400, { error: 'そのアクションはできません' });
         pend.responses[seat] = b.action === 'pass' ? 'pass' : b.action;
+        if (b.action === 'chi') pend.pattern = Math.max(0, Math.min(2, Number(b.pattern) || 0));
         maybeResolvePending(room);
       } else {
         return sendJSON(res, 400, { error: '不明なアクションです' });
