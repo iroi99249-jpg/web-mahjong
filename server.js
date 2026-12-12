@@ -696,9 +696,26 @@ function enforceTimeouts(room) {
   }
   if (g.turnDeadline && now >= g.turnDeadline) autoDiscardForCurrent(room);
 }
+const LOBBY_STALE_MS = 10 * 60 * 1000;
+function pruneStaleLobbyMembers(room) {
+  if (room.phase !== 'lobby' && room.phase !== 'finished') return;
+  const cutoff = Date.now() - LOBBY_STALE_MS;
+  room.members = room.members.filter(m => m.isCPU || (m.lastSeen || 0) >= cutoff);
+}
 function sweepTimeouts() {
-  for (const room of rooms.values()) {
-    try { enforceTimeouts(room); } catch (e) { console.error('timeout sweep error', e); }
+  for (const room of [...rooms.values()]) {
+    try {
+      enforceTimeouts(room);
+      // Abandoned lobby/finished rooms: drop members who stopped
+      // polling long ago, and delete the room when nobody remains.
+      pruneStaleLobbyMembers(room);
+      if ((room.phase === 'lobby' || room.phase === 'finished') && room.members.length === 0) {
+        rooms.delete(room.code);
+        if (room.activityInstanceId && activityRooms.get(room.activityInstanceId) === room.code) {
+          activityRooms.delete(room.activityInstanceId);
+        }
+      }
+    } catch (e) { console.error('timeout sweep error', e); }
   }
 }
 
@@ -1336,13 +1353,22 @@ function touchAccountSeen(accountId) {
     if (accountDb.touchLastSeen) { try { accountDb.touchLastSeen(accountId, now).catch(() => {}); } catch (e) {} }
   }
 }
+const PRESENCE_FRESH_MS = 60000;
 function friendPresence(friendAccountId) {
+  // Only rooms the friend is actively polling count: abandoned lobby
+  // rooms (app closed without leaving) must not show as ロビーで待機中,
+  // and when several rooms match, the freshest one wins.
+  let best = null;
   for (const room of rooms.values()) {
     const m = room.members.find(x => x.accountId === friendAccountId);
-    if (m) {
-      if (room.phase === 'lobby') return { status: 'lobby', roomCode: room.code };
-      if (room.phase === 'playing' || room.phase === 'finished') return { status: 'playing', roomCode: room.code };
-    }
+    if (!m) continue;
+    const age = Date.now() - (m.lastSeen || 0);
+    if (age > PRESENCE_FRESH_MS) continue;
+    if (!best || age < best.age) best = { room, age };
+  }
+  if (best) {
+    if (best.room.phase === 'lobby') return { status: 'lobby', roomCode: best.room.code };
+    return { status: 'playing', roomCode: best.room.code };
   }
   const seen = accountLastSeen.get(friendAccountId) || 0;
   return { status: Date.now() - seen < 120000 ? 'online' : 'offline', roomCode: null };
@@ -1570,7 +1596,7 @@ function publicState(room, playerId, spectator) {
   const mySeat = spectator ? (g ? 0 : -1) : (g ? g.seats.findIndex(s => s.id === playerId) : room.members.findIndex(m => m.id === playerId));
   const base = {
     code: room.code, phase: room.phase, numPlayers: room.numPlayers, length: room.length,
-    members: room.members.map(m => ({ name: m.name, title: m.title || null, isHost: m === room.members[0] })),
+    members: room.members.map(m => ({ name: m.name, title: m.title || null, isHost: m === room.members[0], away: memberAway(m) })),
     isHost: !spectator && room.members.length > 0 && room.members[0].id === playerId,
     mySeat,
     spectator: !!spectator,
@@ -1891,10 +1917,20 @@ const server = http.createServer(async (req, res) => {
       const room = findRoom(b);
       if (!room) return sendJSON(res, 404, { error: '部屋が見つかりません' });
       if (room.phase !== 'lobby') return sendJSON(res, 400, { error: 'すでに対局が始まっています' });
-      if (room.members.length >= room.numPlayers) return sendJSON(res, 400, { error: '満員です' });
+      pruneStaleLobbyMembers(room);
       const p = newPlayer(String(b.name || 'プレイヤー').slice(0, 16), false);
       const acc = await ensureAccount(req, p.name);
       if (acc.account) { p.accountId = acc.account.id; p.name = acc.account.name; p.fx = acc.account.equipped || { ron: null, tsumo: null }; p.title = titleNameOf(acc.account.title); }
+      // Same account already in this lobby: resume that seat instead of
+      // adding a duplicate ghost member.
+      const existing = acc.account ? room.members.find(m => m.accountId === acc.account.id) : null;
+      if (existing) {
+        existing.epoch = (existing.epoch || 1) + 1;
+        touchMember(existing);
+        return sendJSON(res, 200, { code: room.code, playerId: existing.id, epoch: existing.epoch },
+          acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
+      }
+      if (room.members.length >= room.numPlayers) return sendJSON(res, 400, { error: '満員です' });
       room.members.push(p);
       const joinedBody = { code: room.code, playerId: p.id, epoch: p.epoch };
       if (acc.nameDefaulted) joinedBody.nameDefaulted = true;

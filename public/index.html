@@ -3299,7 +3299,7 @@ function render(){
   if (state.phase === 'lobby'){
     $('lobbyView').style.display = '';
     $('gameView').style.display = 'none';
-    $('lobbyMembers').innerHTML = state.members.map((m,i)=>`<div>${i===0?'👑 ':''}${m.title?`【${escapeHtml(m.title)}】 `:''}${escapeHtml(m.name)}${m.isHost?'（ホスト）':''}</div>`).join('')
+    $('lobbyMembers').innerHTML = state.members.map((m,i)=>`<div>${i===0?'👑 ':''}${m.title?`【${escapeHtml(m.title)}】 `:''}${escapeHtml(m.name)}${m.isHost?'（ホスト）':''}${m.away?' <span class="muted">（離席中）</span>':''}</div>`).join('')
       + `<div class="muted">参加者 ${state.members.length} / ${state.numPlayers} 人（残りはCPU）</div>`
       + (state.spectators && state.spectators.length ? `<div class="muted">観戦中：${state.spectators.map(n => escapeHtml(n)).join('、')}</div>` : '');
     $('startBtn').style.display = (!state.spectator && state.mySeat === 0) ? '' : 'none';
