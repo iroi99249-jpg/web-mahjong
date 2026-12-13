@@ -1701,8 +1701,12 @@ function renderMailbox() {
         '<span class="mailItemDate">' + mailDate(item.createdAt) + '</span></span><span class="mailItemArrow">›</span></button>';
     }).join('');
   }
-  $('mailMoreBtn').style.display = mailboxHasMore ? '' : 'none';
-  detail.style.display = mailboxSelectedId ? '' : 'none';
+  const showingDetail = !!mailboxSelectedId;
+  list.style.display = showingDetail ? 'none' : '';
+  document.querySelector('.mailTabs').style.display = showingDetail ? 'none' : '';
+  if (showingDetail) $('mailClaimAllBtn').style.display = 'none';
+  $('mailMoreBtn').style.display = !showingDetail && mailboxHasMore ? '' : 'none';
+  detail.style.display = showingDetail ? '' : 'none';
 }
 function setMailboxFilter(filter) {
   mailboxFilter = ['unread','unclaimed'].includes(filter) ? filter : 'all';
@@ -1812,12 +1816,14 @@ function openMailboxMail(id) {
   if (item.claimedAt) $('mailDetailMsg').textContent = 'このメールの報酬は受取済みです。';
   else if (expired) $('mailDetailMsg').textContent = 'このメールの受取期限は過ぎています。';
   else if (item.expiresAt) $('mailDetailMsg').textContent = '受取期限：' + mailDate(item.expiresAt);
-  $('mailDetail').style.display = '';
-  $('mailDetail').scrollIntoView({ behavior:'smooth', block:'start' });
+  renderMailbox();
+  $('mailDetail').scrollIntoView({ behavior:'auto', block:'start' });
 }
 function closeMailboxDetail() {
   mailboxSelectedId = null;
   $('mailDetail').style.display = 'none';
+  const hasUnclaimed = mailboxItems.some(x => x.rewards && x.rewards.length && !x.claimedAt && (!x.expiresAt || x.expiresAt > Date.now()));
+  $('mailClaimAllBtn').style.display = hasUnclaimed ? '' : 'none';
   renderMailbox();
 }
 async function claimMailboxSelected() {
