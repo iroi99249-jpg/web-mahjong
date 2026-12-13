@@ -217,6 +217,11 @@ const SCHEMA = [
      account_id TEXT NOT NULL, machine_id TEXT NOT NULL, pity INTEGER NOT NULL DEFAULT 0,
      PRIMARY KEY (account_id, machine_id)
    )`,
+  `CREATE TABLE IF NOT EXISTS daily_missions (
+     account_id TEXT NOT NULL, day TEXT NOT NULL, mission_id TEXT NOT NULL,
+     progress INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (account_id, day, mission_id)
+   )`,
 ];
 
 function sha256Hex(s) {
@@ -2034,6 +2039,99 @@ function createDb(options) {
     return { ok: true, friends: fr.rows.map(pub), incoming: inc.rows.map(pub), outgoing: out.rows.map(pub) };
   }
 
+
+  // ---- Daily missions ----
+  // Five missions per player per day (light x2, medium x2, heavy x1),
+  // drawn deterministically from account id + mission day, so the set
+  // is stable all day and differs between players. The mission day
+  // rolls over at 04:00 JST.
+  const DAILY_MISSIONS = [
+    { id: 'login',    tier: 'light',  kind: 'login',    target: 1, label: 'ログインする', reward: { type: 'shard', count: 2 } },
+    { id: 'hand1',    tier: 'light',  kind: 'hand',     target: 1, label: '1局対局する', reward: { type: 'shard', count: 2 } },
+    { id: 'riichi1',  tier: 'light',  kind: 'riichi',   target: 1, label: 'リーチする', reward: { type: 'shard', count: 2 } },
+    { id: 'call1',    tier: 'light',  kind: 'call',     target: 1, label: '鳴く（チー・ポン・カン）', reward: { type: 'shard', count: 2 } },
+    { id: 'gacha1',   tier: 'light',  kind: 'gacha',    target: 1, label: 'ガチャを引く', reward: { type: 'shard', count: 2 } },
+    { id: 'win1',     tier: 'medium', kind: 'win',      target: 1, label: '1回和了する', reward: { type: 'ticket', count: 1 } },
+    { id: 'tsumo1',   tier: 'medium', kind: 'tsumoWin', target: 1, label: 'ツモで和了する', reward: { type: 'ticket', count: 1 } },
+    { id: 'ron1',     tier: 'medium', kind: 'ronWin',   target: 1, label: 'ロンで和了する', reward: { type: 'ticket', count: 1 } },
+    { id: 'match1',   tier: 'medium', kind: 'match',    target: 1, label: '対局を最後まで終える', reward: { type: 'ticket', count: 1 } },
+    { id: 'spectate1',tier: 'medium', kind: 'spectate', target: 1, label: '対局を観戦する', reward: { type: 'ticket', count: 1 } },
+    { id: 'win2',     tier: 'heavy',  kind: 'win',      target: 2, label: '2回和了する', reward: { type: 'ticket', count: 2 } },
+    { id: 'first1',   tier: 'heavy',  kind: 'first',    target: 1, label: '1位で対局を終える', reward: { type: 'ticket', count: 2 } },
+    { id: 'mangan1',  tier: 'heavy',  kind: 'mangan',   target: 1, label: '満貫以上であがる', reward: { type: 'ticket', count: 2 } },
+  ];
+  function missionDay(nowMs) {
+    const jst = new Date((nowMs || now()) + 9 * 3600000 - 4 * 3600000);
+    return jst.toISOString().slice(0, 10);
+  }
+  function dailyMissionSet(accountId, day) {
+    let h = 2166136261;
+    const seedText = accountId + '|' + day;
+    for (let i = 0; i < seedText.length; i++) h = Math.imul(h ^ seedText.charCodeAt(i), 16777619);
+    let v = h >>> 0 || 1;
+    const rand = () => { v += 0x6D2B79F5; let t = v; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const pick = (tier, n) => {
+      const pool = DAILY_MISSIONS.filter(m => m.tier === tier).slice();
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
+      return pool.slice(0, n);
+    };
+    return [...pick('light', 2), ...pick('medium', 2), ...pick('heavy', 1)];
+  }
+  async function getDailyMissions(accountId, nowMs) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const day = missionDay(nowMs);
+    const set = dailyMissionSet(accountId, day);
+    let rows = [];
+    try {
+      const r = await exec('SELECT mission_id, progress, claimed FROM daily_missions WHERE account_id = ? AND day = ?', [accountId, day]);
+      rows = r.rows;
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    const byId = new Map(rows.map(row => [row[0], { progress: row[1] || 0, claimed: !!row[2] }]));
+    return { ok: true, day, missions: set.map(m => {
+      const st = byId.get(m.id) || { progress: 0, claimed: false };
+      return { id: m.id, tier: m.tier, label: m.label, target: m.target,
+        progress: Math.min(st.progress, m.target), done: st.progress >= m.target,
+        claimed: st.claimed, reward: m.reward };
+    }) };
+  }
+  async function bumpDailyMission(accountId, kind, amount) {
+    if (!config.enabled || !accountId) return { ok: false, category: 'disabled' };
+    const day = missionDay();
+    const targets = dailyMissionSet(accountId, day).filter(m => m.kind === kind);
+    if (!targets.length) return { ok: true, bumped: 0 };
+    const n = Number.isInteger(amount) && amount > 0 ? amount : 1;
+    try {
+      for (const m of targets) {
+        await exec('INSERT INTO daily_missions (account_id, day, mission_id, progress, claimed) VALUES (?, ?, ?, ?, 0) ON CONFLICT(account_id, day, mission_id) DO UPDATE SET progress = daily_missions.progress + excluded.progress',
+          [accountId, day, m.id, n]);
+      }
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    return { ok: true, bumped: targets.length };
+  }
+  async function claimDailyMission(accountId, missionId) {
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const day = missionDay();
+    const m = dailyMissionSet(accountId, day).find(x => x.id === missionId);
+    if (!m) return { ok: false, category: 'not-found' };
+    let row;
+    try {
+      const r = await exec('SELECT progress, claimed FROM daily_missions WHERE account_id = ? AND day = ? AND mission_id = ?', [accountId, day, missionId]);
+      row = r.rows[0];
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    if (!row || (row[0] || 0) < m.target) return { ok: false, category: 'not-done' };
+    if (row[1]) return { ok: false, category: 'already-claimed' };
+    try {
+      const upd = await exec('UPDATE daily_missions SET claimed = 1 WHERE account_id = ? AND day = ? AND mission_id = ? AND claimed = 0', [accountId, day, missionId]);
+      if (!upd.affected) return { ok: false, category: 'already-claimed' };
+      if (m.reward.type === 'ticket') {
+        await exec('INSERT INTO account_settings (account_id, gacha_tickets, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_tickets = account_settings.gacha_tickets + excluded.gacha_tickets, updated_at = excluded.updated_at', [accountId, m.reward.count, now()]);
+      } else {
+        await addGachaShards(accountId, m.reward.count, now());
+      }
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    return { ok: true, reward: m.reward };
+  }
+
   async function ensureSchema() {
     const requests = SCHEMA.map(sql => execRequest(sql));
     requests.push({ type: 'close' });
@@ -2709,7 +2807,7 @@ function createDb(options) {
   // Note: exec / runTransaction stay internal. Account features are
   // exposed only as the operations below, so callers can never compose
   // their own SQL against this layer.
-  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, pullGacha, pullGachaMany, gachaState, exchangeGachaShards, adminListGachaMachines, adminCreateGachaMachine, adminUpdateGachaMachine, adminDeleteGachaMachine, getActiveGachaMachine, pullGachaMachine, pullGachaMachineMany, activeGachaMachines, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, deleteMailbox, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle, adminListTestAccounts, adminCleanupTestAccounts, touchLastSeen, listRecentlyActive };
+  return { config, status, init, exec, runTransaction, recordMatch, matchDigest, getMatchStats, listMatchRecords, createGuestAccount, getAccountBySession, updateAccountName, validatePlayerName, validateUsername, validatePassword, registerCredentials, loginWithCredentials, logoutSession, cacheInvalidateToken, cacheInvalidateAccount, listPerks, redeemCode, equipPerk, listTitles, equipTitle, recordWinStats, grantGachaTicket, getDailyMissions, bumpDailyMission, claimDailyMission, pullGacha, pullGachaMany, gachaState, exchangeGachaShards, adminListGachaMachines, adminCreateGachaMachine, adminUpdateGachaMachine, adminDeleteGachaMachine, getActiveGachaMachine, pullGachaMachine, pullGachaMachineMany, activeGachaMachines, findAccountByPlayerCode, listMailbox, markMailboxRead, claimMailbox, claimMailboxAll, deleteMailbox, adminSendMail, adminListMail, adminMailRecipientsCount, sendFriendRequest, respondFriendRequest, removeFriend, listFriends, normalizeCode, adminIssueCodes, adminListCodes, adminDisableCode, adminListRedemptions, adminSearchAccounts, adminGetAccount, adminRevokeSessions, adminResetPassword, adminGrantPerk, adminPromoteToFormal, adminSetAdmin, adminRevokePerk, adminTitleCatalog, adminGrantTitle, adminRevokeTitle, adminListTestAccounts, adminCleanupTestAccounts, touchLastSeen, listRecentlyActive };
 }
 
 // Default instance bound to the real environment. Creating it performs no I/O.
@@ -2742,6 +2840,9 @@ module.exports = {
   equipTitle: (accountId, titleId, opts) => defaultDb.equipTitle(accountId, titleId, opts),
   recordWinStats: (accountId, delta) => defaultDb.recordWinStats(accountId, delta),
   grantGachaTicket: (accountId, count) => defaultDb.grantGachaTicket(accountId, count),
+  getDailyMissions: (accountId, nowMs) => defaultDb.getDailyMissions(accountId, nowMs),
+  bumpDailyMission: (accountId, kind, amount) => defaultDb.bumpDailyMission(accountId, kind, amount),
+  claimDailyMission: (accountId, missionId) => defaultDb.claimDailyMission(accountId, missionId),
   exchangeGachaShards: (accountId, count) => defaultDb.exchangeGachaShards(accountId, count),
   pullGacha: (accountId, rng, type) => defaultDb.pullGacha(accountId, rng, type),
   pullGachaMany: (accountId, count, rng, type) => defaultDb.pullGachaMany(accountId, count, rng, type),

@@ -900,6 +900,7 @@ function doDiscard(room, seat, tileId, declareRiichi) {
     if (p.melds.some(m => m.open)) return { error: '鳴いているとリーチできません' };
     if (!isTenpaiAfterDiscard(p)) return { error: 'テンパイしていないとリーチできません' };
     p.riichi = true; p.ippatsu = true;
+    { const m = g.seats ? g.seats[seat] : null; if (m && m.accountId) bumpMission(m.accountId, 'riichi'); }
     // double riichi: declared on the player's very first discard while
     // nobody (including the player) has made any call yet this hand
     if (p.discards.length === 0 && !g.anyCall) p.doubleRiichi = true;
@@ -1063,10 +1064,12 @@ function doCall(room, seat, kind, pend) {
     const taken = [];
     for (let i = 0; i < 2; i++) { const idx = p.hand.findIndex(t => t.t === pend.tile.t); taken.push(p.hand.splice(idx, 1)[0]); }
     p.melds.push({ type: 'pon', tiles: [...taken, pend.tile], open: true, from: pend.fromSeat });
+    { const m = g.seats ? g.seats[seat] : null; if (m && m.accountId) bumpMission(m.accountId, 'call'); }
   } else if (kind === 'kan') {
     const taken = [];
     for (let i = 0; i < 3; i++) { const idx = p.hand.findIndex(t => t.t === pend.tile.t); taken.push(p.hand.splice(idx, 1)[0]); }
     p.melds.push({ type: 'kan', tiles: [...taken, pend.tile], open: true, from: pend.fromSeat });
+    { const m = g.seats ? g.seats[seat] : null; if (m && m.accountId) bumpMission(m.accountId, 'call'); }
     p.kanCount++; g.kanCountTotal++;
     g.pendingKanDora++; // 大明槓のドラは打牌後にめくる
   } else if (kind === 'chi') {
@@ -1074,6 +1077,7 @@ function doCall(room, seat, kind, pend) {
     const use = opts[Math.min(pend.pattern || 0, opts.length - 1)] || opts[0];
     const taken = use.map(tt => { const idx = p.hand.findIndex(t => t.t === tt); return p.hand.splice(idx, 1)[0]; });
     p.melds.push({ type: 'chi', tiles: [...taken, pend.tile].sort((a, b) => a.t - b.t), open: true, from: pend.fromSeat });
+    { const m = g.seats ? g.seats[seat] : null; if (m && m.accountId) bumpMission(m.accountId, 'call'); }
   }
   // 喰い替え禁止: the called tile type, and for chi also the suji tile
   p.noDiscard = [pend.tile.t];
@@ -1388,6 +1392,9 @@ function resolveWinFx(room, seat, type) {
   return p && p.type === type ? v : null;
 }
 
+function bumpMission(accountId, kind) {
+  if (accountId && accountDb.bumpDailyMission) accountDb.bumpDailyMission(accountId, kind).catch(() => {});
+}
 function endHand(room, result, dealerTenpai) {
   const g = room.game;
   // Stamp the winner's equipped effect id onto the result so every
@@ -1439,6 +1446,23 @@ function endHand(room, result, dealerTenpai) {
     if (result.type === 'ron') ms.ron++;
     if (result.type === 'tsumo') ms.tsumo++;
   }
+  // Daily missions: everyone who played the hand, plus winners.
+  if (g.seats) {
+    for (const m of g.seats) if (m && m.accountId) bumpMission(m.accountId, 'hand');
+    for (const ws of winnerSeats) {
+      const m = g.seats[ws];
+      if (!m || !m.accountId) continue;
+      if (result.type === 'ron' || result.type === 'tsumo' || result.type === 'nagashi') {
+        bumpMission(m.accountId, 'win');
+        if (result.type === 'ron') bumpMission(m.accountId, 'ronWin');
+        if (result.type === 'tsumo') bumpMission(m.accountId, 'tsumoWin');
+        const w = (result.winners || []).find(x => x.seat === ws);
+        const total = w ? w.total : result.total;
+        const hanTotal = w ? w.hanTotal : result.hanTotal;
+        if ((total || 0) >= 8000 || (hanTotal || 0) >= 5) bumpMission(m.accountId, 'mangan');
+      }
+    }
+  }
   g.result = result;
   g.phase = 'handEnd';
   g.turnStartedAt = null; g.turnDeadline = null;
@@ -1456,6 +1480,15 @@ function finishGame(room) {
   }
   room.phase = 'finished'; g.phase = 'finished';
   g.log.push('対局終了');
+  if (g.seats) {
+    let topSeat = 0;
+    for (let i = 1; i < room.numPlayers; i++) if (g.scores[i] > g.scores[topSeat]) topSeat = i;
+    g.seats.forEach((m, i) => {
+      if (!m || !m.accountId) return;
+      bumpMission(m.accountId, 'match');
+      if (i === topSeat) bumpMission(m.accountId, 'first');
+    });
+  }
   recordMatchResult(room);
 }
 function nextHand(room) {
@@ -1986,7 +2019,7 @@ const server = http.createServer(async (req, res) => {
         const token = parseCookies(req)[SESSION_COOKIE];
         if (token) {
           const r = await accountDb.getAccountBySession(token);
-          if (r.ok && r.account && r.account.name) name = r.account.name;
+          if (r.ok && r.account && r.account.name) { name = r.account.name; bumpMission(r.account.id, 'spectate'); }
         }
       } catch (e) { /* name is cosmetic; spectating never depends on accounts */ }
       const spectator = { id: crypto.randomUUID(), name, lastSeen: Date.now() };
@@ -2405,6 +2438,27 @@ const server = http.createServer(async (req, res) => {
       for (const room of rooms.values()) for (const m of room.members) if (m.accountId === auth.account.id) m.title = titleNameOf(r.title);
       return sendJSON(res, 200, { ok: true, title: r.title });
     }
+    if (url.pathname === '/api/missions' && req.method === 'GET') {
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      bumpMission(auth.account.id, 'login');
+      const r = await accountDb.getDailyMissions(auth.account.id);
+      if (!r.ok) return sendJSON(res, 503, { error: 'ミッションを取得できません', code: 'unavailable' });
+      return sendJSON(res, 200, { day: r.day, missions: r.missions });
+    }
+    if (url.pathname === '/api/missions/claim' && req.method === 'POST') {
+      if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
+      const token = parseCookies(req)[SESSION_COOKIE];
+      if (!token) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const auth = await accountDb.getAccountBySession(token);
+      if (!auth.ok) return sendJSON(res, 401, { error: 'ログインしていません', code: 'unauthenticated' });
+      const b = await readBody(req);
+      const r = await accountDb.claimDailyMission(auth.account.id, typeof b.id === 'string' ? b.id : '');
+      if (!r.ok) return sendJSON(res, r.category === 'not-found' ? 404 : 409, { error: '受け取れません', code: r.category });
+      return sendJSON(res, 200, { ok: true, reward: r.reward });
+    }
     if (url.pathname === '/api/gacha/pull' && req.method === 'POST') {
       if (!accountOriginAllowed(req)) return sendJSON(res, 403, { error: '許可されていないOriginです', code: 'bad-origin' });
       const token = parseCookies(req)[SESSION_COOKIE];
@@ -2419,6 +2473,7 @@ const server = http.createServer(async (req, res) => {
       const mtype = b && (b.type === 'ron' || b.type === 'tsumo') ? b.type : undefined;
       const machine = !mtype && b && typeof b.type === 'string' && b.type ? await accountDb.getActiveGachaMachine(b.type).catch(() => null) : null;
       const r = machine ? await accountDb.pullGachaMachine(auth.account.id, machine) : await accountDb.pullGacha(auth.account.id, undefined, mtype);
+      if (r.ok) bumpMission(auth.account.id, 'gacha');
       if (!r.ok) {
         if (r.category === 'no-tickets') return sendJSON(res, 400, { error: 'ガチャ券がありません', code: 'no-tickets' });
         return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
@@ -2442,6 +2497,7 @@ const server = http.createServer(async (req, res) => {
       const mtype = b && (b.type === 'ron' || b.type === 'tsumo') ? b.type : undefined;
       const machine = !mtype && b && typeof b.type === 'string' && b.type ? await accountDb.getActiveGachaMachine(b.type).catch(() => null) : null;
       const r = machine ? await accountDb.pullGachaMachineMany(auth.account.id, machine, 10) : await accountDb.pullGachaMany(auth.account.id, 10, undefined, mtype);
+      if (r.ok) bumpMission(auth.account.id, 'gacha');
       if (!r.ok) {
         if (r.category === 'no-tickets') return sendJSON(res, 400, { error: 'ガチャ券がありません', code: 'no-tickets' });
         return sendJSON(res, 503, { error: 'アカウント機能は一時停止中です', code: 'account-unavailable' });
