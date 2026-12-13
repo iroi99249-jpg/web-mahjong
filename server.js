@@ -1596,7 +1596,7 @@ function publicState(room, playerId, spectator) {
   const mySeat = spectator ? (g ? 0 : -1) : (g ? g.seats.findIndex(s => s.id === playerId) : room.members.findIndex(m => m.id === playerId));
   const base = {
     code: room.code, phase: room.phase, numPlayers: room.numPlayers, length: room.length,
-    members: room.members.map(m => ({ name: m.name, title: m.title || null, isHost: m === room.members[0], away: memberAway(m) })),
+    members: room.members.map(m => ({ name: m.name, title: m.title || null, isHost: m === room.members[0], away: memberAway(m), playerCode: m.playerCode || null, isMe: m.id === playerId })),
     isHost: !spectator && room.members.length > 0 && room.members[0].id === playerId,
     mySeat,
     spectator: !!spectator,
@@ -1907,7 +1907,7 @@ const server = http.createServer(async (req, res) => {
       const length = b.length === 'east-south' ? 'east-south' : 'east';
       const room = createRoom(String(b.name || 'プレイヤー').slice(0, 16), numPlayers, length);
       const acc = await ensureAccount(req, room.members[0].name);
-      if (acc.account) { room.members[0].accountId = acc.account.id; room.members[0].name = acc.account.name; room.members[0].fx = acc.account.equipped || { ron: null, tsumo: null }; room.members[0].title = titleNameOf(acc.account.title); }
+      if (acc.account) { room.members[0].accountId = acc.account.id; room.members[0].playerCode = acc.account.playerCode; room.members[0].name = acc.account.name; room.members[0].fx = acc.account.equipped || { ron: null, tsumo: null }; room.members[0].title = titleNameOf(acc.account.title); }
       const createdBody = { code: room.code, playerId: room.members[0].id, epoch: room.members[0].epoch };
       if (acc.nameDefaulted) createdBody.nameDefaulted = true;
       return sendJSON(res, 200, createdBody, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
@@ -1920,7 +1920,7 @@ const server = http.createServer(async (req, res) => {
       pruneStaleLobbyMembers(room);
       const p = newPlayer(String(b.name || 'プレイヤー').slice(0, 16), false);
       const acc = await ensureAccount(req, p.name);
-      if (acc.account) { p.accountId = acc.account.id; p.name = acc.account.name; p.fx = acc.account.equipped || { ron: null, tsumo: null }; p.title = titleNameOf(acc.account.title); }
+      if (acc.account) { p.accountId = acc.account.id; p.playerCode = acc.account.playerCode; p.name = acc.account.name; p.fx = acc.account.equipped || { ron: null, tsumo: null }; p.title = titleNameOf(acc.account.title); }
       // Same account already in this lobby: resume that seat instead of
       // adding a duplicate ghost member.
       const existing = acc.account ? room.members.find(m => m.accountId === acc.account.id) : null;
@@ -1955,14 +1955,14 @@ const server = http.createServer(async (req, res) => {
         room.activityInstanceId = instanceId;
         activityRooms.set(instanceId, room.code);
         const acc = await ensureAccount(req, room.members[0].name);
-        if (acc.account) { room.members[0].accountId = acc.account.id; room.members[0].name = acc.account.name; room.members[0].fx = acc.account.equipped || { ron: null, tsumo: null }; room.members[0].title = titleNameOf(acc.account.title); }
+        if (acc.account) { room.members[0].accountId = acc.account.id; room.members[0].playerCode = acc.account.playerCode; room.members[0].name = acc.account.name; room.members[0].fx = acc.account.equipped || { ron: null, tsumo: null }; room.members[0].title = titleNameOf(acc.account.title); }
         const body = { code: room.code, playerId: room.members[0].id, epoch: room.members[0].epoch, created: true };
         if (acc.nameDefaulted) body.nameDefaulted = true;
         return sendJSON(res, 200, body, acc.setCookie ? { 'Set-Cookie': acc.setCookie } : undefined);
       }
       const p = newPlayer(name, false);
       const acc = await ensureAccount(req, p.name);
-      if (acc.account) { p.accountId = acc.account.id; p.name = acc.account.name; p.fx = acc.account.equipped || { ron: null, tsumo: null }; p.title = titleNameOf(acc.account.title); }
+      if (acc.account) { p.accountId = acc.account.id; p.playerCode = acc.account.playerCode; p.name = acc.account.name; p.fx = acc.account.equipped || { ron: null, tsumo: null }; p.title = titleNameOf(acc.account.title); }
       room.members.push(p);
       const body = { code: room.code, playerId: p.id, epoch: p.epoch, created: false };
       if (acc.nameDefaulted) body.nameDefaulted = true;

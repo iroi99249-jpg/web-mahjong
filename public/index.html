@@ -2446,6 +2446,14 @@ async function removeFriend(code){
 }
 $('copyCodeBtn').onclick = () => copyTextToClipboard(myPlayerCode || $('acctCode').textContent, $('copyCodeMsg'));
 $('copyMyCodeBtn').onclick = () => copyTextToClipboard(myPlayerCode, $('copyMyCodeMsg'));
+async function sendFriendRequest(code){
+  const btn = document.querySelector(`button[data-freq="${code}"]`);
+  try {
+    const d = await friendPost('/api/friends/request', { code });
+    if (btn) { btn.textContent = d.accepted ? 'フレンドになりました' : '申請済み'; btn.disabled = true; }
+    loadFriends();
+  } catch(e) { if (btn) { btn.textContent = e.message; btn.disabled = true; } }
+}
 $('friendAddBtn').onclick = async () => {
   const code = $('friendCode').value.trim();
   if (!code) { $('friendMsg').textContent = 'プレイヤーコードを入力してください'; return; }
@@ -3381,7 +3389,7 @@ function render(){
       rb.classList.remove('celebrate'); void rb.offsetWidth; rb.classList.add('celebrate');
     }
   } else if (g.phase === 'finished' && !woState){
-    const order = g.scores.map((s,i)=>[s, state.game.players[i].name]).sort((a,b)=>b[0]-a[0]);
+    const order = g.scores.map((s,i)=>[s, state.game.players[i].name, i]).sort((a,b)=>b[0]-a[0]);
     const endKey = g.scores.join(',') + '|' + (state.isHost ? 'H' : 'G');
     if (endKey !== lastEndKey){
       lastEndKey = endKey;
@@ -3389,7 +3397,7 @@ function render(){
       const oka = state.numPlayers === 3 ? 15 : 20;
       const baseScore = state.numPlayers === 3 ? 35000 : 25000;
       const finalPt = (score, rank) => ((score - baseScore) / 1000 + (umaTable[rank] || 0) + (rank === 0 ? oka : 0)).toFixed(1);
-      let html = `<div class="big">対局終了</div>` + (g.result && g.result.type === 'vote' ? '<div>投票により対局を終了しました</div>' : '') + order.map((o,i)=>`<div>${i+1}位：${escapeHtml(o[1])} ${o[0]}点（${finalPt(o[0], i) >= 0 ? '+' : ''}${finalPt(o[0], i)}）</div>`).join('') + '<div class="muted">括弧内はウマ・オカ込みの最終ポイント</div>';
+      let html = `<div class="big">対局終了</div>` + (g.result && g.result.type === 'vote' ? '<div>投票により対局を終了しました</div>' : '') + order.map((o,i)=>{ const mem = state.members[o[2]]; const canReq = !state.spectator && mem && mem.playerCode && !mem.isMe && !state.game.players[o[2]].isCPU; return `<div>${i+1}位：${escapeHtml(o[1])} ${o[0]}点（${finalPt(o[0], i) >= 0 ? '+' : ''}${finalPt(o[0], i)}）${canReq ? ` <button class="sub mini" data-freq="${escapeHtml(mem.playerCode)}">フレンド申請</button>` : ''}</div>`; }).join('') + '<div class="muted">括弧内はウマ・オカ込みの最終ポイント</div>';
       html += '<div class="endActions">';
       if (state.isHost) html += '<button class="endBtn" onclick="rematch()">もう一度対局</button>';
       html += '<button class="endBtn sub" onclick="goHome()">ホームへ戻る</button>';
@@ -3397,6 +3405,7 @@ function render(){
       html += '</div>';
       if (!state.isHost) html += '<p class="muted">再戦はホストが開始します。始まると自動で対局に戻ります</p>';
       $('resultBox').innerHTML = html;
+      $('resultBox').querySelectorAll('button[data-freq]').forEach(b => { b.onclick = () => sendFriendRequest(b.getAttribute('data-freq')); });
     }
   } else { $('resultBox').innerHTML = ''; if (g.phase === 'finished') lastEndKey = ''; }
   // アクションバー（自分の番）
