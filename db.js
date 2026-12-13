@@ -543,6 +543,15 @@ function createDb(options) {
     if (!r || !r.ok) throw new DbError('sql');
     return r;
   }
+  // Runs several statements in one HTTP round trip (10-pull writes).
+  async function execBatch(statements) {
+    const out = await pipeline([...statements.map(([sql, args]) => execRequest(sql, args)), { type: 'close' }]);
+    for (let i = 0; i < statements.length; i++) {
+      const r = out.results[i];
+      if (!r || !r.ok) throw new DbError('sql');
+    }
+    return out.results.slice(0, statements.length);
+  }
 
   /*
    * Three-request baton transaction:
@@ -1428,18 +1437,60 @@ function createDb(options) {
   }
 
   async function pullGachaMany(accountId, count, rng, type) {
+    // Fast path: read state once, simulate all pulls in memory with the
+    // same RNG order as pullGacha, then write everything in one batch.
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    const machine = type === 'ron' || type === 'tsumo' ? type : null;
+    const pityCol = machine === 'tsumo' ? 'gacha_pity_tsumo' : 'gacha_pity';
+    let st;
+    try { st = await gachaSettings(accountId); } catch (e) { return { ok: false, category: 'unavailable' }; }
+    if (st.tickets < 1) return { ok: false, category: 'no-tickets', tickets: 0 };
+    const catalogPool = machine ? PERK_CATALOG.filter(p => p.type === machine && !p.limited) : PERK_CATALOG.filter(p => !p.limited);
+    const owned = new Set(st.owned);
+    let pity = machine === 'tsumo' ? st.pityTsumo : st.pity;
+    let tickets = st.tickets;
+    let shards = st.shards;
+    const n = Math.min(Math.max(1, Math.min(10, count | 0)), tickets);
     const results = [];
-    let last = null;
-    const n = Math.max(1, Math.min(10, count | 0));
+    const newPerks = [];
     for (let i = 0; i < n; i++) {
-      const r = await pullGacha(accountId, rng, type);
-      if (!r.ok) return results.length ? { ok: true, results, tickets: last.tickets, pity: last.pity } : r;
-      last = r;
-      results.push({ drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, shardGain: r.shardGain || 0 });
-      if (r.allOwned) break;
+      tickets--;
+      const rate = Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP);
+      const hit = rand() * 100 < rate;
+      if (!hit) { pity++; results.push({ drop: null, rarity: null, duplicate: false, shardGain: 0 }); continue; }
+      const unowned = catalogPool.filter(p => !owned.has(p.id));
+      const forceNew = rate >= 100 && unowned.length > 0;
+      const pool = forceNew ? unowned : catalogPool;
+      const rarityPools = Object.entries(GACHA_RARITY_WEIGHTS)
+        .map(([rarity, weight]) => ({ rarity, weight, items: pool.filter(p => (GACHA_RARITY_WEIGHTS[p.rarity] ? p.rarity : 'N') === rarity) }))
+        .filter(group => group.items.length > 0);
+      const totalWeight = rarityPools.reduce((sum, group) => sum + group.weight, 0);
+      let rarityRoll = rand() * totalWeight;
+      let selectedPool = rarityPools[rarityPools.length - 1];
+      for (const group of rarityPools) { rarityRoll -= group.weight; if (rarityRoll < 0) { selectedPool = group; break; } }
+      const prize = selectedPool.items[Math.min(selectedPool.items.length - 1, Math.floor(rand() * selectedPool.items.length))];
+      if (!forceNew && owned.has(prize.id)) {
+        pity++;
+        const shardGain = GACHA_SHARD_VALUES[prize.rarity] || 1;
+        shards += shardGain;
+        results.push({ drop: prize.id, rarity: prize.rarity || 'N', duplicate: true, shardGain });
+      } else {
+        owned.add(prize.id);
+        newPerks.push(prize.id);
+        pity = 0;
+        results.push({ drop: prize.id, rarity: prize.rarity || 'N', duplicate: false, shardGain: 0 });
+      }
     }
-    return { ok: true, results, tickets: last ? last.tickets : 0, pity: last ? last.pity : 0 };
+    const ts = now();
+    try {
+      const statements = newPerks.map(id => ['INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, id, ts]]);
+      statements.push([`INSERT INTO account_settings (account_id, ${pityCol}, gacha_tickets, gacha_shards, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET ${pityCol} = excluded.${pityCol}, gacha_tickets = excluded.gacha_tickets, gacha_shards = excluded.gacha_shards, updated_at = excluded.updated_at`, [accountId, pity, tickets, shards, ts]]);
+      await execBatch(statements);
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    return { ok: true, results, tickets, pity, shards };
   }
+
 
   async function gachaState(accountId) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
@@ -1641,18 +1692,66 @@ function createDb(options) {
   }
 
   async function pullGachaMachineMany(accountId, machine, count, rng) {
+    // Same fast path as pullGachaMany, with pickup weight and machine pity.
+    if (!config.enabled) return { ok: false, category: 'disabled' };
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    let st;
+    try { st = await gachaSettings(accountId); } catch (e) { return { ok: false, category: 'unavailable' }; }
+    if (st.tickets < 1) return { ok: false, category: 'no-tickets', tickets: 0 };
+    let pity = 0;
+    try {
+      const pr = await exec('SELECT pity FROM account_gacha_state WHERE account_id = ? AND machine_id = ?', [accountId, machine.id]);
+      pity = pr.rows.length ? (pr.rows[0][0] || 0) : 0;
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    const poolPerks = machine.pool.map(id => PERKS_BY_ID.get(id)).filter(Boolean);
+    const owned = new Set(st.owned);
+    let tickets = st.tickets;
+    let shards = st.shards;
+    const n = Math.min(Math.max(1, Math.min(10, count | 0)), tickets);
     const results = [];
-    let last = null;
-    const n = Math.max(1, Math.min(10, count | 0));
+    const newPerks = [];
     for (let i = 0; i < n; i++) {
-      const r = await pullGachaMachine(accountId, machine, rng);
-      if (!r.ok) return results.length ? { ok: true, results, tickets: last ? last.tickets : 0, pity: last ? last.pity : 0, partial: true } : r;
-      last = r;
-      if (r.allOwned) break;
-      results.push({ drop: r.drop, rarity: r.rarity || null, duplicate: !!r.duplicate, shardGain: r.shardGain || 0 });
+      tickets--;
+      const rate = Math.min(100, GACHA_BASE_RATE + pity * GACHA_PITY_STEP);
+      const win = rand() * 100 < rate;
+      if (!win) { pity++; results.push({ drop: null, rarity: null, duplicate: false, shardGain: 0 }); continue; }
+      const unowned = poolPerks.filter(p => !owned.has(p.id));
+      const forceNew = rate >= 100 && unowned.length > 0;
+      const pool = forceNew ? unowned : poolPerks;
+      const rarityPools = Object.entries(GACHA_RARITY_WEIGHTS)
+        .map(([rarity, weight]) => ({ rarity, weight, items: pool.filter(p => (GACHA_RARITY_WEIGHTS[p.rarity] ? p.rarity : 'N') === rarity) }))
+        .filter(group => group.items.length > 0);
+      const totalWeight = rarityPools.reduce((sum, group) => sum + group.weight, 0);
+      let rarityRoll = rand() * totalWeight;
+      let selectedPool = rarityPools[rarityPools.length - 1];
+      for (const group of rarityPools) { rarityRoll -= group.weight; if (rarityRoll < 0) { selectedPool = group; break; } }
+      const weights = selectedPool.items.map(p => (machine.pickup && p.id === machine.pickup) ? 3 : 1);
+      const wTotal = weights.reduce((a, w) => a + w, 0);
+      let wRoll = rand() * wTotal;
+      let prize = selectedPool.items[selectedPool.items.length - 1];
+      for (let j = 0; j < selectedPool.items.length; j++) { wRoll -= weights[j]; if (wRoll < 0) { prize = selectedPool.items[j]; break; } }
+      if (!forceNew && owned.has(prize.id)) {
+        pity++;
+        const shardGain = GACHA_SHARD_VALUES[prize.rarity] || 1;
+        shards += shardGain;
+        results.push({ drop: prize.id, rarity: prize.rarity || 'N', duplicate: true, shardGain });
+      } else {
+        owned.add(prize.id);
+        newPerks.push(prize.id);
+        pity = 0;
+        results.push({ drop: prize.id, rarity: prize.rarity || 'N', duplicate: false, shardGain: 0 });
+      }
     }
-    return { ok: true, results, tickets: last ? last.tickets : 0, pity: last ? last.pity : 0 };
+    const ts = now();
+    try {
+      const statements = newPerks.map(id => ['INSERT INTO account_perks (account_id, perk_id, granted_at) VALUES (?, ?, ?)', [accountId, id, ts]]);
+      statements.push(['INSERT INTO account_settings (account_id, gacha_tickets, gacha_shards, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_tickets = excluded.gacha_tickets, gacha_shards = excluded.gacha_shards, updated_at = excluded.updated_at', [accountId, tickets, shards, ts]]);
+      statements.push(['INSERT INTO account_gacha_state (account_id, machine_id, pity) VALUES (?, ?, ?) ON CONFLICT(account_id, machine_id) DO UPDATE SET pity = excluded.pity', [accountId, machine.id, pity]]);
+      await execBatch(statements);
+    } catch (e) { return { ok: false, category: 'unavailable' }; }
+    return { ok: true, results, tickets, pity, shards };
   }
+
 
   // ---- Friends ----
   // Friendship is stored as two symmetric rows; requests are single
