@@ -91,7 +91,7 @@
   function resize(current) {
     const width = Math.max(1, window.innerWidth || document.documentElement.clientWidth);
     const height = Math.max(1, window.innerHeight || document.documentElement.clientHeight);
-    const dpr = Math.min(MAX_DPR, (window.devicePixelRatio || 1), Math.sqrt(1600000 / Math.max(1, width * height)));
+    const dpr = Math.min(MAX_DPR, (window.devicePixelRatio || 1), Math.sqrt(1200000 / Math.max(1, width * height)));
     current.width = width;
     current.height = height;
     current.dpr = dpr;
@@ -195,7 +195,7 @@
     // Reduced-motion mode is a static composition: no pulsing glow,
     // moving sparks, expanding rings, or screen flashes.
     if (reduced) {
-      const gr = Math.max(w, h) * 0.48;
+      const gr = Math.min(Math.max(w, h) * 0.48, 420);
       ctx.globalAlpha = 0.13;
       ctx.drawImage(glowSprite(), w * 0.5 - gr, h * 0.53 - gr, gr * 2, gr * 2);
       ctx.globalAlpha = 1;
@@ -209,7 +209,7 @@
     const fade = Math.max(0, 1 - Math.max(0, elapsed - 3300) / 1150);
     const glow = charge * fade * (0.10 + 0.12 * Math.sin(elapsed * 0.012));
     if (glow > 0.005) {
-      const gr = Math.max(w, h) * 0.66;
+      const gr = Math.min(Math.max(w, h) * 0.66, 460);
       ctx.globalAlpha = Math.min(1, glow);
       ctx.drawImage(glowSprite(), w * 0.5 - gr, h * 0.53 - gr, gr * 2, gr * 2);
       ctx.globalAlpha = 1;
@@ -293,7 +293,7 @@
     const elapsed = Math.max(0, now - current.startedAt);
     draw(current, elapsed);
     current.frameCount++;
-    if (now - current.fpsWindowAt >= 1200) {
+    if (now - current.fpsWindowAt >= 600) {
       const fps = current.frameCount * 1000 / (now - current.fpsWindowAt);
       current.quality = fps < 38 ? 'low' : fps < 52 ? 'medium' : 'high';
       current.frameCount = 0;
@@ -323,7 +323,7 @@
       startedAt: performance.now(),
       random: makeRandom(seed),
       reducedMotion,
-      quality: 'high',
+      quality: 'medium',
       frameCount: 0,
       fpsWindowAt: performance.now(),
       raf: 0
@@ -379,5 +379,6 @@
     } : { effectId: null, elapsed: 0, duration: 0, quality: 'off', reducedMotion: false };
   }
 
+  try { glowSprite(); dotSprite('#fff0a1'); dotSprite('#b8f5ff'); } catch (e) { /* pre-warm is optional */ }
   window.NexusVFX = Object.freeze({ play, skip, stop, getState });
 })();

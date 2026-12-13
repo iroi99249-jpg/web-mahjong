@@ -1868,7 +1868,7 @@ function perkRowHtml(slot, id, name, state) {
   const right = state === 'equipped' ? '<span class="pstate muted">装備中</span>'
     : state === 'owned' ? `<button class="pstate" data-equip="1" data-slot="${slot}" data-perk="${id || ''}">装備する</button>`
     : '<span class="pstate muted">未解放</span>';
-  const pv = acctIsAdmin ? `<button class="pstate" data-preview="1" data-slot="${slot}" data-perk="${id || ''}">プレビュー</button>` : '';
+  const pv = `<button class="pstate" data-preview="1" data-slot="${slot}" data-perk="${id || ''}">プレビュー</button>`;
   const rarity = id ? perkRarity(id) : 'N';
   const rarityTag = `<span class="rarityChip lockerRarity" data-r="${rarity}" aria-label="レアリティ ${rarity}">${rarity}</span>`;
   return `<div class="perkRow"><span class="pname">${escapeHtml(name)} ${rarityTag}</span><span class="prow">${pv}${right}</span></div>`;
@@ -2365,7 +2365,7 @@ function renderGachaList(){
   const owned = new Set((acctPerks.perks || []).map(p => p.id));
   box.innerHTML = acctPerks.catalog.map(c => {
     const has = owned.has(c.id);
-    const canPreview = has || acctIsAdmin;
+    const canPreview = true;
     return `<div class="perkRow"><span>${c.type === 'ron' ? 'ロン' : 'ツモ'}：${escapeHtml(c.name)} <span class="rarityChip" data-r="${c.rarity || 'N'}">${c.rarity || 'N'}</span></span><span class="row" style="gap:6px"><span class="pstate">${has ? '所持済み' : '未所持'}</span>${canPreview ? `<button class="sub mini" onclick="previewPerk('${c.type}','${c.id}')">見る</button>` : ''}</span></div>`;
   }).join('');
 }
