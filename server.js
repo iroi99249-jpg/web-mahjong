@@ -912,6 +912,7 @@ function doDiscard(room, seat, tileId, declareRiichi) {
     p.ippatsu = false;
   }
   const [tile] = p.hand.splice(idx, 1);
+  if (declareRiichi && p.riichi) tile.riichi = true; // sideways in the river
   p.drawn = null; p.drawnRinshan = false;
   p.noDiscard = [];
   p.discards.push(tile);
