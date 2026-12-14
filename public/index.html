@@ -4548,5 +4548,85 @@ function toggleGachaMotion() {
   #logWrap{padding:2px 12px 8px}
 }
 </style>
-</body>
+<style>/* ===== PREMIUM DARK design foundation (UI project PHASE 3) ===== */
+:root{
+  --pd-bg:#11151C; --pd-panel:#191F29; --pd-panel2:#1E2634;
+  --pd-accent:#55D6F5; --pd-accent2:#7778F5;
+  --pd-text:#EAF6F8; --pd-sub:#9AAAB8;
+  --pd-line:rgba(85,214,245,.16); --pd-line2:rgba(234,246,248,.08);
+  --pd-radius:16px; --pd-radius-s:12px;
+  --pd-shadow:0 18px 44px rgba(0,0,0,.5);
+  --pd-glass:linear-gradient(160deg,rgba(30,38,52,.92),rgba(17,21,28,.94));
+}
+body{ background:var(--pd-bg); color:var(--pd-text); }
+button{ font-family:inherit; -webkit-tap-highlight-color:transparent; }
+button:focus-visible,input:focus-visible{ outline:2px solid var(--pd-accent); outline-offset:2px; }
+.card,.modalWin,.gsCard{
+  background:var(--pd-glass)!important; border:1px solid var(--pd-line)!important;
+  border-radius:var(--pd-radius)!important; box-shadow:var(--pd-shadow)!important;
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+}
+.muted{ color:var(--pd-sub)!important; }
+/* common buttons */
+.sub,.backBtn,.setBtn{
+  background:linear-gradient(160deg,rgba(30,38,52,.9),rgba(20,26,36,.92))!important;
+  border:1px solid var(--pd-line)!important; color:var(--pd-text)!important;
+  border-radius:var(--pd-radius-s)!important; min-height:44px;
+  transition:transform .12s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.sub:active,.backBtn:active,.setBtn:active{ transform:scale(.97); }
+.sub.mini{ min-height:38px; padding:6px 12px; font-size:12.5px; }
+.createBtn2{
+  background:linear-gradient(135deg,var(--pd-accent),var(--pd-accent2))!important;
+  color:#0B1420!important; border:0!important; border-radius:var(--pd-radius)!important;
+  box-shadow:0 10px 28px rgba(85,214,245,.32)!important; font-weight:900;
+  transition:transform .12s ease,box-shadow .16s ease;
+}
+.createBtn2:active{ transform:scale(.98); }
+/* home side buttons */
+#panelMenu .homeSideBtns button{
+  background:linear-gradient(160deg,rgba(30,38,52,.88),rgba(17,21,28,.9))!important;
+  border:1px solid var(--pd-line)!important; color:var(--pd-text)!important;
+  border-radius:var(--pd-radius-s)!important; min-height:44px;
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+}
+.fbadge{ background:linear-gradient(135deg,#FF5D7A,#FF8A5D)!important; color:#fff!important;
+  box-shadow:0 4px 12px rgba(255,93,122,.45); }
+/* list rows */
+.perkRow,.mailItem,.missionRow,.setRow{
+  border-bottom:1px solid var(--pd-line2)!important;
+}
+.perkRow,.mailItem{ border-radius:var(--pd-radius-s); padding-left:8px!important; padding-right:8px!important; }
+.missionRow{ background:rgba(25,31,41,.72)!important; border:1px solid var(--pd-line2);
+  border-radius:var(--pd-radius-s)!important; }
+/* game top bar + action dock */
+#topBar{
+  background:linear-gradient(180deg,rgba(17,21,28,.92),rgba(17,21,28,.72))!important;
+  border-bottom:1px solid var(--pd-line2); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  padding-top:env(safe-area-inset-top);
+}
+#actionBar button,#callBar button{
+  min-height:48px; border-radius:14px!important; font-weight:800;
+  transition:transform .12s ease,box-shadow .16s ease;
+}
+#actionBar button:active,#callBar button:active{ transform:scale(.96); }
+#assistBar{
+  background:rgba(17,21,28,.88)!important; border:1px solid var(--pd-line)!important;
+  border-radius:var(--pd-radius-s)!important; color:var(--pd-text)!important;
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+}
+/* gacha */
+.gachaBig{ border-radius:var(--pd-radius)!important; min-height:56px; }
+.gxTile{ border-radius:var(--pd-radius-s)!important; }
+/* toast */
+.toast{
+  background:var(--pd-glass)!important; border:1px solid var(--pd-line)!important;
+  color:var(--pd-text)!important; border-radius:14px!important; box-shadow:var(--pd-shadow)!important;
+}
+/* safe area for bottom UI */
+#actionDock{ padding-bottom:env(safe-area-inset-bottom); }
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{ animation-duration:.01ms!important; transition-duration:.01ms!important; }
+}
+</style></body>
 </html>
