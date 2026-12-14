@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>麻雀 2.5D テスト</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07120e;color:#e8f7f4;font-family:sans-serif;overflow:hidden}
+header{display:flex;gap:10px;align-items:center;padding:10px 14px;background:rgba(0,0,0,.35)}
+header b{font-size:15px}header label{font-size:12px;color:#9fd8e8}
+input[type=range]{flex:1;accent-color:#55D6F5}
+.scene{perspective:900px;height:calc(100dvh - 120px);display:flex;align-items:center;justify-content:center}
+.table{position:relative;width:min(92vw,560px);aspect-ratio:1;transform-style:preserve-3d;
+ background:radial-gradient(ellipse at 50% 42%,#1d7a68,#0e4a3e 70%,#08332a);
+ border:14px solid #3a2415;border-radius:26px;box-shadow:0 40px 70px rgba(0,0,0,.65),inset 0 0 60px rgba(0,0,0,.45)}
+.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26%;aspect-ratio:1;
+ background:rgba(4,26,22,.85);border:1px solid rgba(85,214,245,.4);border-radius:14px;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:800}
+.center small{color:#9fd8e8;font-weight:600}
+.river{position:absolute;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;width:38%}
+.river.bottom{left:31%;bottom:6%}.river.top{left:31%;top:6%;transform:rotate(180deg)}
+.river.left{left:2%;top:31%;transform:rotate(90deg);transform-origin:center}
+.river.right{right:2%;top:31%;transform:rotate(-90deg);transform-origin:center}
+.tile{aspect-ratio:.72;background:linear-gradient(160deg,#fffdf4,#e9e2cc);border-radius:4px;color:#223;
+ display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(10px,2.6vw,16px);
+ box-shadow:0 3px 0 #b9ac8a,0 5px 6px rgba(0,0,0,.45)}
+.tile.red{color:#c0392b}.tile.riichi{transform:rotate(90deg) scale(.92);box-shadow:0 0 0 2px #ffd94d,0 5px 6px rgba(0,0,0,.45)}
+.plate{position:absolute;background:rgba(5,24,20,.88);border:1px solid rgba(85,214,245,.35);border-radius:10px;
+ padding:4px 10px;font-size:12px;font-weight:700}
+.plate small{display:block;color:#9fd8e8;font-weight:600}
+.p-bottom{left:2%;bottom:2%}.p-top{right:2%;top:2%}.p-left{left:2%;top:2%}.p-right{right:2%;bottom:2%}
+.hand{display:flex;gap:3px;justify-content:center;padding:6px 8px 14px}
+.hand .tile{width:min(6.4vw,40px);font-size:clamp(13px,3.4vw,20px);box-shadow:0 6px 0 #a99a76,0 10px 12px rgba(0,0,0,.55)}
+.hand .drawn{margin-left:12px}
+.note{text-align:center;font-size:12px;color:#9fd8e8;padding:0 12px}
+</style></head><body>
+<header><b>2.5D テスト</b><label>傾き</label><input id="tilt" type="range" min="0" max="55" value="34"><span id="deg">34°</span></header>
+<div class="scene"><div class="table" id="table">
+  <div class="center">東1局<small>残り 52</small><small>ドラ 五</small></div>
+  <div class="river bottom" id="r0"></div><div class="river right" id="r1"></div>
+  <div class="river top" id="r2"></div><div class="river left" id="r3"></div>
+  <div class="plate p-bottom">tomo<small>25000</small></div>
+  <div class="plate p-right">CPU 2<small>25000</small></div>
+  <div class="plate p-top">CPU 3<small>25000</small></div>
+  <div class="plate p-left">CPU 4<small>25000</small></div>
+</div></div>
+<div class="hand" id="hand"></div>
+<p class="note">テスト環境（testブランチ）の試作ページです。本番には影響しません。</p>
+<script>
+const faces=['一','二','三','四','五','六','七','八','九','東','南','西','北','白','發','中'];
+function tile(f,cls){return `<span class="tile ${cls||''}">${f}</span>`}
+for(let r=0;r<4;r++){
+  let h='';for(let i=0;i<12;i++){const f=faces[(r*5+i*3)%faces.length];
+    h+=tile(f,(r===0&&i===7)?'riichi':(f==='五'&&i%4===0)?'red':'');}
+  document.getElementById('r'+r).innerHTML=h;
+}
+document.getElementById('hand').innerHTML=
+ ['二','三','四','五','六','七','八','三','四','五','東','東','白'].map(f=>tile(f)).join('')+tile('中','drawn');
+const table=document.getElementById('table'),tilt=document.getElementById('tilt'),deg=document.getElementById('deg');
+function apply(){table.style.transform=`rotateX(${tilt.value}deg)`;deg.textContent=tilt.value+'°';}
+tilt.oninput=apply;apply();
+</script></body></html>
