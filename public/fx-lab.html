@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>演出ラボ</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07120e;color:#e8f7f4;font-family:sans-serif}
+header{display:flex;gap:8px;align-items:center;padding:10px 14px}
+header b{font-size:16px}
+button{background:#123c33;color:#c9f8ff;border:1px solid rgba(85,214,245,.5);border-radius:10px;
+ padding:9px 16px;font-weight:800;font-size:14px}
+button:active{transform:scale(.96)}
+#stage{position:relative;height:46dvh;background:radial-gradient(ellipse at 50% 55%,#14594a,#06231c 75%);overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#label{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:44px;font-weight:900;
+ letter-spacing:.1em;text-shadow:0 0 24px rgba(85,214,245,.8);pointer-events:none}
+textarea{width:100%;height:34dvh;background:#0a1a16;color:#d8f7ee;border:0;border-top:1px solid rgba(85,214,245,.3);
+ padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.55}
+.note{padding:8px 14px;font-size:12px;color:#9fd8e8;line-height:1.7}
+</style></head><body>
+<header><b>演出ラボ</b><button id="run">▶ 再生</button><button id="reset">サンプルに戻す</button></header>
+<div id="stage"><canvas id="cv"></canvas><div id="label">RON!</div></div>
+<textarea id="code" spellcheck="false"></textarea>
+<p class="note">下のコードを書き換えて「再生」を押すと、その場で演出が変わります。
+使えるもの: ctx（描画）、W・H（画面サイズ）、CX・CY（中心）、t（0〜1の進行度）、parts（粒子を入れる配列）。
+色や数を変えるだけでも雰囲気が変わります。</p>
+<script>
+const SAMPLE = `// 粒子を100個作る
+for (let i = 0; i < 100; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const sp = 2 + Math.random() * 7;
+  parts.push({
+    x: CX, y: CY,
+    vx: Math.cos(a) * sp,
+    vy: Math.sin(a) * sp - 1,
+    size: 2 + Math.random() * 4,
+    color: ['#55D6F5', '#ffffff', '#ffd94d'][i % 3],
+  });
+}
+
+// 毎フレーム呼ばれる描画
+function draw(t) {
+  for (const p of parts) {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.08; // 重力
+    ctx.globalAlpha = 1 - t;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, 6.3);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}`;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const codeEl = document.getElementById('code');
+codeEl.value = localStorage.getItem('fxlab') || SAMPLE;
+let raf = 0;
+function play() {
+  localStorage.setItem('fxlab', codeEl.value);
+  cancelAnimationFrame(raf);
+  const W = cv.width = cv.clientWidth * devicePixelRatio;
+  const H = cv.height = cv.clientHeight * devicePixelRatio;
+  const CX = W / 2, CY = H / 2;
+  const parts = [];
+  let draw;
+  try {
+    draw = new Function('ctx','W','H','CX','CY','parts', codeEl.value + '\nreturn draw;')(ctx,W,H,CX,CY,parts);
+  } catch (e) { alert('コードエラー: ' + e.message); return; }
+  const t0 = performance.now(), DUR = 1800;
+  (function frame(now) {
+    const t = Math.min(1, (now - t0) / DUR);
+    ctx.clearRect(0, 0, W, H);
+    try { draw(t); } catch (e) { alert('描画エラー: ' + e.message); return; }
+    if (t < 1) raf = requestAnimationFrame(frame);
+  })(t0);
+}
+document.getElementById('run').onclick = play;
+document.getElementById('reset').onclick = () => { codeEl.value = SAMPLE; play(); };
+play();
+</script></body></html>
