@@ -30,6 +30,18 @@ input[type=range]{flex:1;accent-color:#55D6F5}
 .hand{display:flex;gap:3px;justify-content:center;padding:6px 8px 14px}
 .hand .tile{width:min(6.4vw,40px);font-size:clamp(13px,3.4vw,20px);box-shadow:0 6px 0 #a99a76,0 10px 12px rgba(0,0,0,.55)}
 .hand .drawn{margin-left:12px}
+.backs{position:absolute;display:flex;gap:2px}
+.backs .tile{background:linear-gradient(160deg,#2e8f7a,#14594a);box-shadow:0 3px 0 #0b3d32,0 5px 6px rgba(0,0,0,.5);width:4.6%}
+.backs.top{left:24%;right:24%;top:1.5%}
+.backs.left{left:1.5%;top:24%;bottom:24%;flex-direction:column}
+.backs.right{right:1.5%;top:24%;bottom:24%;flex-direction:column}
+.backs.left .tile,.backs.right .tile{width:auto;height:4.6%;aspect-ratio:1.4}
+.melds{position:absolute;display:flex;gap:6px}
+.melds .meld{display:flex;gap:2px}
+.melds .tile{width:26px}
+.melds.bottom{right:3%;bottom:16%}
+.melds.right{right:3%;top:16%;flex-direction:column}
+.melds.top{left:3%;top:16%}
 .note{text-align:center;font-size:12px;color:#9fd8e8;padding:0 12px}
 </style></head><body>
 <header><b>2.5D テスト</b><label>傾き</label><input id="tilt" type="range" min="0" max="55" value="45"><span id="deg">45°</span></header>
@@ -37,6 +49,12 @@ input[type=range]{flex:1;accent-color:#55D6F5}
   <div class="center">東1局<small>残り 52</small><small>ドラ 五</small></div>
   <div class="river bottom" id="r0"></div><div class="river right" id="r1"></div>
   <div class="river top" id="r2"></div><div class="river left" id="r3"></div>
+  <div class="backs top" id="b2"></div>
+  <div class="backs left" id="b3"></div>
+  <div class="backs right" id="b1"></div>
+  <div class="melds bottom" id="m0"></div>
+  <div class="melds right" id="m1"></div>
+  <div class="melds top" id="m2"></div>
   <div class="plate p-bottom">tomo<small>25000</small></div>
   <div class="plate p-right">CPU 2<small>25000</small></div>
   <div class="plate p-top">CPU 3<small>25000</small></div>
@@ -54,6 +72,11 @@ for(let r=0;r<4;r++){
 }
 document.getElementById('hand').innerHTML=
  ['二','三','四','五','六','七','八','三','四','五','東','東','白'].map(f=>tile(f)).join('')+tile('中','drawn');
+for(const id of ['b1','b2','b3'])document.getElementById(id).innerHTML='<span class="tile"></span>'.repeat(13);
+const meld=(a,b,c)=>`<span class="meld">${tile(a)}${tile(b)}${tile(c)}</span>`;
+document.getElementById('m0').innerHTML=meld('東','東','東');
+document.getElementById('m1').innerHTML=meld('三','四','五');
+document.getElementById('m2').innerHTML=meld('發','發','發')+meld('七','八','九');
 const table=document.getElementById('table'),tilt=document.getElementById('tilt'),deg=document.getElementById('deg');
 function apply(){table.style.transform=`rotateX(${tilt.value}deg)`;deg.textContent=tilt.value+'°';}
 tilt.oninput=apply;apply();
