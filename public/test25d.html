@@ -3,80 +3,170 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>麻雀 2.5D テスト</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#07120e;color:#e8f7f4;font-family:sans-serif;overflow:hidden}
-header{display:flex;gap:10px;align-items:center;padding:10px 14px;background:rgba(0,0,0,.35)}
-header b{font-size:15px}header label{font-size:12px;color:#9fd8e8}
-input[type=range]{flex:1;accent-color:#55D6F5}
-.scene{perspective:900px;height:calc(100dvh - 120px);display:flex;align-items:center;justify-content:center}
-.table{container-type:inline-size;position:relative;width:min(92vw,560px);aspect-ratio:1;transform-style:preserve-3d;
- background:radial-gradient(ellipse at 50% 42%,#1d7a68,#0e4a3e 70%,#08332a);
- border:14px solid #3a2415;border-radius:26px;box-shadow:0 40px 70px rgba(0,0,0,.65),inset 0 0 60px rgba(0,0,0,.45)}
-.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26%;aspect-ratio:1;
- background:rgba(4,26,22,.85);border:1px solid rgba(85,214,245,.4);border-radius:14px;
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:800}
-.center small{color:#9fd8e8;font-weight:600}
-.river{position:absolute;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;width:34%}
-.river.bottom{left:33%;bottom:8%}.river.top{left:33%;top:8%;transform:rotate(180deg)}
-.river.left{left:-4%;top:33%;transform:rotate(90deg);transform-origin:center}
-.river.right{right:-4%;top:33%;transform:rotate(-90deg);transform-origin:center}
-.tile{aspect-ratio:.72;background:linear-gradient(160deg,#fffdf4,#e9e2cc);border-radius:4px;color:#223;
- display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(10px,2.6vw,16px);
- box-shadow:0 3px 0 #b9ac8a,0 5px 6px rgba(0,0,0,.45)}
-.tile.red{color:#c0392b}.tile.riichi{transform:rotate(90deg) scale(.92);box-shadow:0 0 0 2px #ffd94d,0 5px 6px rgba(0,0,0,.45)}
-.plate{position:absolute;background:rgba(5,24,20,.88);border:1px solid rgba(85,214,245,.35);border-radius:10px;
- padding:4px 10px;font-size:12px;font-weight:700}
-.plate small{display:block;color:#9fd8e8;font-weight:600}
-.p-bottom{left:2%;bottom:2%}.p-top{right:2%;top:2%}.p-left{left:2%;top:2%}.p-right{right:2%;bottom:2%}
-.hand{display:flex;gap:3px;justify-content:center;padding:6px 8px 14px}
-.hand .tile{width:min(6.4vw,40px);font-size:clamp(13px,3.4vw,20px);box-shadow:0 6px 0 #a99a76,0 10px 12px rgba(0,0,0,.55)}
-.hand .drawn{margin-left:12px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:radial-gradient(circle at 50% 38%,#162b24,#070f0c 78%);color:#f3efe0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;overflow:hidden}
+header{display:flex;gap:10px;align-items:center;padding:8px 14px;background:rgba(0,0,0,.45);border-bottom:1px solid rgba(232,198,108,.22);z-index:20}
+header b{font-size:14px;color:#f5dfa0;letter-spacing:.04em}
+header label{font-size:12px;color:#b8d8ce}
+input[type=range]{flex:1;accent-color:#e8c66c}
+#deg{font-size:12px;color:#f5dfa0;min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
+
+.scene{position:relative;flex:1;perspective:820px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.table{container-type:inline-size;position:relative;width:min(88vw,500px);aspect-ratio:1;transform-style:preserve-3d;
+ background:radial-gradient(ellipse at 50% 45%,#228570 0%,#125c4d 58%,#093a30 100%);
+ border:12px solid #432818;border-radius:28px;
+ box-shadow:0 0 0 2px rgba(232,198,108,.35),0 38px 65px rgba(0,0,0,.75),inset 0 0 55px rgba(0,0,0,.5)}
+.table::before{content:"";position:absolute;inset:6px;border:1px solid rgba(232,198,108,.18);border-radius:18px;pointer-events:none}
+
+/* 2D HUD（卓と重ならないよう画面四隅に配置） */
+.hud{position:absolute;z-index:10;display:flex;align-items:center;gap:8px;padding:5px 10px 5px 6px;
+ background:linear-gradient(135deg,rgba(14,26,23,.92),rgba(8,16,14,.92));
+ border:1px solid rgba(232,198,108,.48);border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,.55)}
+.hud.top-left{left:10px;top:10px}.hud.top-right{right:10px;top:10px}
+.hud.bot-left{left:10px;bottom:8px}.hud.bot-right{right:10px;bottom:8px}
+.wind-badge{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+ font-weight:800;font-size:13px;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+ background:#193b34;color:#d6eee7;border:1px solid rgba(232,198,108,.45)}
+.wind-badge.dealer{background:linear-gradient(145deg,#e67e22,#b84a14);color:#fff7e6;border-color:#ffd782;box-shadow:0 0 8px rgba(230,126,34,.6)}
+.hud-info{line-height:1.2}
+.hud-name{font-size:11px;font-weight:700;color:#e7e2cf}
+.hud-score{font-size:13px;font-weight:800;color:#f5dfa0;font-variant-numeric:tabular-nums}
+
+/* 中央コンソール */
+.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28%;aspect-ratio:1;
+ background:linear-gradient(145deg,#132420,#081310);border:2px solid rgba(232,198,108,.55);border-radius:16px;
+ box-shadow:0 6px 18px rgba(0,0,0,.65),inset 0 0 14px rgba(0,0,0,.7);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;z-index:2}
+.c-round{font-size:clamp(11px,3.2cqw,16px);font-weight:800;color:#f5dfa0;letter-spacing:.05em}
+.c-rem{font-size:clamp(9px,2.5cqw,12px);color:#a7d9cc;font-weight:600}
+.c-dora{display:flex;align-items:center;gap:4px;margin-top:2px;font-size:clamp(8px,2.2cqw,11px);color:#d7cbb0}
+.c-dora .tile{width:4.4cqw;font-size:2.6cqw;box-shadow:0 1.5px 0 #cfc5a7,0 2.5px 0 #1b6b58}
+.riichi-stick{position:absolute;left:50%;bottom:-13%;transform:translateX(-50%);width:48%;height:6px;
+ background:linear-gradient(#fff,#e6e1d3);border-radius:3px;box-shadow:0 2px 4px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+.riichi-stick::after{content:"";width:4px;height:4px;border-radius:50%;background:#d63031}
+
+/* 河（捨て牌） */
+.river{position:absolute;display:grid;grid-template-columns:repeat(6,1fr);gap:2.5px;width:34%}
+.river.bottom{left:33%;bottom:11%}.river.top{left:33%;top:11%;transform:rotate(180deg)}
+.river.left{left:-3.5%;top:33%;transform:rotate(90deg);transform-origin:center}
+.river.right{right:-3.5%;top:33%;transform:rotate(-90deg);transform-origin:center}
+
+/* 牌（アイボリー表面＋緑背面の2層立体） */
+.tile{position:relative;aspect-ratio:.72;background:linear-gradient(165deg,#fffef8,#ece4cc);border-radius:4px;color:#1e262c;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-weight:800;line-height:1;
+ box-shadow:0 2.5px 0 #cfc5a7,0 4.5px 0 #1b6b58,0 7px 8px rgba(0,0,0,.55);user-select:none}
+.tile svg{width:76%;height:76%;display:block}
+.m-num{font-size:clamp(8px,2.4cqw,13px);color:#1f2830}
+.m-kan{font-size:clamp(7px,1.9cqw,10px);color:#c0392b;margin-top:-1px}
+.tile.red .m-num,.tile.red .m-kan{color:#d63031}
+.chun{color:#d63031;font-size:clamp(10px,3cqw,16px)}
+.hatsu{color:#1b7a46;font-size:clamp(10px,3cqw,16px)}
+.wind{color:#1d2b36;font-size:clamp(10px,3cqw,16px)}
+.haku-box{width:64%;height:68%;border:1.5px solid #bfc9cf;border-radius:2px;box-shadow:inset 0 0 3px rgba(0,0,0,.12)}
+.tile.riichi{transform:rotate(90deg) scale(.9);box-shadow:0 0 0 2px #ffd94d,0 4px 6px rgba(0,0,0,.55)}
+.tile.called{transform:rotate(-90deg) scale(.92);margin:0 2px}
+.tile.latest::after{content:"▼";position:absolute;top:-13px;left:50%;transform:translateX(-50%);
+ color:#ff5252;font-size:10px;text-shadow:0 2px 4px rgba(0,0,0,.8);animation:bob 1s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-4px)}}
+
+/* 他家の立っている手牌 */
 .backs{position:absolute;display:flex;gap:2px}
-.backs .tile{background:linear-gradient(160deg,#2e8f7a,#14594a);box-shadow:0 3px 0 #0b3d32,0 5px 6px rgba(0,0,0,.5);flex:1}
-.backs.top{left:25%;right:25%;top:1.2%}
-.backs.left{left:1.2%;top:25%;bottom:25%;width:5.2cqw;flex-direction:column}
-.backs.right{right:1.2%;top:25%;bottom:25%;width:5.2cqw;flex-direction:column}
+.backs .tile{background:linear-gradient(175deg,#35a28b,#176353 60%,#0f4539);
+ box-shadow:0 2px 0 #4dc4aa inset,0 3px 0 #0a362c,0 5px 7px rgba(0,0,0,.6);flex:1}
+.backs.top{left:22%;right:22%;top:1.5%}
+.backs.left{left:1.5%;top:22%;bottom:22%;width:4.8cqw;flex-direction:column}
+.backs.right{right:1.5%;top:22%;bottom:22%;width:4.8cqw;flex-direction:column}
 .backs.left .tile,.backs.right .tile{width:100%;aspect-ratio:auto}
-.melds{position:absolute;display:flex;gap:6px}
-.melds .meld{display:flex;gap:2px}
-.melds .tile{width:4.6cqw;font-size:2.6cqw}
-.melds.bottom{right:2%;bottom:9%}
-.melds.right{right:8%;top:9%;flex-direction:column;align-items:flex-end}
-.melds.top{left:8%;top:9%}
-.note{text-align:center;font-size:12px;color:#9fd8e8;padding:0 12px}
+
+/* 副露 */
+.melds{position:absolute;display:flex;gap:5px}
+.melds .meld{display:flex;gap:1.5px;align-items:flex-end}
+.melds .tile{width:4.2cqw}
+.melds.bottom{right:2.5%;bottom:2.5%}
+.melds.right{right:8%;top:4%;flex-direction:column;align-items:flex-end}
+.melds.top{left:8%;top:4%}
+
+/* 自分の手牌 */
+.hand{display:flex;gap:3px;justify-content:center;padding:8px 8px 12px;z-index:15}
+.hand .tile{width:min(6.4vw,42px);cursor:pointer;transition:transform .14s ease,box-shadow .14s ease;
+ box-shadow:0 4px 0 #cfc5a7,0 7px 0 #1b6b58,0 11px 14px rgba(0,0,0,.65)}
+.hand .tile .m-num{font-size:clamp(11px,3.2vw,18px)}
+.hand .tile .m-kan{font-size:clamp(9px,2.4vw,13px)}
+.hand .tile .chun,.hand .tile .hatsu,.hand .tile .wind{font-size:clamp(14px,4vw,22px)}
+.hand .tile.selected,.hand .tile:hover{transform:translateY(-9px);box-shadow:0 4px 0 #cfc5a7,0 7px 0 #1b6b58,0 18px 18px rgba(0,0,0,.75),0 0 0 2px #f5dfa0}
+.hand .drawn{margin-left:10px}
+.note{text-align:center;font-size:11px;color:#8ab8ac;padding:0 12px 8px;margin:0}
 </style></head><body>
-<header><b>2.5D テスト</b><label>傾き</label><input id="tilt" type="range" min="0" max="55" value="45"><span id="deg">45°</span></header>
-<div class="scene"><div class="table" id="table">
-  <div class="center">東1局<small>残り 52</small><small>ドラ 五</small></div>
-  <div class="river bottom" id="r0"></div><div class="river right" id="r1"></div>
-  <div class="river top" id="r2"></div><div class="river left" id="r3"></div>
-  <div class="backs top" id="b2"></div>
-  <div class="backs left" id="b3"></div>
-  <div class="backs right" id="b1"></div>
-  <div class="melds bottom" id="m0"></div>
-  <div class="melds right" id="m1"></div>
-  <div class="melds top" id="m2"></div>
-  <div class="plate p-bottom">tomo<small>25000</small></div>
-  <div class="plate p-right">CPU 2<small>25000</small></div>
-  <div class="plate p-top">CPU 3<small>25000</small></div>
-  <div class="plate p-left">CPU 4<small>25000</small></div>
-</div></div>
+<header><b>2.5D テスト</b><label>傾き</label><input id="tilt" type="range" min="0" max="60" value="50"><span id="deg">50°</span></header>
+<div class="scene">
+  <div class="hud top-left"><span class="wind-badge">北</span><div class="hud-info"><div class="hud-name">CPU 4</div><div class="hud-score">25,000</div></div></div>
+  <div class="hud top-right"><span class="wind-badge">西</span><div class="hud-info"><div class="hud-name">CPU 3</div><div class="hud-score">25,000</div></div></div>
+  <div class="hud bot-left"><span class="wind-badge dealer">東</span><div class="hud-info"><div class="hud-name">tomo</div><div class="hud-score">24,000</div></div></div>
+  <div class="hud bot-right"><span class="wind-badge">南</span><div class="hud-info"><div class="hud-name">CPU 2</div><div class="hud-score">25,000</div></div></div>
+
+  <div class="table" id="table">
+    <div class="center">
+      <div class="c-round">東1局</div>
+      <div class="c-rem">残り 52</div>
+      <div class="c-dora"><span>ドラ</span><span id="dora-tile"></span></div>
+      <div class="riichi-stick" title="リーチ棒"></div>
+    </div>
+    <div class="river bottom" id="r0"></div><div class="river right" id="r1"></div>
+    <div class="river top" id="r2"></div><div class="river left" id="r3"></div>
+    <div class="backs top" id="b2"></div>
+    <div class="backs left" id="b3"></div>
+    <div class="backs right" id="b1"></div>
+    <div class="melds bottom" id="m0"></div>
+    <div class="melds right" id="m1"></div>
+    <div class="melds top" id="m2"></div>
+  </div>
+</div>
 <div class="hand" id="hand"></div>
 <p class="note">テスト環境（testブランチ）の試作ページです。本番には影響しません。</p>
 <script>
-const faces=['一','二','三','四','五','六','七','八','九','東','南','西','北','白','發','中'];
-function tile(f,cls){return `<span class="tile ${cls||''}">${f}</span>`}
-for(let r=0;r<4;r++){
-  let h='';for(let i=0;i<12;i++){const f=faces[(r*5+i*3)%faces.length];
-    h+=tile(f,(r===0&&i===7)?'riichi':(f==='五'&&i%4===0)?'red':'');}
-  document.getElementById('r'+r).innerHTML=h;
+const pinCoords={1:[[18,24,10,'#d63031']],2:[[18,14,5.5,'#1b4f72'],[18,34,5.5,'#1b4f72']],3:[[10,12,4.8,'#1b4f72'],[18,24,4.8,'#d63031'],[26,36,4.8,'#1b7a46']],4:[[11,14,5,'#1b4f72'],[25,14,5,'#1b7a46'],[11,34,5,'#1b7a46'],[25,34,5,'#1b4f72']],5:[[10,12,4.5,'#1b4f72'],[26,12,4.5,'#1b7a46'],[18,24,4.5,'#d63031'],[10,36,4.5,'#1b7a46'],[26,36,4.5,'#1b4f72']],7:[[10,10,3.8,'#1b7a46'],[18,14,3.8,'#1b7a46'],[26,18,3.8,'#1b7a46'],[11,29,4.2,'#d63031'],[25,29,4.2,'#d63031'],[11,39,4.2,'#d63031'],[25,39,4.2,'#d63031']],9:[[9,10,3.8,'#1b4f72'],[18,10,3.8,'#1b4f72'],[27,10,3.8,'#1b4f72'],[9,24,3.8,'#d63031'],[18,24,3.8,'#d63031'],[27,24,3.8,'#d63031'],[9,38,3.8,'#1b7a46'],[18,38,3.8,'#1b7a46'],[27,38,3.8,'#1b7a46']]};
+function souSvg(n){
+  const col=n===1?'#d63031':'#1b7a46';
+  if(n===1)return `<svg viewBox="0 0 36 48"><circle cx="18" cy="24" r="9" fill="none" stroke="${col}" stroke-width="2.5"/><path d="M18 11v26M12 19l6-6 6 6" stroke="${col}" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`;
+  const xs=n<=3?[18]:n<=6?[12,24]:[10,18,26];
+  const rows=n<=4?1:2;
+  let sticks='';
+  for(let i=0;i<n;i++){
+    const x=xs[i%xs.length],y1=rows===1?8:(i<Math.ceil(n/2)?7:26),y2=rows===1?40:(i<Math.ceil(n/2)?22:41);
+    sticks+=`<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${col}" stroke-width="3.2" stroke-linecap="round"/>`;
+  }
+  return `<svg viewBox="0 0 36 48">${sticks}</svg>`;
 }
-document.getElementById('hand').innerHTML=
- ['二','三','四','五','六','七','八','三','四','五','東','東','白'].map(f=>tile(f)).join('')+tile('中','drawn');
+function tile(code,cls=''){
+  const red=code.endsWith('r');const c=red?code.slice(0,-1):code;
+  let inner='';
+  if(c.endsWith('m')){const kn=['一','二','三','四','五','六','七','八','九'][+c[0]-1];inner=`<span class="m-num">${kn}</span><span class="m-kan">萬</span>`;}
+  else if(c.endsWith('p')){const pts=pinCoords[+c[0]]||pinCoords[4];inner=`<svg viewBox="0 0 36 48">${pts.map(([x,y,r,col])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${red?'#d63031':col}"/><circle cx="${x}" cy="${y}" r="${r*0.35}" fill="#fffef8"/>`).join('')}</svg>`;}
+  else if(c.endsWith('s')){inner=souSvg(+c[0]);}
+  else if(c==='白'){inner=`<span class="haku-box"></span>`;}
+  else if(c==='發'){inner=`<span class="hatsu">發</span>`;}
+  else if(c==='中'){inner=`<span class="chun">中</span>`;}
+  else{inner=`<span class="wind">${c}</span>`;}
+  return `<span class="tile ${red?'red':''} ${cls}">${inner}</span>`;
+}
+const rivers=[
+  ['1m','4p','7s','東','北','中','3s','5mr','9p','西','發','2m'],
+  ['7p','5s','4m','1p','白','南','西','發','2p','6s','8s','9m'],
+  ['南','白','1s','4m','7p','東','北','中','3p','5sr','9s','7m'],
+  ['3m','6p','9s','西','白','1m','中','5p','8m','南','2s','發']
+];
+rivers.forEach((arr,r)=>{
+  document.getElementById('r'+r).innerHTML=arr.map((c,i)=>tile(c,(r===0&&i===7)?'riichi':(r===0&&i===11)?'latest':'')).join('');
+});
+document.getElementById('dora-tile').innerHTML=tile('4m');
+document.getElementById('hand').innerHTML=['2m','3m','4m','5mr','6m','7m','8m','3p','4p','5p','東','東','白'].map(c=>tile(c)).join('')+tile('中','drawn');
+document.getElementById('hand').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;document.querySelectorAll('#hand .tile.selected').forEach(el=>el!==t&&el.classList.remove('selected'));t.classList.toggle('selected');});
 for(const id of ['b1','b2','b3'])document.getElementById(id).innerHTML='<span class="tile"></span>'.repeat(13);
-const meld=(a,b,c)=>`<span class="meld">${tile(a)}${tile(b)}${tile(c)}</span>`;
+const meld=(a,b,c)=>`<span class="meld">${tile(a,'called')}${tile(b)}${tile(c)}</span>`;
 document.getElementById('m0').innerHTML=meld('東','東','東');
-document.getElementById('m1').innerHTML=meld('三','四','五');
-document.getElementById('m2').innerHTML=meld('發','發','發')+meld('七','八','九');
+document.getElementById('m1').innerHTML=meld('3s','4s','5s');
+document.getElementById('m2').innerHTML=meld('發','發','發')+meld('7p','8p','9p');
 const table=document.getElementById('table'),tilt=document.getElementById('tilt'),deg=document.getElementById('deg');
 function apply(){table.style.transform=`rotateX(${tilt.value}deg)`;deg.textContent=tilt.value+'°';}
 tilt.oninput=apply;apply();
