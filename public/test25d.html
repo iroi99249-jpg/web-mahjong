@@ -8,17 +8,17 @@ header{display:flex;gap:10px;align-items:center;padding:10px 14px;background:rgb
 header b{font-size:15px}header label{font-size:12px;color:#9fd8e8}
 input[type=range]{flex:1;accent-color:#55D6F5}
 .scene{perspective:900px;height:calc(100dvh - 120px);display:flex;align-items:center;justify-content:center}
-.table{position:relative;width:min(92vw,560px);aspect-ratio:1;transform-style:preserve-3d;
+.table{container-type:inline-size;position:relative;width:min(92vw,560px);aspect-ratio:1;transform-style:preserve-3d;
  background:radial-gradient(ellipse at 50% 42%,#1d7a68,#0e4a3e 70%,#08332a);
  border:14px solid #3a2415;border-radius:26px;box-shadow:0 40px 70px rgba(0,0,0,.65),inset 0 0 60px rgba(0,0,0,.45)}
 .center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26%;aspect-ratio:1;
  background:rgba(4,26,22,.85);border:1px solid rgba(85,214,245,.4);border-radius:14px;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:800}
 .center small{color:#9fd8e8;font-weight:600}
-.river{position:absolute;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;width:38%}
-.river.bottom{left:31%;bottom:6%}.river.top{left:31%;top:6%;transform:rotate(180deg)}
-.river.left{left:2%;top:31%;transform:rotate(90deg);transform-origin:center}
-.river.right{right:2%;top:31%;transform:rotate(-90deg);transform-origin:center}
+.river{position:absolute;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;width:34%}
+.river.bottom{left:33%;bottom:8%}.river.top{left:33%;top:8%;transform:rotate(180deg)}
+.river.left{left:-4%;top:33%;transform:rotate(90deg);transform-origin:center}
+.river.right{right:-4%;top:33%;transform:rotate(-90deg);transform-origin:center}
 .tile{aspect-ratio:.72;background:linear-gradient(160deg,#fffdf4,#e9e2cc);border-radius:4px;color:#223;
  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(10px,2.6vw,16px);
  box-shadow:0 3px 0 #b9ac8a,0 5px 6px rgba(0,0,0,.45)}
@@ -31,17 +31,17 @@ input[type=range]{flex:1;accent-color:#55D6F5}
 .hand .tile{width:min(6.4vw,40px);font-size:clamp(13px,3.4vw,20px);box-shadow:0 6px 0 #a99a76,0 10px 12px rgba(0,0,0,.55)}
 .hand .drawn{margin-left:12px}
 .backs{position:absolute;display:flex;gap:2px}
-.backs .tile{background:linear-gradient(160deg,#2e8f7a,#14594a);box-shadow:0 3px 0 #0b3d32,0 5px 6px rgba(0,0,0,.5);width:4.6%}
-.backs.top{left:24%;right:24%;top:1.5%}
-.backs.left{left:1.5%;top:24%;bottom:24%;flex-direction:column}
-.backs.right{right:1.5%;top:24%;bottom:24%;flex-direction:column}
-.backs.left .tile,.backs.right .tile{width:auto;height:4.6%;aspect-ratio:1.4}
+.backs .tile{background:linear-gradient(160deg,#2e8f7a,#14594a);box-shadow:0 3px 0 #0b3d32,0 5px 6px rgba(0,0,0,.5);flex:1}
+.backs.top{left:25%;right:25%;top:1.2%}
+.backs.left{left:1.2%;top:25%;bottom:25%;width:5.2cqw;flex-direction:column}
+.backs.right{right:1.2%;top:25%;bottom:25%;width:5.2cqw;flex-direction:column}
+.backs.left .tile,.backs.right .tile{width:100%;aspect-ratio:auto}
 .melds{position:absolute;display:flex;gap:6px}
 .melds .meld{display:flex;gap:2px}
-.melds .tile{width:26px}
-.melds.bottom{right:3%;bottom:16%}
-.melds.right{right:3%;top:16%;flex-direction:column}
-.melds.top{left:3%;top:16%}
+.melds .tile{width:4.6cqw;font-size:2.6cqw}
+.melds.bottom{right:2%;bottom:9%}
+.melds.right{right:8%;top:9%;flex-direction:column;align-items:flex-end}
+.melds.top{left:8%;top:9%}
 .note{text-align:center;font-size:12px;color:#9fd8e8;padding:0 12px}
 </style></head><body>
 <header><b>2.5D テスト</b><label>傾き</label><input id="tilt" type="range" min="0" max="55" value="45"><span id="deg">45°</span></header>
