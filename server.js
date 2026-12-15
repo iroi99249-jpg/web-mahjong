@@ -2380,7 +2380,7 @@ const server = http.createServer(async (req, res) => {
       if (redeemThrottled(failKeys)) return sendJSON(res, 429, { error: '試行回数が上限に達しました。しばらく時間をおいてください', code: 'too-many-attempts' });
       const b = await readBody(req);
       const r = await accountDb.redeemCode(auth.account.id, typeof b.code === 'string' ? b.code : '');
-      if (r.ok) return sendJSON(res, 200, { ok: true, perk: r.perk });
+      if (r.ok) return sendJSON(res, 200, { ok: true, perk: r.perk, tickets: r.tickets || 0 });
       if (r.category === 'already-owned') return sendJSON(res, 200, { ok: true, alreadyOwned: true, perk: r.perk });
       if (r.category === 'invalid') {
         redeemRecordFail(failKeys);

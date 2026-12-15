@@ -254,6 +254,17 @@ const PERK_CATALOG = [
 ];
 const PERKS_BY_ID = new Map(PERK_CATALOG.map(p => [p.id, p]));
 
+/*
+ * Gacha-ticket code rewards. These ids live in codes.perk_id like
+ * perk ids, but redeeming one adds gacha tickets instead of granting
+ * a perk (no account_perks row, never equippable). Issued through
+ * the same admin codes API as perk codes.
+ */
+const CODE_TICKET_REWARDS = {
+  gacha_ticket_1: { id: 'gacha_ticket_1', name: 'ガチャチケット×1', tickets: 1 },
+  gacha_ticket_10: { id: 'gacha_ticket_10', name: 'ガチャチケット×10', tickets: 10 },
+};
+
 function perkById(id) {
   return typeof id === 'string' ? PERKS_BY_ID.get(id) || null : null;
 }
@@ -1117,6 +1128,29 @@ function createDb(options) {
       return { ok: false, category: 'unavailable' };
     }
     if (!row) return { ok: false, category: 'invalid' };
+    const ticketReward = CODE_TICKET_REWARDS[row[0]];
+    if (ticketReward) {
+      if (row[1]) return { ok: false, category: 'invalid' };
+      const ts = now();
+      const steps = [
+        { sql: 'UPDATE codes SET used_by = ?, used_at = ? WHERE code_hash = ? AND used_by IS NULL', args: [accountId, ts, codeHash] },
+        { sql: 'INSERT INTO account_settings (account_id, gacha_tickets, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET gacha_tickets = account_settings.gacha_tickets + excluded.gacha_tickets, updated_at = excluded.updated_at', args: [accountId, ticketReward.tickets, ts] },
+        { sql: 'SELECT (SELECT COUNT(*) FROM codes WHERE code_hash = ? AND used_by = ?), (SELECT gacha_tickets FROM account_settings WHERE account_id = ?)', args: [codeHash, accountId, accountId] },
+      ];
+      const verify = (results) => {
+        const bad = results.find(r => !r || !r.ok);
+        if (bad) return { action: 'rollback', outcome: 'failed', why: 'step-error', classification: isPermanentSqlError(bad.errorMessage) ? 'sql-permanent' : 'sql' };
+        const counts = results[2].rows[0] || [0, 0];
+        if (counts[0] === 1 && counts[1] >= ticketReward.tickets) return { action: 'commit', classification: 'tickets-granted' };
+        return { action: 'rollback', outcome: 'failed', why: 'verify-counts' };
+      };
+      const res = await runTransaction(steps, verify);
+      if (res.outcome === 'committed') {
+        return { ok: true, perk: { id: ticketReward.id, name: ticketReward.name }, tickets: ticketReward.tickets };
+      }
+      if (res.outcome === 'unknown') return { ok: false, category: 'unknown' };
+      return { ok: false, category: 'invalid' };
+    }
     const perk = PERKS_BY_ID.get(row[0]);
     if (!perk) return { ok: false, category: 'invalid' };
     if (row[1] && row[1] !== accountId) return { ok: false, category: 'invalid' };
@@ -2402,7 +2436,7 @@ function createDb(options) {
 
   async function adminIssueCodes(perkId, count) {
     if (!config.enabled) return { ok: false, category: 'disabled' };
-    const perk = PERKS_BY_ID.get(perkId);
+    const perk = PERKS_BY_ID.get(perkId) || CODE_TICKET_REWARDS[perkId];
     if (!perk) return { ok: false, category: 'invalid-perk' };
     const n = Math.floor(Number(count));
     if (!Number.isFinite(n) || n < 1 || n > 100) return { ok: false, category: 'invalid-count' };

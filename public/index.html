@@ -2550,7 +2550,9 @@ $('perkRedeemBtn').onclick = async () => {
     $('perkCode').value = '';
     $('perkMsg').textContent = d.alreadyOwned
       ? `「${d.perk.name}」はすでに所有しています（コードは消費されていません）`
-      : `「${d.perk.name}」を解放しました！`;
+      : d.tickets
+        ? `ガチャチケットを${d.tickets}枚受け取りました！`
+        : `「${d.perk.name}」を解放しました！`;
     loadAccount();
   } catch(e) { $('perkMsg').textContent = e.message; }
 };
