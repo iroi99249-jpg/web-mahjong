@@ -532,11 +532,17 @@ function evaluateHand(room, seat, winTile, isTsumo, opts) {
     if (ura.length) dora += countDoraWith(room, p, ura);
   }
   if (dora > 0) { han.push({ name: 'ドラ', han: dora }); hanCount += dora; }
+  if (!isTsumo && !(opts && opts.chankan) && seat !== g.dealer && !g.anyCall && g.turnCount != null && g.turnCount <= 1 && p.discards.length === 0 && closed) {
+    return { hanList: [{ name: '人和', han: 5 }], han: 5, fu: 30, yakuman: 0, isDealer: false };
+  }
   return { hanList: han, han: hanCount, fu: best.fu, yakuman: 0, isDealer: seat === g.dealer };
 }
 function countDoraWith(room, p, inds) {
   let n = 0;
   const all = p.hand.concat(p.melds.flatMap(m => m.tiles));
+  // 抜きドラ: each nuked north counts as one dora, plus indicator match
+  if (inds === room.game.doraIndicators && p.nuki) n += p.nuki;
+  for (let i = 0; i < (p.nuki || 0); i++) for (const ind of inds) if (30 === doraFromIndicator(ind)) n++;
   for (const tile of all) for (const ind of inds) if (tile.t === doraFromIndicator(ind)) n++;
   return n;
 }
@@ -555,6 +561,7 @@ function scorePoints(han, fu, isDealer, isTsumo, yakuman) {
   else if (han >= 8) base = 4000;
   else if (han >= 6) base = 3000;
   else if (han >= 5) base = 2000;
+  else if ((han === 4 && fu >= 30) || (han === 3 && fu >= 60)) base = 2000; // 切り上げ満貫
   else base = Math.min(fu * Math.pow(2, 2 + han), 2000);
   if (isTsumo) {
     if (isDealer) return { all: ceil100(base * 2), total: ceil100(base * 2) * 3, label: `${ceil100(base * 2)}オール` };
@@ -844,7 +851,7 @@ function startHand(room) {
   g.players = g.seats.map((s, i) => ({
     seat: i, name: s.name, title: s.title || null, isCPU: s.isCPU, hand: [], melds: [], discards: [],
     riichi: false, doubleRiichi: false, ippatsu: false, furiten: false, drawn: null, drawnRinshan: false,
-    tempFuriten: false, riichiFuriten: false, noDiscard: [], calledAway: false, paoFrom: null, kanCount: 0,
+    tempFuriten: false, riichiFuriten: false, noDiscard: [], calledAway: false, paoFrom: null, kanCount: 0, nuki: 0,
   }));
   for (let r = 0; r < 13; r++) for (let i = 0; i < room.numPlayers; i++) g.players[i].hand.push(g.wall.pop());
   for (const p of g.players) sortHand(p);
@@ -1193,6 +1200,27 @@ function completeKan(room, seat, kind, tileType) {
   if (!drawForCurrent(room, false, true)) return;
   armTurnTimer(room);
   runCPULoop(room);
+}
+function canNuki(room, seat) {
+  const g = room.game;
+  if (room.numPlayers !== 3 || g.wall.length === 0) return false;
+  return g.players[seat].hand.some(x => x.t === 30);
+}
+function doNuki(room, seat) {
+  const g = room.game;
+  const p = g.players[seat];
+  if (!canNuki(room, seat)) return { error: '北抜きできません' };
+  const idx = p.hand.findIndex(x => x.t === 30);
+  p.hand.splice(idx, 1);
+  p.nuki = (p.nuki || 0) + 1;
+  clearIppatsu(room);
+  g.anyCall = true; // 一発・人和・地和を消す
+  g.log.push(`${p.name} が北抜き（${p.nuki}枚目）`);
+  g.current = seat;
+  if (!drawForCurrent(room, false, true)) return { ok: true };
+  armTurnTimer(room);
+  runCPULoop(room);
+  return { ok: true };
 }
 function canKyushu(room, seat) {
   const g = room.game;
@@ -1566,6 +1594,7 @@ function cpuTakeTurn(room) {
     const ev = evaluateHand(room, seat, null, true);
     if (ev) { doTsumo(room, seat); return; }
   }
+  if (canNuki(room, seat)) { doNuki(room, seat); return; }
   // kan (ankan/kakan) when available; declareKan handles the chankan
   // window and the replacement draw, then re-enters the CPU loop.
   const kOpts = kanOptions(room, seat);
@@ -1658,7 +1687,7 @@ function publicState(room, playerId, spectator) {
       handCount: p.hand.length,
       hand: (spectator || i === mySeat) ? p.hand : null, // own hand; spectators see all
       drawnId: (spectator || i === mySeat) && p.drawn ? p.drawn.id : null,
-      melds: p.melds, discards: p.discards, riichi: p.riichi,
+      melds: p.melds, discards: p.discards, riichi: p.riichi, nuki: p.nuki || 0,
       isDealer: i === g.dealer, isCurrent: i === g.current,
     })),
     pendingForMe: null, myTurn: false, canTsumo: false, canRiichi: false, canKan: false,
@@ -1678,6 +1707,7 @@ function publicState(room, playerId, spectator) {
       base.game.kanOptions = kanOptions(room, mySeat);
       base.game.canKan = base.game.kanOptions.length > 0;
       base.game.canKyushu = canKyushu(room, mySeat);
+      base.game.canNuki = canNuki(room, mySeat);
       base.game.noDiscard = me.noDiscard || [];
     }
     if (g.pending && g.pending.candidates[mySeat] && !(mySeat in g.pending.responses)) {
@@ -2111,6 +2141,10 @@ const server = http.createServer(async (req, res) => {
         const chosen = opts.find(o => o.t === b.tileType && (!b.kanKind || o.kind === b.kanKind)) || opts[0];
         if (!chosen) return sendJSON(res, 400, { error: 'カンできる牌がありません' });
         out = declareKan(room, seat, chosen.kind, chosen.t);
+        if (out.error) return sendJSON(res, 400, out);
+      } else if (b.action === 'nuki') {
+        if (g.current !== seat || g.pending) return sendJSON(res, 400, { error: '北抜きできません' });
+        out = doNuki(room, seat);
         if (out.error) return sendJSON(res, 400, out);
       } else if (b.action === 'kyushu') {
         if (g.current !== seat || g.pending || !canKyushu(room, seat)) return sendJSON(res, 400, { error: '九種九牌は宣言できません' });

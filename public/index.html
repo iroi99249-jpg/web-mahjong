@@ -3512,6 +3512,7 @@ function render(){
   if (g.myTurn){
     if (g.canTsumo) bar.push(`<button class="danger" onclick="doAction('tsumo')">ツモ</button>`);
     for (const ko of (g.kanOptions || [])) bar.push(`<button onclick="doKan('${ko.kind}', ${ko.t})">${ko.kind === 'kakan' ? '加槓' : '暗槓'} ${tileNameOf(ko.t)}</button>`);
+    if (g.canNuki) bar.push(`<button onclick="doAction('nuki')">北抜き</button>`);
     if (g.canKyushu) bar.push(`<button class="sub" onclick="doAction('kyushu')">九種九牌</button>`);
     if (g.canRiichi) bar.push(`<button onclick="armRiichi()" ${riichiArmed?'disabled':''}>${riichiArmed?'リーチ宣言中：切る牌を選んでください':'リーチ'}</button>`);
     if (!g.canRiichi) riichiArmed = false;
@@ -3814,7 +3815,7 @@ function renderTableReal(g){
   };
   const platePos = ['left:0.5%; bottom:0.2%', 'right:0.5%; bottom:0.2%', 'right:0.5%; top:0.2%', 'left:0.5%; top:0.2%'];
   const PAVA = ['linear-gradient(145deg,#e0658a,#a03a5e)', 'linear-gradient(145deg,#4f9de0,#2b5ea8)', 'linear-gradient(145deg,#f0b04a,#c47b1e)', 'linear-gradient(145deg,#58c98a,#2b7a4e)'];
-  const plateFor = (p, k) => `<div class="plate ${p.isCurrent && g.phase === 'playing' ? 'current' : ''}" style="${platePos[n === 3 && k === 2 ? 3 : k]}"><span class="pava" style="background:${PAVA[k % 4]}">${escapeHtml(String(p.name).slice(0, 1))}</span><span class="pmain"><span class="prow"><b>${p.wind}</b><span class="pname">${escapeHtml(String(p.name).slice(0, 10))}</span>${p.isDealer ? '<span class="bdg">親</span>' : ''}${p.riichi ? '<span class="bdg riichi">リーチ</span>' : ''}${p.away ? '<span class="bdg away">自動</span>' : ''}</span><span class="prow">${p.title ? `<span class="bdg titleB">${escapeHtml(String(p.title).slice(0, 12))}</span>` : ''}<span class="sc">${g.scores[p.seat]}</span></span></span></div>`;
+  const plateFor = (p, k) => `<div class="plate ${p.isCurrent && g.phase === 'playing' ? 'current' : ''}" style="${platePos[n === 3 && k === 2 ? 3 : k]}"><span class="pava" style="background:${PAVA[k % 4]}">${escapeHtml(String(p.name).slice(0, 1))}</span><span class="pmain"><span class="prow"><b>${p.wind}</b><span class="pname">${escapeHtml(String(p.name).slice(0, 10))}</span>${p.isDealer ? '<span class="bdg">親</span>' : ''}${p.riichi ? '<span class="bdg riichi">リーチ</span>' : ''}${p.nuki ? '<span class="bdg">北×'+p.nuki+'</span>' : ''}${p.away ? '<span class="bdg away">自動</span>' : ''}</span><span class="prow">${p.title ? `<span class="bdg titleB">${escapeHtml(String(p.title).slice(0, 12))}</span>` : ''}<span class="sc">${g.scores[p.seat]}</span></span></span></div>`;
   let layers = '';
   for (let k = 0; k < n; k++) layers += layerFor(rel(k), k);
   let plates = '';
